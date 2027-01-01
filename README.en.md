@@ -1,6 +1,6 @@
 # IC-705 Fusion · P2.6
 
-[Open the converter](https://bhthing.github.io/IC705-Fusion/#en) · [Offline web kit](https://raw.githubusercontent.com/BHThing/IC705-Fusion/refs/heads/downloads/P2.6/IC705-Fusion-P2.6-Web.zip) · [中文主页](README.md) · [Releases](https://github.com/BHThing/IC705-Fusion/releases) · [Source history](manuals/HISTORY.zh.md) · [Licensing](LICENSE.md)
+[Open the converter](https://bhthing.github.io/IC705-Fusion/#en) · [Offline web kit](https://raw.githubusercontent.com/BHThing/IC705-Fusion/refs/heads/downloads/P2.6/IC705-Fusion-P2.6-Web.zip) · [中文主页](README.md) · [Releases](https://github.com/BHThing/IC705-Fusion/releases) · [Source history](manuals/HISTORY.zh.md) · [Contributors](CONTRIBUTORS.md) · [Licensing](LICENSE.md)
 
 Unofficial Chinese / English SD development firmware for the Icom IC-705, derived from [ShackBox](https://github.com/bwattendorf/ShackBox/tree/ea29bfb51d4a030956f44b8b4005d5f9e6f81801) and [Open705](https://github.com/va3bpf/Open705). Includes a Windows 10/11 x64 test utility, web tools and offline interactive previews. There is no affiliation with Icom.
 
