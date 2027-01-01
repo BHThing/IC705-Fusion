@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>IC-705 · Fusion P2.6 读卡校验</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#08121e;color:#eff6fc;font:16px/1.65 "Segoe UI","Microsoft YaHei",sans-serif}main{width:min(920px,94%);margin:38px auto 70px}
+header,.row,.foot,nav{display:flex;align-items:center;gap:14px;flex-wrap:wrap}header{justify-content:space-between;padding:0 2px 18px;border-bottom:1px solid #31485b}header strong{letter-spacing:.04em}
+header span,.ok{color:#52eac4}header span{font-size:14px}
+h1{font-size:clamp(26px,4vw,36px);line-height:1.25;margin:.9em 0 .25em}p{margin:.4em 0 1.15em;color:#bed0e1}
+nav{margin:18px 0 8px}button{font-family:inherit;font-size:16px;font-weight:600;cursor:pointer;background:#44d9f0;color:#061a25;border:0;border-radius:9px;padding:13px 20px}
+button:focus-visible,summary:focus-visible{outline:3px solid #fff;outline-offset:3px}
+button:disabled{opacity:.5;cursor:progress}button.alt{color:#d7efff;background:#223c52}
+small{font-size:14px;color:#a6bfd3}code{font:14px/1.4 Consolas,monospace;color:#6ce3fd;overflow-wrap:anywhere}article{padding:20px;margin-top:24px;border:1px solid #2e465d;background:#0e2031;border-radius:14px}
+.row{justify-content:space-between;align-items:baseline}h2{font-size:19px;margin:0}output{font-variant-numeric:tabular-nums;font-weight:600;font-size:22px}
+progress{display:block;width:100%;height:11px;margin:12px 0 10px;accent-color:#42d7ef}#note{margin-bottom:4px;color:#d9e8f5;white-space:pre-line}.bad{color:#ff997f}.warn{color:#ffd27c}
+summary{cursor:pointer;padding:12px 0}details{margin-top:8px}table{border-collapse:collapse;width:100%;font-size:14px}td{padding:9px 4px;border-top:1px solid #23405a;vertical-align:top;word-break:break-word}td:last-child{text-align:right}td:first-child{width:53%}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;background:#081522;padding:10px;font-size:12px}
+h3{margin:26px 0 5px;font-size:17px}li{margin:7px 0;color:#c4d6e5}ol{padding-left:23px}
+ul{padding-left:19px}.foot{border-top:1px solid #294056;padding-top:15px;margin-top:27px}
+@media(max-width:540px){article{padding:14px}nav{gap:9px}button{flex:auto}code{font-size:12px}main{margin-top:18px}}
+</style>
+<main>
+<header><strong>IC-705　/　Fusion P2.6</strong><span>离线工具　·　只读</span></header>
+<h1>核对 SD 卡上的程序文件</h1>
+<p>先把发行包里的 <code>IC-705</code> 文件夹复制到卡的最外层。安全弹出后重新插到电脑，选择卡上的 <code>IC-705</code> 文件夹，例如 <code>F:\IC-705</code>。请先核对盘符。</p>
+<nav><button id="pick" type="button">选择 IC-705 文件夹</button><button type="button" class="alt" id="fallback">兼容选择方式</button><input type="file" id="dir" webkitdirectory multiple hidden></nav>
+<small>在 Edge 或 Chrome 中打开。兼容方式可能显示“上传”，本页禁止联网，浏览器仅在本机读取。仅检查清单文件内容。</small>
+<article>
+<div class="row"><h2 id="status" role="status">等待选择文件夹</h2><output id="count">0 / 48</output></div>
+<progress id="done" max="48" value="0"></progress>
+<div id="note">将对主程序、引导程序、应用、字体等逐个进行 SHA-256 校验。</div>
+<ul id="warnings" class="warn" hidden></ul>
+<details id="more" hidden><summary>查看逐项结果</summary><table aria-label="文件核验清单"><tbody id="results"></tbody></table></details>
+<details id="report" hidden><summary>查看可复制的校验报告</summary><pre id="text"></pre><small>仅列出固件相关项目，未收集盘符、私人照片、呼号或设置。</small></details>
+</article>
+<h3>校验后怎么开机</h3>
+<ol><li>确认卡是单分区 FAT32，文件路径为 <code>盘符:\IC-705\BOOT.BIN</code>。如果出现两层 IC-705，请先更正路径。</li>
+<li>已有可用 ShackBox 启动环境的电台，关机插卡，断开 USB 和外部直流电源，仅用电池。轻点 POWER 马上松开，选 Fusion P2.6。首次验证保持发射关闭。</li>
+<li>要回原厂，点“原厂 1.40”并确认关机。屏幕熄灭后按住 POWER 至少 0.5 秒再松开。也可在关机后取卡开机。</li></ol>
+<div class="foot"><small>此页仅能核对所选目录的文件，无法确认盘符、文件系统、卡容量真伪、机内引导或原厂版本。显示 RAW 或反复读写报错时，请换一张可靠的卡。</small></div>
+</main>
+<script>
+'use strict';
+const expected={"APP.BIN": [3480664, "a6ad2469f4e2150277606a3b7c6683b2c6d8405c69956c42f0ab5d2cd2595ba5"], "BOOT.BIN": [136328, "1b66a85d73269e582a51341d4ec76101528ba6ec9f889207b2e9d1280627dcac"], "DSPPROG.BIN": [94012, "fa5336c46986463999e736bfb5d823bd56e95a04a9b2ecce27e5a9d482efa954"], "LANG.FNT": [222544, "87acfeded7f304c267cd778ea5353e6608c01b69904636659f2a7c5ccb3dbcc0"], "LANG.TXT": [139616, "0420a344bd69d4fa453b32cae1e01f0d876377d144ed3516c34ac445cc03fcd4"], "WORLD.MAP": [5620, "50d26f924ab0b535a04144c56cd53e275533e126a430de9e9a3898edd3801a87"], "APPS/ACARS.BIN": [719464, "96dc46377ff2e39932545aa42a6aeaff3441dd114ad1926f72693f3ef959d33d"], "APPS/AIS.BIN": [713144, "caa7a25617d0662ea36a0ae2558b6c538d55f496f646f015360ce26d8d91b2fd"], "APPS/ALE.BIN": [616728, "9db96d9af44198b22b26a6ebbca3b6c25e2387924a830650bf4c025d68ccf4fc"], "APPS/ARDOP.BIN": [749184, "c3508e69ac749d775959ed0c32cec9a46624b4b2d231fd822038e7aad631d4cc"], "APPS/AWARDS.BIN": [769472, "2bfca927bbfaf8a7df0b85fbc6bdbddd484b8f1539ba4b085f7bf557a4b90620"], "APPS/BEACONS.BIN": [696664, "91bbf23cc84b779160e2bd56095dc43b1ef3a604a92a607ee6d8ece04c72d42f"], "APPS/CUBESAT.BIN": [728656, "ccdb3087eef4f8ead64597594e23fa6e92577f26f21ac24a29c0bf40df5b1e43"], "APPS/CWSKIM.BIN": [826488, "2506f36eeb2e2a929a5004df1342df1deafe82ca49688c81be79db36615eb6d0"], "APPS/DPMR.BIN": [742176, "ba113688d1a6307c35a89a197f406c8c97c51178d32a0a516e715b2ebb9c4a94"], "APPS/DSC.BIN": [735960, "09054aa6eb6349fdd764ac00604224da8839301c4c46fc671dbb9cdd83081ed5"], "APPS/DXC.BIN": [757496, "ae4b71aad926ab55a92e5bfc9d96498d178e0b8ba9d26e851c372f7efda99c0b"], "APPS/FOX.BIN": [697264, "27c7730e85ec4e36f98a95d763a92be9dac82f319b233bfd2c0c7d12023d9d85"], "APPS/FREEDV.BIN": [1107012, "75ae6d24a11d032340d81fd623e5a230fe8a47fabb153289644f480855d287c0"], "APPS/HAMCLOCK.BIN": [711192, "eb6c56102e263149e229ceb8e2d5019da209d6bb3f5a59a90badc7506898b7ed"], "APPS/HELL.BIN": [735992, "e4e3adc917c47acabca1056a5be63e3dc27a8ea864321ea772ea6ad512153e3c"], "APPS/JS8.BIN": [822664, "c062316e13e6131ac9545c89fbe7a339da85066a8a815c58e1914bfd2e8fa45f"], "APPS/JT9.BIN": [726632, "0cb36ee22ceda7c232c1587e0975bd9503606733d75f434b03b6d4c23326fc7b"], "APPS/LOG.BIN": [742456, "b33ad6390b024f6e7ffd73be7b79ca509affebea4aafcf19dba3d67aa6bd18d9"], "APPS/LOGSEND.BIN": [917240, "19c3c8b868185d8e2ef39de2095eafc7276c20cdf3003fc57126981987d5c9ae"], "APPS/MAP.BIN": [623344, "8f626b81b1a9eb3e4fc76daab8f4726f0a5bb850a24f60fc30299130592ba31c"], "APPS/MESSAGES.BIN": [742032, "b97189ea94f6d40a72dcf894efcd7100500bd50681799ac85e63111c72f1a6d6"], "APPS/MORSE.BIN": [784680, "6a796dce8d195b50e30d54db5f2ae8e12b9e6293c6f760e36be9a3ebef2e02cd"], "APPS/NAVTEX.BIN": [749176, "82054185aea4642463a77f6768fae6d7504202ba8a0149d5ca50308d1928c213"], "APPS/NETS.BIN": [709968, "39a501fcff062f63236e40e4dd1ce88a1567f049c6c421d71bc015841031821c"], "APPS/NWRSAME.BIN": [627728, "64f1db060b577a22e5505598ec01251159c75b55f6c208a48825a2696541c42a"], "APPS/OLIVIA.BIN": [787928, "24e767b88de5fcd371d2be298ca9996b20b36e72ba04214b06f6b3affb0b6a31"], "APPS/P25TRUNK.BIN": [706120, "a383bd7136eacdaf069406e5ab2a3bb1806a0910a49429ae56b6771521830d2c"], "APPS/PACKET.BIN": [730816, "6f2c777fa5b5babbe023001d357b49eef733aeba837f3e80c36b793f4e67ae34"], "APPS/POCSAG.BIN": [706472, "d579b9be09fe4eebb98236520b71ea12c4d6efff2ba17b79deff4a4de0f6e862"], "APPS/PROP.BIN": [710504, "c02177d868105739ac612578014c29d81bb77743eba2dfb4b1c749b81685ab77"], "APPS/PSK.BIN": [795820, "fb713704d1500cdd992587418efe515e8d0fee45df9874ee07d3e0f0ba3dd6ca"], "APPS/ROUTE.BIN": [718112, "2d6a366aa4189dab94cea1b6548bb93e78eac9566b6a134e2952fd00d2e964ae"], "APPS/RTTY.BIN": [815424, "31604c9fcbae9818ff88fac1fa0c981f49cdb559b85349ae912c51aac0dd7477"], "APPS/SAT.BIN": [920160, "b28a2e0e811bb6465f5946fe2e0bd55309c0c613f7a1721e611cb8314a09e37b"], "APPS/SELCAL.BIN": [698092, "705b99a9e3134e0be53601525d19ccbb7570cff6ab965ace027703fd439b22f0"], "APPS/SSTV.BIN": [1021496, "b7d5de52ccf2e3e9fc305d650cadbad8bbe0302aaf20b86c75618aa90728c223"], "APPS/WEATHER.BIN": [1105448, "05fe7f435da1ba121b57b2d8767a3ee30445010ac894c39629d528e227700daa"], "APPS/WEFAX.BIN": [628984, "80542a8c5393e939a4c1963da39fa8b4946f359d382d6816c602fe6164ed9356"], "APPS/WINLINK.BIN": [963784, "ed9bbaebba446f49399040e0853be16d73d8d6e51308b4a417b18c82af2b9d29"], "APPS/WLGW.BIN": [849528, "cb020af7154633efef34d28f57fbe1b528946ce9b60c01b2b79feaffb2ddc752"], "APPS/WWV.BIN": [687840, "359220c2d69d8f6db99303f1f2b61745358692bae59e8002c627db61778b7139"], "APPS/XARA.BIN": [1150660, "7a60f11bd18293be0d9897504903fb3c9c543c5ba7887bdb4c06b065906f3567"]};
+const $=s=>document.getElementById(s);
+const slots=Object.keys(expected);
+const notes={
+'FUSION.HLD':'发现 FUSION.HLD，可能有尚未完成的更新。请停止启动，用备份核对。',
+'FUSBOOT.OFF':'发现 FUSBOOT.OFF，卡可能曾设置为停用 Fusion。请确认卡上备份后再操作。',
+'FPGATEST.BIN':'发现本包没有提供的 FPGATEST.BIN，必须单独确认其来源和兼容性。首次测试保持发射关闭。',
+'FPGA.BIN':'发现另行提供的 FPGA.BIN，本次没有校验该文件。',
+'IC-705/BOOT.BIN':'出现 IC-705\\IC-705 双层目录，请把内层程序放在卡根目录的 IC-705 文件夹。'
+};
+const cap=16*1024*1024;
+function lock(b){$('pick').disabled=$('fallback').disabled=b}
+function clear(){
+  $('more').hidden=$('report').hidden=$('warnings').hidden=true;$('more').open=$('report').open=false;
+  for(let id of ['results','text','warnings'])$(id).replaceChildren();
+  $('status').className=''; $('status').textContent='正在读取目录';$('note').textContent='检查期间请勿拔卡。';
+  $('done').value=0;$('count').textContent='0 / '+slots.length;
+}
+async function calculate(f) {
+ const h=await crypto.subtle.digest('SHA-256',await f.arrayBuffer());
+ return Array.from(new Uint8Array(h),x=>x.toString(16).padStart(2,'0')).join('');
+}
+function notice(message){let li=document.createElement('li');li.textContent=message;$('warnings').append(li);$('warnings').hidden=false}
+function add(index,k,v){
+ k=k.toUpperCase(); if(!(Object.hasOwn(expected,k)||Object.hasOwn(notes,k)))return;
+ if(index.has(k))throw new Error('发现大小写重复文件，请用一张干净的 FAT32 卡重新复制。');
+ index.set(k,v);
+}
+async function fromPicker(dir){
+ if(dir.name.toUpperCase()!=='IC-705')throw Error('请选择 SD 卡最外层的 IC-705 文件夹。');
+ const index=new Map();
+ async function scan(folder,prefix){
+  for await (const h of folder.values()){
+   const name=h.name.toUpperCase();
+   if(h.kind==='file')add(index,prefix+name,()=>h.getFile());
+   else if(!prefix&&(name==='APPS'||name==='IC-705'))await scan(h,name+'/');
+  }
+ }
+ await scan(dir,'');return index;
+}
+function fromFiles(files) {
+ const index=new Map();
+ for(let f of files){
+  let parts=f.webkitRelativePath.split('/');
+  if(parts.shift().toUpperCase()!=='IC-705')throw Error('请选择卡上的 IC-705 文件夹，不能选择下载目录或 APPS 子目录。');
+  add(index,parts.join('/'),()=>f);
+ }
+ return index;
+}
+async function check(index) {
+ if(!globalThis.crypto?.subtle)throw Error('无法使用本地 SHA-256，请在新版 Edge 或 Chrome 中直接打开此 HTML。');
+ for(const k of Object.keys(notes))if(index.has(k))notice(notes[k]);
+ let ok=0,bad=0,passed=0,rows=[];
+ $('status').textContent='正在核对程序'; $('more').hidden=false;
+ for(const k of slots) {
+   const [length,want]=expected[k];
+   let label='',actual='';
+   if(!index.has(k))label='缺少文件';
+   else try{
+     const f=await index.get(k)();
+     if(!f.size||f.size!==length||f.size>cap)label='长度不符';
+     else{actual=await calculate(f); if(actual!==want)label='内容不符'}
+   }catch(e){label='读取失败'}
+   if(label)bad++;else ok++;
+   const tr=document.createElement('tr'),a=document.createElement('td'),b=document.createElement('td');
+   a.textContent=k;b.className=label?'bad':'ok';b.textContent=label||'一致';
+   tr.append(a,b);
+   if(label)$('results').prepend(tr);else $('results').append(tr);
+   $('count').textContent=ok+' / '+slots.length;$('done').value=++passed;
+   rows.push([k,label||'OK',actual||'-'].join('  '));
+ }
+ const warn=!$('warnings').hidden;
+ $('status').className=bad?'bad':warn?'warn':'ok';
+ $('status').textContent=bad?'有 '+bad+' 项未通过，请勿启动':warn?'清单一致，另有项目需确认':'48 个文件全部一致';
+ $('note').textContent=bad?'请展开逐项结果，先检查文件层级和复制是否完整。如有读取失败，请更换卡或读卡器。':warn?'请先核对下列额外文件。':'请再手动确认选中的是卡根目录下的 IC-705。安全弹出后再装入关机的电台。';
+ $('more').open=!!bad;
+ $('text').textContent=['IC-705  Fusion P2.6  SHA-256',new Date().toISOString(),$('status').textContent, ...Array.from($('warnings').children,x=>x.textContent),...rows].join('\n');
+ $('report').hidden=false;
+}
+async function run(read){
+ lock(true);clear();
+ try{await check(await read())}
+ catch(e){
+  const canceled=e.name==='AbortError';$('status').className=canceled?'':'bad';$('status').textContent=canceled?'已取消选择':'没有完成校验';
+  $('note').textContent=canceled?'重新选择文件夹即可。':(e.name==='Error'?e.message:'目录读取失败，请核对读卡器、目录权限，或改用兼容方式。');
+ }finally{lock(false)}
+}
+$('pick').onclick=()=>typeof showDirectoryPicker==='function'?run(async()=>fromPicker(await showDirectoryPicker({mode:'read'}))):$('dir').click();
+$('fallback').onclick=()=>$('dir').click();
+$('dir').onchange=async()=>{const f=Array.from($('dir').files);$('dir').value='';if(f.length)await run(()=>fromFiles(f))};
+</script>
+</html>
