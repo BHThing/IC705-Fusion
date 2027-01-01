@@ -45,7 +45,12 @@ class Home(Dials):
         assert not im.call("p2_meters_active")
         self.key(QUICK)
         self.capture("home-quick")
-        self.tap(164,179)
+        # FM QUICK now has seven APRS shortcuts in front of the
+        # original items. The meter chooser is on page three, row two.
+        self.tap(445,172);self.draw()
+        self.tap(445,172);self.draw()
+        self.capture("home-quick-meter")
+        self.tap(164,130)
         self.now+=280; self.draw()
         assert im.call('ui_popup_is_open')
         self.tap(208,120)

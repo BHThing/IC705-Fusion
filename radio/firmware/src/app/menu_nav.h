@@ -51,6 +51,7 @@ enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_R
             P_NETVOICE,                 /* MENU > DIGITAL > NET VOICE: pick a voice network/room, listen (net_voice_ui.h; no TX key) */
             P_AWARDSEL,                 /* SET > Function > Awards to Flag: which awards the needed marks count (needed.h; receive only) */
             P_DC,                       /* Fusion: DC sense and automatic standby wake. */
+            P_APRS_PLUS,                /* native QUICK, APRS and iGate */
             P_N };
 
 /* SET's groups: stock's, in its order, then ours (menu_nav.c) */

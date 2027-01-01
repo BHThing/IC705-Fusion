@@ -28,8 +28,11 @@ shots=[
  ('apps-home','首页提示','首页会显示缺件数量和目标盘符，可直接补齐，也可查看详情。图为隔离的模拟卡。'),
  ('apps-two','数字模式补件','插入演练卡后，已核对 6 个系统文件和 40 个应用。查看缺失清单并点击「一键补齐 2 个应用」。'),
  ('apps-ok','补件结果','新增 ACARS 和 RTTY 后，48 项文件全部通过回读。可导出本次补件记录。'),
+ ('aprs-links','APRS 与地图','使用指南内可打开独立预览与制图工具，两个入口均不连接电台。'),
+ ('aprs-tool','按键预览','从模拟的 FM 主屏按 QUICK 进入 iGate。只使用页面提供的演示验证码。'),
+ ('map-tool','离线制图','用本地数据生成并回读校验 O7M。示例道路不代表实际地理位置。'),
  ('prepare','首次检查','演练中选择一张备用卡。真实环境先在电台保存设置，并单独备份整张卡。'),
- ('provision','安装 Fusion','只在同一台电台已验证兼容 SD 冷启动时选择制卡。原厂 1.40 不能直接启动 P2.4。'),
+ ('provision','安装 Fusion','只在同一台电台已验证兼容 SD 冷启动时选择制卡。原厂 1.40 不能直接启动 P2.5。'),
  ('restore','恢复原厂','图中为模拟恢复文件。实际原厂 DAT 需自行从对应地区的 Icom 官网取得，最终在机身确认。'),
  ('monitor','监测','模拟电台接收状态。实机数值来自目标 CI-V 口。'),
  ('settings','设置','从只读自检进入原厂设置快照，检查 USB 键控和调制源。'),
@@ -37,7 +40,7 @@ shots=[
  ('incident','异常','展开异常可查看首次触发前后采样、可用帧与复测建议。'),
  ('comparison','对比','演练报告显示两轮均可读取的设置、差异项和新增异常。'),
  ('screens','屏幕','选择静态区域。示例中模拟更改了 78 × 52 个像素。'),
- ('editor','编辑','导入随附 Fusion P2.4，修改副本的标题和 SSTV 应用版本。'),
+ ('editor','编辑','导入随附 Fusion P2.5，修改副本的标题和 SSTV 应用版本。'),
  ('card','写卡','演练仅操作临时目录。实机必须核对盘符和卡片身份。')
 ]
 radio=buttons=panes=active=''
@@ -84,10 +87,10 @@ ACTIVE_RULES
 <body id="top">
 <div class="frame"><aside><div class="brand"><img width="42" src="ICON_DATA" alt=""><div>Station Desk<small>IC-705　/　使用指南</small></div></div>
 <nav><a href="#top"><span>00</span>界面预览</a>TABLE_OF_CONTENTS</nav>
-<p>Windows 10 / 11 x64<br>桌面软件 1.2.5<br>中文离线指南</p></aside>
-<main><header><div class="over">IC-705　/　STATION DESK　1.2.5</div>
+<p>Windows 10 / 11 x64<br>桌面软件 1.2.6<br>中文离线指南</p></aside>
+<main><header><div class="over">IC-705　/　STATION DESK　1.2.6</div>
 <h1>IC-705 数字模式补件与实机验证</h1>
-<p>已有 Fusion P2.4 卡，插入读卡器后即可核对 42 个应用和 6 个系统文件。点击补齐缺少的应用，查看回读结果并导出记录。旧版卡的完整升级、原厂恢复和电台测试请查看下方对应章节。</p>
+<p>已有 Fusion P2.5 卡，插入读卡器后即可核对 42 个应用和 6 个系统文件。点击补齐缺少的应用，查看回读结果并导出记录。旧版卡的完整升级、原厂恢复和电台测试请查看下方对应章节。</p>
 <a href="#p1">查看数字模式补件步骤　↓</a></header>
 <div class="preview">RADIOS<div class="tabs"><b>演练界面</b>BUTTONS</div>PANES</div>
 ARTICLE<footer>IC-705 Station Desk　·　独立开发的验证工具　·　实际升级请遵循 Icom 说明</footer>

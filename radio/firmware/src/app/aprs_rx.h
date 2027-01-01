@@ -68,6 +68,7 @@ void aprs_rx_on(int on);                /* the APRS page: aprs_rx_use(APRS_RX_PA
  * BBS's monitor, nor the other way round. A use makes the task if none
  * runs; with no user left it ends (its stack back to the heap), unless the
  * BBS has started (aprs_rx_hook: its poll runs in the task from then on). */
+#define APRS_RX_MONITOR 4u             /* FM on the saved channel only */
 #define APRS_RX_PAGE 1u                 /* the APRS page (its copy is made only for it) */
 #define APRS_RX_BBS  2u                 /* the BBS's monitor (bbs.h) */
 void aprs_rx_use(unsigned who, int on);
@@ -97,6 +98,7 @@ void aprs_rx_snap(struct aprs_snap *out);
  * the task runs. Any task reads them. */
 #define APRS_POS_N 16
 struct aprs_pos {
+    uint32_t when_ms;                 /* no stale position attribution */
     char call[APRS_CALL];
     int32_t lat_e6, lon_e6;             /* degrees x 10^6, north and east positive */
 };

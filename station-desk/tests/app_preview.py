@@ -8,7 +8,10 @@ def run(browser,w,touch=False):
  c=browser.new_context(viewport={'width':w,'height':910},has_touch=touch,is_mobile=touch,locale='zh-CN',offline=True)
  p=c.new_page();problems=[]
  p.on('pageerror',lambda e:problems.append(str(e)))
- p.on('request',lambda r:problems.append(r.url[:100]) if not r.url.startswith('data:') else None)
+ p.on('request',lambda r:problems.append(r.url[:100]) if not r.url.startswith(('data:','blob:','about:')) else None)
+ p.on('console',lambda msg:problems.append(msg.text[:240]) if msg.type=='error' else None)
+ p.on('download',lambda dl:problems.append('unexpected download'))
+ p.on('filechooser',lambda fc:problems.append('unexpected file dialog'))
  p.set_default_timeout(6500)
  def use(sel):
     node=p.locator(sel+':visible').first
@@ -27,6 +30,33 @@ def run(browser,w,touch=False):
     check()
     if w==1366:p.screenshot(path=out/'apps-preview.png')
     if w==390:p.screenshot(path=out/'apps-preview-phone.png')
+    use('[data-page="guide"]');check()
+    expect(p.locator('#simGuide')).to_be_visible()
+    expect(p.locator('#scenarios')).to_be_hidden()
+    p.screenshot(path=out/('guide-preview-'+str(w)+'.png'))
+    for mode in ('aprs','map','aprs'):
+        use('[data-tool="'+mode+'"]')
+        frame=p.frame_locator('#toolFrame')
+        def choose(sel):
+            node=frame.locator(sel)
+            if touch:node.tap()
+            else:node.click()
+        if mode=='aprs':
+            choose('#reset');choose('#quick');choose('[data-op="quickitem:gate"]')
+            expect(frame.locator('#lcd[data-page=gate]')).to_be_visible()
+        else:
+            expect(frame.locator('#status')).to_contain_text('校验通过')
+            choose('#plus');expect(frame.locator('#scale')).to_contain_text('15 m/px')
+            choose('#clear');choose('#pick')
+            expect(frame.locator('#status')).to_contain_text('校验通过')
+            assert frame.locator('#save').is_disabled() and frame.locator('#src').is_disabled()
+        check()
+        p.screenshot(path=out/('guide-'+mode+'-'+str(w)+'.png'))
+        use('#leaveTool');expect(p.locator('#toolFrame')).to_have_count(0)
+        expect(p.locator('#simGuide')).to_be_visible()
+    use('#simGuide [data-act="goto-apps"]');check()
+    expect(p.locator('.app-focus')).to_contain_text('2 个缺失')
+    print('PASS preview',w,'help, APRS QUICK, iGate, O7M sample, zoom, close, reopen and return',flush=True)
     use('[data-page="monitor"]');sample('none');expect(p.locator('#appsBanner')).to_be_hidden()
     sample('two');check();expect(p.locator('#appsBanner')).to_contain_text('缺少 2 个应用')
     use('#appsBanner [data-act="goto-apps"]');expect(p.locator('.app-focus')).to_contain_text('2 个缺失')

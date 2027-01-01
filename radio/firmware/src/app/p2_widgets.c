@@ -1,6 +1,33 @@
 /* Source Han Sans CN subsets + original A8 symbols. Constant data resides
  * in APP.BIN. No temporary SD font / icon file is needed to choose a system. */
 #include "p2.h"
+/* Decode directly into the glyph buffer supplied by LVGL. Pixel values
+ * and advances are identical to the four-bit Source Han bitmap. */
+static unsigned p2_group(unsigned a) { return !a ? 0u : a==255 ? 1u : 2u; }
+static const void *p2_unpack(lv_font_glyph_dsc_t *g,lv_draw_buf_t *buf,const uint8_t *tree)
+{
+    const lv_font_fmt_txt_dsc_t *f=g->resolved_font->dsc;
+    if (!g->gid.index || !buf || !buf->data) return NULL;
+    const lv_font_fmt_txt_glyph_dsc_t *ch=f->glyph_dsc+g->gid.index;
+    if (!ch->box_w || !ch->box_h) return NULL;
+    const uint8_t *src=f->glyph_bitmap+ch->bitmap_index;
+    int pitch=(int)lv_draw_buf_width_to_stride(ch->box_w,LV_COLOR_FORMAT_A8);
+    unsigned bit=0;
+    for (int y=0;y<ch->box_h;y++) {
+        uint8_t *row=buf->data+y*pitch;
+        for (int x=0;x<ch->box_w;x++) {
+            unsigned ctx=(x?p2_group(row[x-1]):0)*3+(y?p2_group(row[x-pitch]):0);
+            unsigned k=30;
+            while (k>=16) {
+                unsigned b=(src[bit/8]>>(7-bit%8))&1u;
+                k=tree[ctx*30+2*(k-16)+b];
+                bit++;
+            }
+            row[x]=(uint8_t)(k*17);
+        }
+    }
+    return buf;
+}
 #include "p2_fonts.inc"
 #include "p2_icons.inc"
 /* The built-in Contrast palette can be selected in the quick panel

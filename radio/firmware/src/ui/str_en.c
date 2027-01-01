@@ -2381,7 +2381,7 @@ const char lang_en_pool[] =
     "Log full: this one not kept" "\0"
     "Stop sending first" "\0"
     "Boot options" "\0"
-    "IC-705 Fusion P2.4   /   SD development build" "\0"
+    "IC-705 Fusion P2.5   /   SD development build" "\0"
     "With the standard ShackBox hook, turn the radio off.\nUnplug USB and DC. Start on the battery." "\0"
     "Icom    Hold POWER for at least 0.5 s at startup.\nOr remove the card while the power is off." "\0"
     "Fusion    Insert the card while off. Tap POWER." "\0"

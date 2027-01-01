@@ -150,6 +150,13 @@ int sbx_aprs_tx_pending(void)
 #include "../app/gen_tx.c"
 #include "../app/aprs_timer.c"
 #include "../app/aprs_tx.c"
+#if FUSION_APRS
+int p2_place_effective(struct saved_place *p)
+{
+    p->lat_e6=40000000;p->lon_e6=116000000;
+    return SITE_FIXED;
+}
+#endif
 #include "../app/aprs_digi.c"
 #include "../app/tx_enable.c"
 
@@ -318,7 +325,7 @@ static void on_frame(const char *tnc2, int len)
 static int16_t sent_f[24000 * 4];
 
 /* one press, one beacon: asked once; the frame, its deviation, its length */
-static void one_press(void)
+static void one_press(int quick)
 {
     const struct dv_mode *d;
     int16_t out[LINK_TX_PER];
@@ -327,12 +334,18 @@ static void one_press(void)
     char t[80];
 
     reset();
+#if FUSION_APRS
+    if (quick) {
+        gps.on=gps.fix=0;
+        CHECK_EQ(aprs_tx_quick(quick==1?"W8TEST-9":0,quick==1?"TEST APRS 1234":0,quick==1?"N2TST-11":0),TXG_OK);
+    } else
+#endif
     CHECK_EQ(aprs_tx_beacon(), TXG_OK);
     CHECK_EQ(asks, 1);
     CHECK_EQ(asked_s, APRS_TX_ASK_S);
     CHECK_EQ(asked_src, TXG_SRC_BEACON);
     CHECK_EQ(radio_tx_digital, 1);
-    CHECK(aprs_tx_status(t, sizeof t) && has(t, "K1ABC-7, sending"));
+    CHECK(aprs_tx_status(t, sizeof t) && has(t, quick==1?"N2TST-11, sending":"K1ABC-7, sending"));
     CHECK_EQ(aprs_tx_beacon(), GEN_TX_BUSY);     /* not twice */
     CHECK_EQ(asks, 1);
     radio_takes(1);
@@ -377,12 +390,23 @@ static void one_press(void)
             disc[m++] = (int16_t)((long)sent_f[i] * 4000 / 32768 * 5);
         for (long i = 0; i < 2400; i++)
             disc[m++] = 0;
+        n_heard=0;heard[0]=0;
         sbx_aprs_on_frame(on_frame);
         sbx_aprs_rx_start();
         for (long i = 0; i < m; i += 240)
             sbx_aprs_rx_samples(disc + i, (int)(m - i < 240 ? m - i : 240));
         printf("; heard back: %s\n", n_heard ? heard : "nothing");
         CHECK_EQ(n_heard, 1);
+#if FUSION_APRS
+        struct ax_packet parsed;
+        CHECK(ax_parse(heard,(int)strlen(heard),&parsed));
+        if (quick==1) {
+            CHECK_STR(parsed.call,"N2TST-11");CHECK_EQ(parsed.kind,AX_MESSAGE);CHECK_STR(parsed.to,"W8TEST-9");
+            CHECK(has(parsed.comment,"TEST APRS 1234{"));
+        } else if (quick==2) {
+            CHECK_EQ(parsed.kind,AX_POSITION);CHECK_EQ(parsed.lat,40000000);CHECK_EQ(parsed.lon,116000000);
+        } else
+#endif
         CHECK(has(heard, "K1ABC-7>APZ705,WIDE1-1,WIDE2-1:=4221.00N/07104.00W[ShackBox"));
         sbx_aprs_on_frame(0);
     }
@@ -1158,7 +1182,17 @@ int main(void)
     refusals();
     rules();
     digi_rate_bound();
-    one_press();
+    one_press(0);
+#if FUSION_APRS
+    one_press(1);
+    one_press(2);
+    reset();
+    CHECK_EQ(aprs_tx_quick("K1ABC-7","SELF",0),TXG_LOCKED);
+    CHECK_EQ(aprs_tx_quick("A2B","NO|BARS",0),TXG_LOCKED);
+    CHECK_EQ(aprs_tx_quick("BAD","MSG",0),TXG_LOCKED);
+    CHECK_EQ(aprs_tx_quick("A2B","",0),TXG_LOCKED);
+    CHECK_EQ(asks,0);
+#endif
     ending();
     timed();
     timed_guard();

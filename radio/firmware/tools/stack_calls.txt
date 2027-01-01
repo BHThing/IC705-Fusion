@@ -222,7 +222,7 @@ wspr_ui_dial: row_mc row_seq
 # what a small window says when touched, closed or typed in
 ui_popup_close: =ui_popup_push:6 =ui_popup_open:6 closed
 entry.c:show: =ui_entry_watch:1
-entry.c:press: =ui_entry_open:5
+entry.c:press: =ui_entry_open:5 p2_aprs.c:typed
 ui_multi_popup_turn: multi_adjust
 on_place: multi_assign multi_tap
 tile_clicked: func_tapped func_held
@@ -263,7 +263,7 @@ lv_event_send*: =lv_obj_add_event_cb:2/LV_EVENT_DELETE =lv_obj_add_event_cb:2/LV
 lv_indev_read_timer_cb/lv_event_send: =lv_obj_add_event_cb:2 label_event_cb lv_keyboard_def_event_cb
     sat_ui.c:on_details sat_ui.c:on_flip sat_ui.c:on_track sat_ui.c:on_row sat_ui.c:on_return
     wx_panel.c:select_page wx_panel.c:details wx_panel.c:refresh wx_panel.c:language
-    wx_ui.c:on_unit wx_ui.c:on_return p2_map.c:button p2_charge.c:choose p2_place_ui.c:on_choice
+    p2_aprs.c:clicked wx_ui.c:on_unit wx_ui.c:on_return p2_charge.c:choose p2_place_ui.c:on_choice
 lv_keyboard_def_event_cb/lv_event_send: =lv_obj_add_event_cb:2/LV_EVENT_READY
     =lv_obj_add_event_cb:2/LV_EVENT_CANCEL =lv_obj_add_event_cb:2/LV_EVENT_DELETE label_event_cb
 web_kbd_lv_poll/lv_event_send: =lv_obj_add_event_cb:2/LV_EVENT_READY =lv_obj_add_event_cb:2/LV_EVENT_CANCEL
@@ -321,7 +321,7 @@ lv_draw_sw_mask_apply: lv_draw_mask_angle lv_draw_mask_radius lv_draw_mask_line
 lv_obj_style_apply_color_filter: dark_color_filter_cb grey_filter_cb
 draw_indic: lv_area_get_height lv_area_get_width
 lv_font_get_glyph_dsc: ~_fmt_txt
-lv_font_get_glyph_bitmap: ~_fmt_txt
+lv_font_get_glyph_bitmap: ~_fmt_txt p2_f14_read p2_f16_read p2_f18_read p2_f22_read
 lv_font_glyph_release_draw_data: -
 ~lv_draw_buf_: &lv_draw_buf_init_handlers
 _calculate_draw_buf_size: &lv_draw_buf_init_handlers
@@ -403,8 +403,9 @@ unreached: lv_arc.c:* lv_calendar.c:* lv_calendar_header_arrow.c:* lv_calendar_h
 
 # Fusion resident map/forecast pages: the return callback comes from the
 # menu, the HTTP body callback from HF/VU and the translation from wx_panel.
-p2_map.c:button: menu_ui.c:go_back
+p2_map.c:action: menu_ui.c:go_back
 p2_charge.c:choose: menu_ui.c:go_back
+p2_aprs.c:leave: menu_ui.c:go_back
 wl_http_feed: hf_fetch.c:body
 wx_current_text: wx_panel.c:words
 wx_day_text: wx_panel.c:words

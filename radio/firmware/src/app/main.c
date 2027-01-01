@@ -124,6 +124,7 @@
 #include "watchdog.h"
 #include "wifi.h"
 #include "wifi_ui.h"
+#include "entry.h"
 #include "web_kbd_lv.h"
 #include "hotspot.h"
 #include "nt.h"
@@ -165,7 +166,7 @@
 #include "apps.h"
 #include "utc_clock.h"
 
-#define APP_NAME "Fusion P2.4 / ShackBox (FreeRTOS " tskKERNEL_VERSION_NUMBER ", LVGL 9.2.2)"
+#define APP_NAME "Fusion P2.5 / ShackBox (FreeRTOS " tskKERNEL_VERSION_NUMBER ", LVGL 9.2.2)"
 const char app_name[] = APP_NAME;      /* SET > Others (others_ui.h) */
 
 #define C_BG     0x10141C
@@ -265,7 +266,7 @@ static void show_input(lv_obj_t *key, lv_obj_t *dials)
         radio_ui_input(&e);
         switch (e.type) {
         case INPUT_KEY:
-            if (!wifi_ui_typing_secret())   /* a password on the keyboard: not even which key */
+            if (!wifi_ui_typing_secret() && !ui_entry_private())   /* a password on the keyboard: not even which key */
                 log_write(LOG_DEBUG, "input", "key %s %s", input_name(&e), e.value ? "down" : "up");
             lv_label_set_text_fmt(key, "Key:  %s  %s", input_name(&e), e.value ? "down" : "up");
             break;
@@ -274,9 +275,10 @@ static void show_input(lv_obj_t *key, lv_obj_t *dials)
             turned_now = 1;
             break;
         case INPUT_TOUCH:
-            if (e.id != TOUCH_MOVE && !wifi_ui_typing_secret())    /* nor where */
+            if (e.id != TOUCH_MOVE && !wifi_ui_typing_secret() && !ui_entry_private())    /* nor where */
                 log_write(LOG_DEBUG, "input", "%s %u, %u", input_name(&e), e.x, e.y);
-            lv_label_set_text_fmt(key, "Key:  %s  %u, %u", input_name(&e), e.x, e.y);
+            if (!wifi_ui_typing_secret() && !ui_entry_private())
+                lv_label_set_text_fmt(key, "Key:  %s  %u, %u", input_name(&e), e.x, e.y);
             lv_port_touch(e.id != TOUCH_UP, e.x, e.y);
             break;
         }

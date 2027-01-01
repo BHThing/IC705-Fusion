@@ -68,6 +68,7 @@ int aprs_tx_call_ssid(const char *call, int def_ssid, char *out);
  *   TXG_NO_MODE     the radio not in FM
  *   TXG_OUT_OF_BAND outside the band plan (FM's width) */
 int aprs_tx_beacon(void);
+int aprs_tx_quick(const char *dest,const char *msg,const char *from);
 void aprs_tx_poll(void);                /* the gui task, often: what became of it, disarmed */
 void aprs_tx_stop(void);                /* the page closed: gen_tx ends it at its next poll */
 int aprs_tx_on_air(void);               /* started, until gen_tx has let go */

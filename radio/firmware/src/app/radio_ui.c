@@ -135,6 +135,7 @@
 #include "status_bar.h"
 #include "theme.h"
 #include "p2.h"
+#include "p2_gate.h"
 #include "p2_band.h"
 #include "p2_edges.h"
 #include "hotspot.h"
@@ -1041,7 +1042,7 @@ static void filter_action(int hold)
  * DUP and REV after those (drivers/duplex.h): DUP steps SIMPLEX -> DUP- ->
  * DUP+ (saved), REV listens on the input. In FM TONE in COMP's place
  * (drivers/tone_sql.h): OFF -> TONE -> TSQL -> DTCS (saved) */
-enum { F_PREAMP, F_NB, F_NR, F_NOTCH, F_COMP, F_CALL, F_HISTORY, F_BKIN, F_SPLIT, F_DUP, F_REV, F_TONE, F_LOG, F_WX, F_QUARTER, F_AGC, F_VOX, F_MON, F_TBW, F_LIMIT, F_DSQL, F_COUNT };
+enum { F_PREAMP, F_NB, F_NR, F_NOTCH, F_COMP, F_CALL, F_HISTORY, F_BKIN, F_SPLIT, F_DUP, F_REV, F_TONE, F_LOG, F_WX, F_QUARTER, F_AGC, F_VOX, F_MON, F_TBW, F_LIMIT, F_DSQL, F_APRS, F_IGATE, F_COUNT };
 static void next_agc(void);
 static int split_prepare(int quick);
 static void split_store(uint32_t hz);
@@ -1063,6 +1064,22 @@ static void func_item(int i, struct ui_func_item *it)
     int v = func_state[i];
 
     it->name = i == F_PREAMP && v == RADIO_ATT ? tr(STR_RADIO_ATT) : tr_id(names[i]);
+    if (i==F_APRS || i==F_IGATE) {
+        struct p2_gate_info state;
+        p2_gate_read(&state);
+        it->enabled=radio.rx && !radio_tx.on && radio.mode==RADIO_FM;
+        if (i==F_APRS) {
+            it->name="APRS";
+            it->on=state.watch;
+            it->value=!state.cfg.rx?"OFF":!state.watch?P2("暂停","Paused"):state.manual?"RX + TX":"RX";
+        } else {
+            it->name="iGate";
+            it->on=state.phase==IG_OK || state.phase==IG_RX;
+            it->value=!state.connect?"OFF":state.phase==IG_RX?"IS RX":
+                state.phase!=IG_OK?"...":state.relay && state.watch?"RF > IS":"APRS-IS";
+        }
+        return;
+    }
     if(i==F_DSQL) {
         static char status[16];
         int q=dv_rx_cfg.dsql;
@@ -1205,6 +1222,7 @@ static void func_preview(void)
     int m=tuned_mode();
     if (!duplex_mode_ok(m) || duplex_band(hz)<0 || txfreq_split() || !tx_guard_cp_vfo() || p2_is_mem() || hotspot_tuned()) {
         ui_func_preview("DUP / OFFSET",txfreq_split()?P2("请先关闭 SPLIT","Turn SPLIT off first"):
+                        m==RADIO_FM?P2("请选择中继频段的 VFO","Use VFO in a repeater band"):
                         P2("请在中继频段选择 FM 或数字语音 VFO","Select FM or DV on a repeater band in VFO"),1);
         return;
     }
@@ -1212,12 +1230,13 @@ static void func_preview(void)
     int ok=preview_plan(hz,m,&d,&tx);
     char text[64];
     unsigned off=duplex_offset_at(hz);
-    if (ok) lv_snprintf(text,sizeof text,"%s  %u.%04u MHz      TX  %u.%03u.%03u",
+    if (ok) lv_snprintf(text,sizeof text,m==RADIO_FM?"%s %u.%04u  TX %u.%03u.%03u":"%s  %u.%04u MHz      TX  %u.%03u.%03u",
                       d.dir==DUP_SIMPLEX?"OFF":duplex_name(d.dir),off/1000000u,(off/100u)%10000u,
                       tx/1000000u,(tx/1000u)%1000u,tx%1000u);
     else lv_snprintf(text,sizeof text,"TX  ---");
     int warn=!ok || tx_guard_freq(tx,m,0)!=TXG_OK;
     ui_func_preview(text,warn?P2("预计发射频率超出本机频段","TX outside radio band plan"):
+                        m==RADIO_FM?P2("转 MULTI 调频差 · 点按输入 MHz","MULTI or tap to edit MHz"):
                         P2("转动 MULTI 调频差 · 点此输入数值","Turn MULTI for offset or tap here to enter it"),warn);
 }
 static void func_refresh(void)
@@ -1279,6 +1298,14 @@ static void func_tapped(int tile)
     struct ui_func_item it;
     int i = func_tiles[tile];
 
+    if (i==F_APRS || i==F_IGATE) {
+        /* Opening these controls must not enable an RF or network service. */
+        if (radio.rx && !radio_tx.on && radio.mode==RADIO_FM) {
+            ui_popup_close();
+            menu_ui_launch(P_APRS_PLUS,i==F_APRS?"setup":"igate");
+        }
+        return;
+    }
     if (i==F_DSQL) { p2_csql_cycle(); func_refresh(); return; }
     if (i==F_VOX || i==F_MON || i==F_TBW || i==F_LIMIT || i==F_NOTCH) {
         if (!radio.rx || radio_tx.on || radio.mode!=tuned_mode()) return;
@@ -1444,6 +1471,10 @@ static void open_func_popup(void)
     func_tiles[func_n++] = F_LIMIT;
     func_tiles[func_n++] = F_LOG;
     func_tiles[func_n++] = F_WX;
+    if (tuned_mode()==RADIO_FM) {
+        func_tiles[func_n++]=F_APRS;
+        func_tiles[func_n++]=F_IGATE;
+    }
     for (int t = 0; t < func_n; t++)
         func_item(func_tiles[t], &items[t]);
     ui_func_popup_open(items,func_n,first2,where_text(),func_tapped,func_held);
@@ -4511,10 +4542,19 @@ static void status_detail(int mode,int expanded)
         if (p.capturing || p.air_on) activity=3;
         else if (mode==RADIO_DV && p.capture!=PIC_CAP_OFF) activity=4;
     }
+    if (!activity) {
+        struct p2_gate_info aprs;
+        p2_gate_read(&aprs);
+        if (aprs.relay && aprs.phase==IG_OK && aprs.watch) activity=6;
+        else if (aprs.connect && (aprs.phase==IG_OK || aprs.phase==IG_RX)) activity=7;
+        else if (aprs.cfg.rx) activity=aprs.watch?5:8;
+    }
     if (activity!=home.activity_kind) {
         home.activity_kind=activity;
-        sync_label(home.activity,activity==1?"REC":activity==2?"SD":activity==3?"IMG":activity==4?"PIC":"");
-        lv_obj_set_style_text_color(home.activity,ui_c(activity==1?F_RED:activity==2?F_WARM:activity==3?F_MINT:F_SUB),0);
+        sync_label(home.activity,activity==1?"REC":activity==2?"SD":activity==3?"IMG":activity==4?"PIC":
+                   activity==6?"IG":activity==7?"IS":activity>=5?"AP":"");
+        lv_obj_set_style_text_color(home.activity,ui_c(activity==1?F_RED:activity==2?F_WARM:activity==7?F_BLUE:
+            activity==3 || (activity>=5 && activity<7)?F_MINT:F_SUB),0);
     }
     int source=0;
     if (!vox_on()) {
@@ -4598,6 +4638,7 @@ static void p2_home_update(void)
 
 void radio_ui_update(void)
 {
+    p2_gate_gui();
     uint32_t hz = tuned();
 
     {                                   /* another station: RDS starts again */

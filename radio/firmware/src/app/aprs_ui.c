@@ -14,6 +14,7 @@
 #include "gps.h"
 #include "p2_coord.h"
 #include "p2.h"
+#include "p2_gate.h"
 #include "entry.h"
 #include "lib.h"
 #include "heap_room.h"
@@ -148,11 +149,12 @@ static void on_tune(lv_event_t *e)
         qsy();
         return;
     }
-    if (!radio_can_tune(APRS_HZ) || !radio_mode_ok(RADIO_FM, APRS_HZ)) {
+    uint32_t target=p2_gate_hz()?p2_gate_hz():APRS_HZ;
+    if (!radio_can_tune(target) || !radio_mode_ok(RADIO_FM, target)) {
         menu_ui_note(tr(STR_APRS_APRS_144_390_MHZ));
         return;
     }
-    radio_request(APRS_HZ, RADIO_FM);   /* receive tuning only */
+    radio_request(target, RADIO_FM);   /* receive tuning only */
     menu_ui_note(tr(STR_APRS_APRS_144_390_MHZ_2));
 }
 
@@ -492,6 +494,10 @@ static void build_radar(int top)
     lv_obj_add_flag(a.credit, LV_OBJ_FLAG_HIDDEN);
 }
 
+static void aprs_shortcut(lv_event_t *e)
+{
+    menu_ui_launch(P_APRS_PLUS,P2_ID(e)?"igate":"setup");
+}
 void aprs_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 {
     memset(&a, 0, sizeof a);
@@ -504,6 +510,8 @@ void aprs_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_obj_set_pos(a.freq, 8, 2);
     a.mode = ui_text(root, &ui_font_bold_16, UI_GREEN, "");
     lv_obj_set_pos(a.mode, 92, 2);
+    p2_button(root,314,0,81,top-1,F_DEEP,"iGate",16,F_ACC,aprs_shortcut,1);
+    p2_button(root,397,0,81,top-1,F_BTN,P2("设置","Setup"),16,F_SUB,aprs_shortcut,0);
     build_list(top);
     build_radar(top);
     a.status = clipped(root, &ui_font_semi_12, UI_DIM, LIST_W - 8);

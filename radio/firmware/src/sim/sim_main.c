@@ -89,6 +89,7 @@
 #include "sdcard.h"
 #include "splash.h"
 #include "p2_tools.h"
+#include "p2_gate.h"
 extern const char *wx_panel_tab(void);
 #include "p2_place_ui.h"
 #include "p2_coord.h"
@@ -251,6 +252,7 @@ static void card_poll(void)
     aprs_map_card_poll();               /* the street map behind the APRS radar (aprs_map_card.h) */
     p2_place_card();
     p2_tools_card();
+    p2_gate_sim_service();
     cfg_file_poll();
     capture_poll();                     /* SET > Function > Screen Capture (capture.h) */
     vmem_card_poll();
@@ -700,6 +702,32 @@ int sim_command(char *line)
                (unsigned long)xPortGetFreeHeapSize(),menu_ui_page());
         if (!strcmp(menu_ui_page(),"WEATHER"))
             printf("tab=%s\n",wx_panel_tab());
+        return 0;
+    }
+    if (same_text(argv[0],"p25wifi") && argc==2) {
+        p2_gate_sim_peer(atoi(argv[1]));return 0;
+    }
+    if (same_text(argv[0],"p25state")) {
+        extern void p25_map_state(void);
+        extern const char *p25_aprs_view(int *text);
+        int nch;
+        const char *view=p25_aprs_view(&nch);
+        struct p2_gate_info v;
+        p2_gate_read(&v);
+        printf("P25 page=%s viewid=%s textlen=%d bind=%u rx=%d watch=%d manual=%d rf=%u is=%u phase=%d relay=%d nearby=%d pass=%d posts=%u up=%u dup=%u auto=%d km=%u\n",
+            menu_ui_page(),view,nch,v.cfg.hz,v.cfg.rx,v.watch,v.manual,v.rf,v.net,v.phase,v.relay,v.near,v.pass,v.posted,v.relayed,v.discard,v.minutes,v.cfg.km);
+        p25_map_state();
+        return 0;
+    }
+    if (same_text(argv[0],"p25rx") && argc>=3) {
+        char packet[514]={0};
+        for (int i=2;i<argc;i++) {
+            size_t k=strlen(packet);
+            if (k+strlen(argv[i])+2>=sizeof packet) return -1;
+            snprintf(packet+k,sizeof packet-k,"%s%s",i==2?"":" ",argv[i]);
+        }
+        if (same_text(argv[1],"IS")) p2_gate_sim_is(packet);
+        else p2_gate_rf(packet,(int)strlen(packet));
         return 0;
     }
     if (same_text(argv[0],"p2state") && argc==1) {

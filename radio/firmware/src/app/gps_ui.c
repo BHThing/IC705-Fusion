@@ -235,6 +235,9 @@ static void on_key(lv_event_t *e)
     case 3:
         gps.raw = !gps.raw;
         break;
+    case 6:
+        menu_ui_launch(P_APRS_PLUS,"setup");
+        break;
     case 4:
         p2_place_open();
         break;
@@ -300,6 +303,7 @@ void gps_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_obj_add_event_cb(g.sky, on_sky_draw, LV_EVENT_DRAW_MAIN_END, 0);
 
     /* the fix: a chip in the title bar's right end */
+    p2_button(root,302,0,85,top-1,F_DEEP,"APRS",16,F_ACC,on_key,6);
     g.chip = ui_box(root, LV_HOR_RES - 86, 3, 78, top - 6);
     lv_obj_set_style_radius(g.chip, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_opa(g.chip, LV_OPA_COVER, 0);

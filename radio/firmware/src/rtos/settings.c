@@ -383,6 +383,15 @@ void settings_get(struct settings *s)
     taskEXIT_CRITICAL();
 }
 
+int settings_zone_snapshot(int *automatic)
+{
+    taskENTER_CRITICAL();
+    *automatic=now.utc_auto==1;
+    int minutes=settings_zone_min(&now);
+    taskEXIT_CRITICAL();
+    return minutes;
+}
+
 void settings_read(size_t off, void *dst, size_t n)
 {
     if (off >= sizeof now)

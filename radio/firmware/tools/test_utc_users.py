@@ -20,6 +20,7 @@ from pathlib import Path
 ALLOWED = {
     "app/utc_clock.c": "it is here",
     "app/p2_clock_ui.c": "source shown above station local and UTC clocks; manual input is explicit",
+    "app/p2_gate.c": "UTC receive timestamps in local history only. Duplicate suppression and network posting use monotonic ticks",
     "app/p2_charge.c": "read-only time source/status telemetry on USB",
     "app/p2_tools.c": "weather only. Satellite uses p2_radio_read exclusively",
     "wifi/fusion_ntp.c": "SNTP originate echo, neither a certificate date nor an authentication clock",

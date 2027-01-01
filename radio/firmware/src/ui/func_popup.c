@@ -99,9 +99,13 @@ void ui_func_popup_open(const struct ui_func_item *items,int n,int first2,const 
     fn.id=ui_popup_id();
     fn.tap=tapped; fn.hold=held;
     fn.count=n; fn.first2=first2;
+    /* FM retains the original DUP tile and a directly tappable offset
+     * preview. Occupy just the two rightmost slots with the APRS shortcuts. */
+    const int compact=n-first2==7;
     if (where) lv_obj_align(p2_label(card,where,14,F_SUB,0,0),LV_ALIGN_TOP_RIGHT,-13,7);
     for (int i=0;i<n;i++) {
         int pos=i<first2?i:i-first2;
+        if (compact && i>=first2+5) pos+=3;
         lv_obj_t *t=fn.tile[i]=p2_box(card,8+pos%5*92,33+pos/5*72,88,68,F_TILE,7);
         ui_press_bind(t,tile_clicked,i);
         lv_obj_set_style_bg_color(t,ui_c(0x2d4561),LV_STATE_PRESSED);
@@ -109,9 +113,9 @@ void ui_func_popup_open(const struct ui_func_item *items,int n,int first2,const 
         fn.value[i]=p2_label(t,"",14,F_SUB,0,13);
         ui_func_popup_set(i,&items[i]);
     }
-    if (first2<n && n-first2<=5) {
-        fn.offset=p2_button(card,8,105,456,68,F_TOP,0,0,0,offset_clicked,0);
-        fn.row=p2_label(fn.offset,"",18,F_ACC,0,-12);
+    if (first2<n && (n-first2<=5 || compact)) {
+        fn.offset=p2_button(card,8,105,compact?272:456,68,F_TOP,0,0,0,offset_clicked,0);
+        fn.row=p2_label(fn.offset,"",compact?16:18,F_ACC,0,-12);
         fn.note=p2_label(fn.offset,"",14,F_SUB,0,14);
     }
     fn.tip=p2_label(card,"",14,F_SUB,0,0);

@@ -55,7 +55,7 @@ function appBannerHTML(cards){
  const title=one?appLabel(one)+' · 缺少 '+n+' 个应用':n?ready.length+' 张卡需补齐 · 共缺 '+n+' 个应用':
    issues.length?'发现需要核对的 SD 卡':(good.length===1?appLabel(good[0]):good.length+' 张卡')+' · 应用齐全';
  const hint=one?appMissingLine(one)+'　·　系统 6/6 已匹配':n?'按盘符核对各卡的缺失清单。':
-   issues.length?'请核对文件、版本或介质状态。':'Fusion P2.4　·　42/42 个应用和 6/6 个系统文件已校验';
+   issues.length?'请核对文件、版本或介质状态。':'Fusion P2.5　·　42/42 个应用和 6/6 个系统文件已校验';
  set('appsBanner','<div class="app-banner">'+icon('sd')+'<div class="grow"><strong>'+esc(title)+'</strong><p>'+esc(hint)+'</p></div><div class="actions">'+
  btn('goto-apps','查看详情','','small')+(one&&!sdLocked()?appApplyButton(one,true):'')+'</div></div>')
 }
@@ -80,7 +80,7 @@ function appEmpty(){
  return '<article class="panel app-empty">'+
    '<div class="app-empty-icon">'+icon('sd')+'</div><h2>'+(appData?.Scanning||!appData?'正在检测读卡器':'等待插入 SD 卡')+'</h2>'+
    '<p>'+(env.Demo?'点上方「插入模拟卡」体验自动检测和一键补齐。':'电台正常关机后取卡，插入电脑的 SD 读卡器。保持 Station Desk 运行即可自动检测。')+'</p>'+
-   '<div class="app-path">'+icon('folder')+'IC-705 / APPS / *.BIN</div><small>仅识别 Windows 标为可移动的磁盘　·　Fusion P2.4　·　FAT32</small></article>'
+   '<div class="app-path">'+icon('folder')+'IC-705 / APPS / *.BIN</div><small>仅识别 Windows 标为可移动的磁盘　·　Fusion P2.5　·　FAT32</small></article>'
 }
 function appCount(c){
  const matched=c.Core+c.Apps;
@@ -91,7 +91,7 @@ function appCount(c){
  const iconType=c.State==='complete'?'success':appReady(c)?'grid':'warn';
  return '<article class="panel app-primary"><div class="app-card-head"><span class="app-sd">'+icon('sd')+'</span>'+
   '<div class="grow"><h2>'+esc(appLabel(c))+'</h2><p>'+esc(meta)+'</p></div>'+pill(c.Demo?'虚拟卡':'可移动磁盘','', 'drive')+'</div>'+
-  '<div class="app-focus"><div><div class="app-eyebrow">'+icon(iconType)+(c.Core===6?'':' 目标 ·')+' FUSION P2.4</div>'+
+  '<div class="app-focus"><div><div class="app-eyebrow">'+icon(iconType)+(c.Core===6?'':' 目标 ·')+' FUSION P2.5</div>'+
   '<h3>'+esc(title)+'</h3><p>'+esc(names)+'</p></div>'+
   (appReady(c)?appApplyButton(c):c.State==='complete'?pill('已通过','good','success'):btn('goto-setup','安装与恢复','arrow'))+'</div>'+
   (c.Core===6?
@@ -122,7 +122,7 @@ function appFileList(c){
 }
 function appHelpPanel(c){
  return '<aside class="panel app-note"><h2>'+icon('shield')+'补件范围</h2>'+
- '<p>使用随附的 P2.4 原包，按 SHA-256 校验。</p>'+
+ '<p>使用随附的 P2.5 原包，按 SHA-256 校验。</p>'+
  '<div class="app-path">'+icon('folder')+'IC-705 / APPS</div>'+
  '<ul><li>只新增缺少的 BIN 文件。</li><li>不改引导、主程序、设置或相册。</li><li>写入期间请勿拔卡。中断后可重新检测并继续补齐。</li></ul>'+
  '<p class="hint">若已有文件不匹配，请核对版本或自定义修改。补件不会覆盖它们。</p></aside>'
@@ -152,7 +152,7 @@ async function appAction(k,b){
    appPin=appChosen=b.dataset.volume;appFilter='missing';drawAppWatch();return
  }
  if(k==='apps-filter'){appFilter=b.dataset.filter;drawAppWatch();return}
- if(k==='apps-export'){if(appData?.Last)saveJSON(appData.Last,'IC705-Apps-'+(env.Demo?'Demo-':'')+'P2.4.json');return}
+ if(k==='apps-export'){if(appData?.Last)saveJSON(appData.Last,'IC705-Apps-'+(env.Demo?'Demo-':'')+'P2.5.json');return}
  if(k==='apps-fill'){
    const v=appCards().find(c=>c.ID===b.dataset.volume&&c.Ticket===b.dataset.ticket);
    if(!appReady(v)||sdLocked()||appTrouble||appData.Scanning){warn('卡片状态已改变，请重新检测。');return}

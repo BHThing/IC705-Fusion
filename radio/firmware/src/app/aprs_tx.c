@@ -15,6 +15,10 @@
 #include "shackbox_aprs.h"
 #include "shackbox_smartbeacon.h"
 #include "tx_guard.h"
+#if FUSION_APRS
+#include "p2_coord.h"
+#include "p2_packet.h"
+#endif
 
 #undef LOG_TAG
 #define LOG_TAG "aprs"
@@ -28,6 +32,10 @@ static struct {
     uint8_t sending;                    /* started, until gen_tx has let go */
     const struct gen_tx_mode *mode;     /* which: the press's or the timer's */
     char call[APRS_TX_CALL];
+#if FUSION_APRS
+    char dest[10],msg[25];
+    volatile int queued;
+#endif
     char path[16], table, code;         /* the station's beacon as "aprs set" left it (dig_cfg2.h) */
     char comment[DIG_CFG2_COMMENT_MAX + 1];
     int32_t lat_e6, lon_e6;
@@ -127,14 +135,18 @@ static void refused(int why)
 /* the call and what the beacon says, from @s (the FT8 call, "aprs set"'s
  * SSID, path, symbol and comment, dig_cfg2.h): 0, or -1 no call. Only
  * the frame's words: whether a beacon goes out is tx_guard's alone */
-static int station_from(struct settings *s)
+static int station_from(struct settings *s,const char *own)
 {
     struct dig_cfg2 c;
     const char *sym;
 
     s->ft8_call[sizeof s->ft8_call - 1] = 0;
     dig_cfg2_read(s, &c);
-    if (aprs_tx_call_ssid(s->ft8_call, c.aprs.ssid, b.call))
+#if FUSION_APRS
+    b.dest[0]=b.msg[0]=0;
+    b.queued=0;
+#endif
+    if (aprs_tx_call_ssid(own?own:s->ft8_call, own?0:c.aprs.ssid, b.call))
         return -1;
     format(b.path, sizeof b.path, "%s", dig_cfg2_aprs_path(c.aprs.path_i));
     sym = dig_cfg2_aprs_symbol(c.aprs.sym_i);
@@ -153,8 +165,16 @@ static void start(void)
         return;
     sbx_aprs_set_deviation(APRS_TX_DEV_HZ);
     sbx_aprs_set_txdelay(APRS_TX_DELAY_FLAGS);
+#if FUSION_APRS
+    if (b.dest[0]) {
+        if (sbx_aprs_send_message(b.dest,b.msg)<1) return;
+    } else
+#endif
     if (sbx_aprs_send_position(b.lat_e6, b.lon_e6, b.table, b.code, b.comment))
         return;
+#if FUSION_APRS
+    b.queued=1;
+#endif
     sbx_aprs_tx_start();
 }
 
@@ -237,8 +257,11 @@ static int where(int32_t *lat, int32_t *lon)
     return -1;                          /* moving under us: the next press */
 }
 
-int aprs_tx_beacon(void)
+static int manual(const char *dest,const char *msg,int quick,const char *from)
 {
+#if !FUSION_APRS
+    (void)dest;(void)msg;(void)quick;
+#endif
     struct settings s;
     int why;
 
@@ -257,11 +280,37 @@ int aprs_tx_beacon(void)
         return why;
     }
     settings_get(&s);
-    if (station_from(&s)) {
+    if (station_from(&s,from)) {
         gen_tx_disarm(GEN_TX_APRS);
         note(STR_APRS_TX_NO_CALL, 0);
         return TXG_LOCKED;
     }
+#if FUSION_APRS
+    if (dest) {
+        if (!msg || !msg[0] || !ax_call(dest,1) || strlen(dest)>=sizeof b.dest ||
+            strlen(msg)>=sizeof b.msg || !strcmp(dest,b.call)) {
+            gen_tx_disarm(GEN_TX_APRS);
+            note(STR_APRS_TX_REFUSED,0);
+            return TXG_LOCKED;
+        }
+        for (const char *p=msg;*p;p++) {
+            if (*p<' ' || *p>'~' || *p=='{' || *p=='|' || *p=='~') {
+                gen_tx_disarm(GEN_TX_APRS);
+                note(STR_APRS_TX_REFUSED,0);
+                return TXG_LOCKED;
+            }
+        }
+        strcpy(b.dest,dest);strcpy(b.msg,msg);
+    } else if (quick) {
+        struct saved_place site;
+        if (!p2_place_effective(&site)) {
+            gen_tx_disarm(GEN_TX_APRS);
+            note(STR_APRS_TX_NO_GPS,0);
+            return TXG_LOCKED;
+        }
+        b.lat_e6=site.lat_e6;b.lon_e6=site.lon_e6;
+    } else
+#endif
     if (where(&b.lat_e6, &b.lon_e6)) {
         gen_tx_disarm(GEN_TX_APRS);
         note(STR_APRS_TX_NO_GPS, 0);
@@ -278,6 +327,13 @@ int aprs_tx_beacon(void)
     note(STR_APRS_TX_SENDING, 0);
     return TXG_OK;
 }
+
+int aprs_tx_beacon(void) {return manual(0,0,0,0);}
+#if FUSION_APRS
+/* A single operator-confirmed request, with the same bench and radio
+ * interlocks as BEACON. No message-to-radio path from APRS-IS. */
+int aprs_tx_quick(const char *dest,const char *msg,const char *from) {return manual(dest,msg,1,from);}
+#endif
 
 /* the timer's (or smart's) stop seen: disarmed, said */
 static void timer_stopped(void)
@@ -310,7 +366,7 @@ static int timer_send(void)
     if (b.sending || gen_tx_now() || radio_tx.on || radio.squelch_open)
         return 0;
     settings_get(&s);
-    if (station_from(&s) || where(&b.lat_e6, &b.lon_e6))
+    if (station_from(&s,0) || where(&b.lat_e6, &b.lon_e6))
         return 0;                       /* no call or no fix just now: late, then stopped */
     why = gen_tx_start(m, radio.hz, radio.mode);
     if (why == TXG_LOCKED || why == GEN_TX_NOT_READY || why == GEN_TX_BUSY)
@@ -420,7 +476,7 @@ static int beacon_arm(void)
         return why;
     }
     settings_get(&s);
-    if (station_from(&s)) {
+    if (station_from(&s,0)) {
         gen_tx_disarm(GEN_TX_TBEACON);
         note(STR_APRS_TX_NO_CALL, 0);
         return TXG_LOCKED;
@@ -490,7 +546,11 @@ void aprs_tx_poll(void)
 
         b.sending = 0;
         switch (r) {
-        case GEN_TX_DONE: note(STR_APRS_TX_SENT, 0); break;
+        case GEN_TX_DONE:
+#if FUSION_APRS
+            if (!b.queued) {note(STR_APRS_TX_REFUSED,0);break;}
+#endif
+            note(STR_APRS_TX_SENT, 0); break;
         case GEN_TX_REFUSED: note(STR_APRS_TX_REFUSED, 0); break;
         case GEN_TX_CUT: note(STR_APRS_TX_CUT, 0); break;
         default: note(STR_APRS_TX_STOPPED, 0); break;

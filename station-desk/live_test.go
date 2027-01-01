@@ -12,7 +12,7 @@ import (
 
 const liveExample = "Fusion live: ready=1 src=DC input=13760 pack=7552 ichg=64 on=1 charging=1 lang=ZH page=WEATHER site=FIXED dcin=1 usb=1 wake=0408 keep=1"
 
-func TestP24Sample(t *testing.T) {
+func TestP25Sample(t *testing.T) {
 	c := &p2Console{mock: true}
 	raw := c.mockReply(false)
 	sample, e := parseInfo(raw, P2Status{})
@@ -21,8 +21,8 @@ func TestP24Sample(t *testing.T) {
 	if v == nil || !v.Ready || !v.Enabled || !v.Charging || v.Page != "WEATHER" || v.Position != "FIXED" || v.PackMV != 7552 || v.InputMV != 13760 || v.ChargeMA != 64 || !strings.Contains(v.Summary, "固定位置") {
 		t.Fatal(v)
 	}
-	for _, s := range []string{"P2X3", "P2.40", "P2.2", "P2.1", "P2", "P1"} {
-		if _, e := parseInfo(strings.ReplaceAll(raw, "P2.4", s), sample); e == nil {
+	for _, s := range []string{"P2X3", "P2.4", "P2.50", "P2.2", "P2.1", "P2", "P1"} {
+		if _, e := parseInfo(strings.ReplaceAll(raw, "P2.5", s), sample); e == nil {
 			t.Fatal(s)
 		}
 	}
@@ -60,17 +60,18 @@ func TestP24Sample(t *testing.T) {
 
 // A real old SD archive is optional. Only fixed keys from the exact program
 // manifest enter the test medium. No archive-supplied paths are extracted.
-func TestP2ToP24AndBack(t *testing.T) {
+func TestP2ToP25AndBack(t *testing.T) {
 	for _, c := range []struct{ env, version, digest string }{
 		{"OLD_SDZIP", "P2", "cb5dadd2365112241b30c30aa26676c43300ac82b6c0c361e83b85dadb3e33e5"},
+		{"P24_SDZIP", "P2.4", "b3c413b49df203a12e3e60c10df9ec26a35d76f213269eba0eff150dc7e5b2cb"},
 		{"P23_SDZIP", "P2.3", "f2a4234bc8ad9519a879de00ed6d68bd1fe0acfa269ecf327a34cc8255418278"},
 		{"P22_SDZIP", "P2.2", "cbe31ec80b3eecf017d260dcca9d70d7c7bf807baa8aeaf5c5b41612deea94bd"},
 		{"P21_SDZIP", "P2.1", "a575964cdf156d5b574aa8726246aa0044ece141f374e58a5c5ace1d96590240"},
 	} {
-		t.Run(c.version, func(t *testing.T) { checkP24Upgrade(t, c.env, c.version, c.digest) })
+		t.Run(c.version, func(t *testing.T) { checkP25Upgrade(t, c.env, c.version, c.digest) })
 	}
 }
-func checkP24Upgrade(t *testing.T, env, version, digest string) {
+func checkP25Upgrade(t *testing.T, env, version, digest string) {
 	old := os.Getenv(env)
 	if old == "" {
 		t.Skip("Set " + env + " to test " + version + " migration")
@@ -119,12 +120,12 @@ func checkP24Upgrade(t *testing.T, env, version, digest string) {
 		t.Fatal(snapshot)
 	}
 	if card := probeAppCard(v, noProgress); card.Ticket != "" || card.State == "missing" || card.State == "complete" {
-		t.Fatal("old card mistaken for P2.4 app media", version, card)
+		t.Fatal("old card mistaken for P2.5 app media", version, card)
 	}
 	r := perform(t, s, v, pkg, "install", "")
 	check(true)
 	if card := probeAppCard(v, noProgress); card.Ticket != "" || card.State != "complete" || card.Apps != 42 || card.Core != 6 {
-		t.Fatal("P2.4 card not detected after upgrade", version, card)
+		t.Fatal("P2.5 card not detected after upgrade", version, card)
 	}
 	if inspectVolume(v, pkg).Matched != 48 {
 		t.Fatal("not 48")

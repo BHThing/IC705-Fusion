@@ -1,12 +1,12 @@
-# SETTINGS.BIN byte map for Fusion P2.2 (int17 base)
+# SETTINGS.BIN byte map for Fusion P2.5 (int17 base)
 
 `\IC-705\SETTINGS.BIN` and `SETTINGS.BAK` (`src/rtos/settings.c`): a
 20-byte header (`"IC705SET"`, u16 version, u16 size, u32 count, u32
-CRC-32), then `struct settings` (`src/rtos/settings.h`). Fusion P2.2 writes
-**version 3**, 1068 bytes of data (1088 with the header). The 1536-byte file buffer is
+CRC-32), then `struct settings` (`src/rtos/settings.h`). Fusion P2.5 writes
+**version 3**, up to 1116 bytes of data (1136 with the header). The 1536-byte file buffer is
 checked at build time. The job block occupies 972..1035 and Fusion P2.1
 appends an optional 16-byte site at 1036..1051. P2.2 adds the filter
-state at 1052..1067. The file ends
+state at 1052..1067. P2.5 adds an APRS/map block at 1068..1115. The file ends
 after the last 4-byte line that is not all 0, and with none in use it is
 beta.2 to beta.4's 972 (992 with the header), which reads the block 0 (see
 "Going back" below). Before xitbcl's
@@ -90,6 +90,13 @@ version 3: files of 864 or more read whole up to their own size, the rest 0.
 | 1052..1053 | Filter settings format, little-endian 0x2246. Without this marker restore compatible PBT1 shifts on both edges and use the legacy filter selection. | Fusion P2.2 | 0, legacy |
 | 1054..1059 | Second PBT edge by filter bank, signed in units of 50 Hz. The AM step is 200 Hz. | Fusion P2.2 | 0, centered |
 | 1060..1067 | Last physical filter index plus one per mode bank. Check each entry with radio_filter_ok before use. | Fusion P2.2 | 0, unchanged |
+| 1068..1071 | Local APRS preferences signature 0x705025a1. Unknown or absent means defaults. | Fusion P2.5 | Off |
+| 1072..1075 | Bound FM receive frequency in Hz, validated for this radio. | Fusion P2.5 | 0 |
+| 1076..1083 | Previous map centre in signed microdegrees, latitude then longitude. | Fusion P2.5 | No view |
+| 1084..1087 | Map metres per pixel, radius in km. Both u16. | Fusion P2.5 | Auto / 50 km |
+| 1088..1091 | RF background receive, map follow, server index, reserved. | Fusion P2.5 | 0,1,0,0 |
+| 1092..1103 | Network call and SSID. | Fusion P2.5 | Empty |
+| 1104..1115 | Manual RF call and SSID override. | Fusion P2.5 | Empty |
 
 Jobs 17 to 22 of docs/cloud/RC1_JOBS.md keep their state in a card file,
 not in these bytes: **job 17 (JS8 inbox and relay)** keeps its notes in
@@ -259,6 +266,11 @@ plan whatever the byte says.
   same, so going back to int16 keeps its settings (the int17-only ones are
   lost). Builds whose buffer was 512 bytes refuse it (too big) and start
   on their defaults, Transmit OFF.
+
+**Going back from P2.5**. Keep the complete previous card. Restore its
+program files and both settings copies together if the new build has saved
+its preferences. The new block stores no APRS-IS passcode, connection,
+location sharing, RF relaying, or QUICK manual transmit permission.
 
 **Going back from P2.2**. Back up the entire working card first. Restore both
 settings files with the matching program set. P2 and P2.1 do not interpret

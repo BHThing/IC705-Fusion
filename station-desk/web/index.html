@@ -106,7 +106,7 @@
         <div id="eventRows"></div>
       </article>
       <article class="panel">
-        <div class="panelhead"><h2><i data-icon="terminal"></i>P2.4 卡日志</h2></div>
+        <div class="panelhead"><h2><i data-icon="terminal"></i>P2.5 卡日志</h2></div>
         <p>从读卡器或电脑选择 <b>LOG.TXT</b>、<b>LOG1–3.TXT</b>。仅摘录错误和警告。</p>
         <button class="full gap-top" data-act="log-file"><i data-icon="folder"></i>打开日志文件</button>
         <button class="full gap-top" data-act="log-card"><i data-icon="sd"></i>扫描卡内日志</button>
@@ -135,7 +135,7 @@
       <article class="panel supported">
         <h2>可识别的固件</h2>
         <div><strong>原厂 IC-705</strong><p>支持 705E140、705J140 和 705E141 的本地参考值。其他版本仅供登记。</p><span class="tag">DAT 只读</span> <span class="tag">项目记录 JSON</span></div>
-        <div><strong>Fusion P2.4 开发版</strong><p>导入 P2.4 完整包或 SD 包，可编辑 42 个应用的版本号与中文版本标题。</p><span class="tag good">编辑并另存 SD ZIP</span></div>
+        <div><strong>Fusion P2.5 开发版</strong><p>导入 P2.5 完整包或 SD 包，可编辑 42 个应用的版本号与中文版本标题。</p><span class="tag good">编辑并另存 SD ZIP</span></div>
         <button data-nav="help" class="link">查看版本与兼容说明<i data-icon="chevron"></i></button>
       </article>
     </div>
@@ -201,8 +201,17 @@
   </section>
   <section id="help" class="page" hidden>
     <article class="panel gap-bottom">
+      <div class="panelhead"><h2><i data-icon="layers"></i>APRS 与离线地图</h2></div>
+      <p>从 FM 待机按 QUICK 查看记录、台站、地图和 iGate。先在 FUNCTION 第 2 页绑定接收频率。</p>
+      <div class="packet-links">
+        <a href="/aprs" target="_blank" rel="noopener noreferrer">电台按键预览 ↗</a>
+        <a href="/map" target="_blank" rel="noopener noreferrer">制作或校验 O7M ↗</a>
+      </div>
+      <p>预览使用模拟报文。制图只处理你选择的本地文件，下载后请复制到卡上的 SHACKBOX/MAPS 文件夹。</p>
+    </article>
+    <article class="panel gap-bottom">
       <div class="panelhead"><h2><i data-icon="grid"></i>数字模式补件</h2><button data-act="goto-apps">查看 SD 卡</button></div>
-      <p>软件运行时，插入读卡器会自动只读核对 P2.4。只有 6 个系统文件和已有应用均匹配才可一键补齐。核对盘符后点击一次即可，不必打开固件包编辑器。写入后请等到 48/48，安全弹出再重新插入复查。</p>
+      <p>软件运行时，插入读卡器会自动只读核对 P2.5。只有 6 个系统文件和已有应用均匹配才可一键补齐。核对盘符后点击一次即可，不必打开固件包编辑器。写入后请等到 48/48，安全弹出再重新插入复查。</p>
     </article>
     <article class="panel guide">
       <h2>从原厂 1.40 开始</h2>
@@ -216,9 +225,9 @@
     </article>
     <article class="panel guide">
       <h2>安装与恢复</h2>
-      <p>原厂 1.40 没有直接启动 P2.4 的入口。本程序不提供改写受保护的原厂装载器。首次检查可核对组件、备份设置并建立原厂恢复库。无须为此重新刷入 1.40。</p>
+      <p>原厂 1.40 没有直接启动 P2.5 的入口。本程序不提供改写受保护的原厂装载器。首次检查可核对组件、备份设置并建立原厂恢复库。无须为此重新刷入 1.40。</p>
       <p>保存设置用 MENU → SET → SD Card → Save Setting。关机取卡，插入电脑读卡器，打开「安装与恢复」导出 ICF 副本。该副本不含相册、录音和其他整卡内容。</p>
-      <p>一键准备恢复卡会按需停用已识别的 P2.4，再从恢复库复制已核验的原厂 DAT。重装必须由电台接受并在机身确认。单独停用 SD 或撤销文件不能证明机内引导已恢复。</p>
+      <p>一键准备恢复卡会按需停用已识别的 P2.5，再从恢复库复制已核验的原厂 DAT。重装必须由电台接受并在机身确认。单独停用 SD 或撤销文件不能证明机内引导已恢复。</p>
       <div class="actions"><button class="primary" data-nav="setup">打开安装与恢复<i data-icon="arrow"></i></button></div>
     </article>
     <article class="panel guide">
@@ -230,9 +239,9 @@
       <div class="actions"><a href="https://www.icomjapan.com/support/firmware_driver/4422/" target="_blank" rel="noopener noreferrer">官方 1.40 与升级说明</a><a href="https://www.icomjapan.com/support/firmware_driver/4801/" target="_blank" rel="noopener noreferrer">官方 1.41 与升级说明</a></div>
     </article>
     <article class="panel guide">
-      <h2>Fusion P2.4 与迭代验证</h2>
-      <p>仅限已验证能从兼容 ShackBox 卡冷启动的电台，可新增 P2.4 备用卡或更新可用的旧卡。停用 SD 启动只切换启动文件名，依赖原厂启动路径仍然可用。原厂 1.40 电台不能直接把 P2.4 SD 包当作原厂 DAT 安装。</p>
-      <p>在 P2.4 启用 SET → Function → CI-V USB。重新连接后使用 MI_02 作为 CI-V 口。独立诊断仅用于确认配对的 MI_00 控制台，连接时需启用该控制台的 DTR。定时只读查询 info 和 rxcheck。可选择读取 get LANG.TXT 核对卡内发布标题。点击抓取时才会发送一次 shot。</p>
+      <h2>Fusion P2.5 与迭代验证</h2>
+      <p>仅限已验证能从兼容 ShackBox 卡冷启动的电台，可新增 P2.5 备用卡或更新可用的旧卡。停用 SD 启动只切换启动文件名，依赖原厂启动路径仍然可用。原厂 1.40 电台不能直接把 P2.5 SD 包当作原厂 DAT 安装。</p>
+      <p>在 P2.5 启用 SET → Function → CI-V USB。重新连接后使用 MI_02 作为 CI-V 口。独立诊断仅用于确认配对的 MI_00 控制台，连接时需启用该控制台的 DTR。定时只读查询 info 和 rxcheck。可选择读取 get LANG.TXT 核对卡内发布标题。点击抓取时才会发送一次 shot。</p>
       <p>点电台首页时钟打开 NTP 自动。P08 查看校时来源与状态。先开始监测再让电台联网，P09 检查新增的有效网络回复。M18 记录是否在没有点击立即校时的情况下自动完成。P10 读取主页和接收参数，实体旋钮操作记入 M19。</p>
       <p>拔 USB 后分别验收先关机再接 DC（M13）和一直保持 DC 连接（M17）。电脑无法在关机时验证灯态、电池电流或充满停充。首次按随附说明全程看护。</p>
       <p>屏幕比对支持 480 × 272 的原始 PNG 或未压缩 BMP。原厂可在 SET → Function → Screen Capture [POWER] Switch 开启截图，短按电源键后从 IC-705 / Capture 导入。选择静态区域再比较，报告中只记录比对结果和校验值。</p>

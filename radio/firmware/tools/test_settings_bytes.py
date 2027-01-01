@@ -92,7 +92,7 @@ def natural_layout(text, structure):
         if not decl:
             continue
         typ, _, rest = decl.partition(" ")
-        if typ == "struct" and rest.startswith("saved_place ") and structure == "settings":
+        if typ == "struct" and rest.startswith(("saved_place ", "saved_aprs ")) and structure == "settings":
             typ, _, rest = rest.partition(" ")
             _, base, align = natural_layout(text, typ)
         elif typ in SIZE:
@@ -168,7 +168,7 @@ def documented_bytes(text):
         seg = body[pos:semi]
         # strip any comments inside the declaration segment
         decl = re.sub(r"/\*.*?\*/", " ", seg, flags=re.S).strip()
-        m = re.match(r"(uint\d+_t|int\d+_t|char|struct\s+saved_place)\s+(.*)", decl, re.S)
+        m = re.match(r"(uint\d+_t|int\d+_t|char|struct\s+saved_(?:place|aprs))\s+(.*)", decl, re.S)
         if m:
             first = m.group(2).split(",")[0].split("[")[0].strip()
             # a trailing comment on the same line, right after the ';'
@@ -236,6 +236,14 @@ def main():
     fields, size = layout(text)
     offsets = dict((n, o) for n, o, _ in fields)
     offset_set = set(offsets.values())
+    if "packet" in offsets:
+        sub, block, _ = natural_layout(text, "saved_aprs")
+        ok(offsets["packet"] == 1068 and block == 48, "APRS is appended after the P2.4 prefix")
+        expected = {"version": 0, "hz": 4, "lat": 8, "lon": 12, "scale": 16, "km": 18,
+                    "rx": 20, "follow": 21, "server": 22, "pad": 23, "user": 24, "rfcall": 36}
+        ok({field: offset for field, offset, _ in sub} == expected,
+           "saved_aprs byte positions and no credential or persistent TX permission")
+        offset_set.update(offsets["packet"] + offset for _, offset, _ in sub)
 
     # the struct is a sensible size
     ok(size > 0 and size % 4 == 0,

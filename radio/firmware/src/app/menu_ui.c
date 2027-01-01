@@ -4,6 +4,7 @@
  * page numbers and a return key under it; the lists with four rows and the
  * up / down / return column at the right), drawn in this firmware's own
  * look (theme.h). The tiles' pictures are ours: a few lines each. */
+#include <string.h>
 #include "FreeRTOS.h"
 #include "stn_guard.h"
 #include "task.h"
@@ -1360,6 +1361,7 @@ static void build_aprs(void)
 {
     pg.root = frame(0, tr(STR_MENU_APRS));
     aprs_ui_build(pg.root, BAR_H, go_back);
+    if (pg.entry_arg && !strcmp(pg.entry_arg,"manual-rf")) p2_aprs_handoff();
 }
 
 static void stop_scout(void);
@@ -2976,6 +2978,27 @@ static void key_move(int i, int steps)
     radio_ui_keyer_save();
 }
 
+/* QUICK keeps the model it was opened with, even if CAT changes mode
+ * mid-selection. All non-FM items retain their original indices. */
+static int aprs_quick_fm,quick_counts[2];
+static int aprs_quick_index(int i)
+{
+    if (aprs_quick_fm) return i<7 ? i : -1;
+    return i==pg.n-3 ? 2 : i==pg.n-2 ? 3 : i==pg.n-1 ? 6 : -1;
+}
+static int quick_end(void) {return pg.n-(aprs_quick_fm?0:3);}
+static const char *aprs_quick_name(int i)
+{
+    switch (i) {
+    case 0:return P2("APRS 接收记录","APRS RX List");
+    case 1:return P2("APRS 台站","APRS Stations");
+    case 2:return P2("APRS 地图","APRS Map");
+    case 3:return "iGate / APRS-IS";
+    case 4:return P2("APRS 短消息","APRS Messages");
+    case 5:return P2("APRS 信标","APRS Beacon");
+    default:return P2("APRS 设置","APRS Settings");
+    }
+}
 static void list_open(int i)
 {
     char t[48];
@@ -3038,17 +3061,23 @@ static void list_open(int i)
         menu_ui_note(t);
         return;
     }
-    if (pg.at==P_QUICK && i==pg.n-4) {
+    if (pg.at==P_QUICK && aprs_quick_index(i)>=0) {
+        static const char *const arg[]={"rx","stations","map","igate","messages","beacon","setup"};
+        int j=aprs_quick_index(i);
+        menu_ui_launch(j==2?P_MAP:P_APRS_PLUS,arg[j]);
+        return;
+    }
+    if (pg.at==P_QUICK && i==quick_end()-4) {
         close_all();
         if (replay_playing()) replay_stop();
         else replay_play();
         return;
     }
-    if (pg.at==P_QUICK && i==pg.n-3) { close_all(); replay_save(); return; }
-    if (pg.at==P_QUICK && i==pg.n-2) {
+    if (pg.at==P_QUICK && i==quick_end()-3) { close_all(); replay_save(); return; }
+    if (pg.at==P_QUICK && i==quick_end()-2) {
         close_all(); radio_ui_meter_options(); return;
     }
-    if (pg.at==P_QUICK && i==pg.n-1) { want(P_GPS); return; }
+    if (pg.at==P_QUICK && i==quick_end()-1) { want(P_GPS); return; }
     if (!pg.dv) {                       /* LSB, USB */
         quick_ssb_open(i);
         return;
@@ -3085,13 +3114,17 @@ static void on_row(lv_event_t *e)
 static void on_up(lv_event_t *e)
 {
     (void)e;
-    list_move(-1);
+    if (pg.at==P_QUICK) {
+        if (pg.top>=ROWS) list_move(-ROWS-pg.sel%ROWS);
+    } else list_move(-1);
 }
 
 static void on_down(lv_event_t *e)
 {
     (void)e;
-    list_move(1);
+    if (pg.at==P_QUICK) {
+        if (pg.top+ROWS<pg.n) list_move(ROWS-pg.sel%ROWS);
+    } else list_move(1);
 }
 
 static void build_list(enum page p)
@@ -3105,7 +3138,11 @@ static void build_list(enum page p)
                        : p == P_DVM ? tr(STR_MENU_DV_MODES) : p == P_MYST ? tr(STR_MENU_DV_MY_STATION)
                        : p == P_AWARDSEL ? tr(STR_MENU_NEEDED_AWARDS)
                        : p == P_KEYSET ? tr(STR_MENU_KEYER_SET) : tr(STR_MENU_SET));
-    pg.n = p == P_QUICK ? 4+(pg.dv ? Q_N : quick_ssb() ? SSBRX_ROWS : 0) : p == P_TIME ? T_N : p == P_FUNC ? F_N
+    if (p==P_QUICK) {
+        aprs_quick_fm=radio.mode==RADIO_FM && !pg.dv;
+        quick_counts[0]=quick_counts[1]=0;
+    }
+    pg.n = p == P_QUICK ? (aprs_quick_fm?7:3)+4+(pg.dv ? Q_N : quick_ssb() ? SSBRX_ROWS : 0) : p == P_TIME ? T_N : p == P_FUNC ? F_N
            : p == P_DVM ? DVMODE_N + 1 : p == P_MYST ? MY_N
            : p == P_AWARDSEL ? SBX_NA_COUNT
            : p == P_KEYSET ? K_N : MENU_SET_N;
@@ -3226,13 +3263,15 @@ static void list_update(void)
                 name = dvmode_ui_name(i);
                 dvmode_ui_summary(i, t, sizeof t);
                 value = t;
-            } else if (pg.at==P_QUICK && i==pg.n-4) {
+            } else if (pg.at==P_QUICK && aprs_quick_index(i)>=0) {
+                name=aprs_quick_name(aprs_quick_index(i));
+            } else if (pg.at==P_QUICK && i==quick_end()-4) {
                 name=P2("接收回放","Instant Replay");
-            } else if (pg.at==P_QUICK && i==pg.n-3) {
+            } else if (pg.at==P_QUICK && i==quick_end()-3) {
                 name=P2("保存回放","Save Replay");
-            } else if (pg.at==P_QUICK && i==pg.n-2) {
+            } else if (pg.at==P_QUICK && i==quick_end()-2) {
                 name=P2("仪表切换","Meter Select");
-            } else if (pg.at==P_QUICK && i==pg.n-1) {
+            } else if (pg.at==P_QUICK && i==quick_end()-1) {
                 name=P2("GPS 信息","GPS Information");
             } else if (!pg.dv) {        /* QUICK in LSB, USB */
                 grey = quick_ssb_row(i, &name, t, sizeof t);
@@ -3245,6 +3284,8 @@ static void list_update(void)
         } else if (pg.at == P_QUICK && !pg.n && r == 0) {
             name = tr(STR_MENU_NOTHING_FOR_THIS_MODE);
         }
+        if (pg.at==P_QUICK)
+            lv_obj_set_style_text_font(pg.row_text[r],aprs_quick_index(i)>=0?&p2_f18:&ui_font_bold_18,0);
         lv_label_set_text(pg.row_text[r], name);
         lv_obj_set_style_text_color(pg.row_text[r], ui_c(grey ? UI_FAINT : i < pg.n ? UI_FG : UI_DIM), 0);
         lv_label_set_text(pg.row_value[r], value);
@@ -3319,6 +3360,14 @@ int menu_ui_input(const struct input_event *e)
         return 1;
     if (p2_resident(pg.at) && !ui_popup_is_open() && p2_tools_input(e))
         return 1;
+    if (ui_popup_is_open() && pg.at==P_APRS_PLUS) return 1;
+    if (pg.at==P_QUICK && e->type==INPUT_DIAL && (e->id==DIAL_MAIN || e->id==DIAL_MULTI)) {
+        int *v=&quick_counts[e->id==DIAL_MULTI];
+        *v+=e->value;
+        if (*v/4) list_move(*v/4);
+        *v%=4;
+        return 1;
+    }
     if (ui_popup_is_open() && pg.at == P_MYST)          /* the entry: the rest is its */
         return 1;
     if (e->type == INPUT_DIAL && e->id == DIAL_MAIN) {

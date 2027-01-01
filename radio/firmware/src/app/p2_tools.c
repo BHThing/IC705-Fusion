@@ -3,6 +3,7 @@
 #include <string.h>
 #include "FreeRTOS.h"
 #include "p2_tools.h"
+#include "p2_gate.h"
 #include "p2_charge.h"
 #include "p2.h"
 #include "menu_ui.h"
@@ -78,6 +79,8 @@ void p2_tools_open(enum page p, lv_obj_t *root, int bar, const char *arg, void (
         tab = 0;
     } else if (p == P_SAT) {
         sat_ui_build(root,bar,back);
+    } else if (p == P_APRS_PLUS) {
+        p2_aprs_open(root,arg,back);
     } else if (p == P_MAP) {
         p2_map_open(root,back);
     }
@@ -91,6 +94,8 @@ void p2_tools_tick(void)
         wx_ui_update();
     else if (active == P_SAT)
         sat_ui_update();
+    else if (active == P_APRS_PLUS)
+        p2_aprs_tick();
     else if (active == P_MAP)
         p2_map_tick();
 }
@@ -106,6 +111,8 @@ void p2_tools_closed(void)
         weather_bg = 0;
     } else if (active == P_SAT) {
         sat_ui_closed();                /* TRACK stops before the RX guard is released */
+    } else if (active == P_APRS_PLUS) {
+        p2_aprs_closed();
     } else if (active == P_MAP) {
         p2_map_closed();
     }
@@ -115,6 +122,8 @@ void p2_tools_closed(void)
 
 int p2_tools_input(const struct input_event *e)
 {
+    if (active == P_APRS_PLUS)
+        return p2_aprs_input(e);
     if (active == P_MAP)
         return p2_map_input(e);
     if (e->type == INPUT_KEY && e->id == KEY_EXIT && e->value) {
@@ -139,5 +148,6 @@ void p2_tools_card(void)
      * save posted just before EXIT should finish after the page is gone. */
     sat_file_poll();
     hf_card_poll();
+    p2_gate_card();
     p2_map_card();
 }

@@ -282,3 +282,7 @@ dialog.wide:has(#screensForm){width:min(1040px,96vw);max-height:95vh}
 .version-fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
 .version-fields label:last-child{grid-column:1/-1}
 @media(max-width:600px){.version-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.packet-links{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}
+.packet-links a{border:1px solid var(--teal);display:inline-flex;align-items:center;padding:9px 16px;border-radius:8px}
+.packet-links a:hover,.packet-links a:focus-visible{background:var(--teal);color:white}

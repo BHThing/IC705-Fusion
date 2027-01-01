@@ -16,6 +16,12 @@ typedef struct { uint16_t sin_family, sin_port; struct { uint32_t s_addr; } sin_
 typedef struct { _i32 NonBlockingEnabled; } SlSockNonblocking_t;
 
 #define SL_AF_INET 2
+#define SL_SOCK_STREAM 1
+#define SL_IPPROTO_TCP 6
+#define SL_ERROR_BSD_EALREADY (-114)
+_i16 sl_Connect(_i16 fd,const SlSockAddr_t *addr,_i16 n);
+_i16 sl_Send(_i16 fd,const void *data,_i16 n,_i16 flags);
+_i16 sl_Recv(_i16 fd,void *data,_i16 n,_i16 flags);
 #define SL_SOCK_DGRAM 2
 #define SL_IPPROTO_UDP 17
 #define SL_SOL_SOCKET 1

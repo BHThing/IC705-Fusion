@@ -30,6 +30,7 @@ static void back_to_where_it_came_from(void)
     CHECK_EQ(menu_nav_back(P_MENU2), P_NONE);
     CHECK_EQ(menu_nav_back(P_MENU3), P_NONE);
     CHECK_EQ(menu_nav_back(P_QUICK), P_NONE);
+    CHECK_EQ(menu_nav_back(P_APRS_PLUS), P_NONE);
     CHECK_EQ(menu_nav_back(P_SET), P_MENU1);
     CHECK_EQ(menu_nav_back_via(P_PIC, P_DIGI), P_DIGI);
     CHECK_EQ(menu_nav_back(P_DIGI), P_MENU3);     /* Fusion: Digital lives on More */
@@ -75,7 +76,7 @@ static void every_page_opens(void)
     static const enum page tiles[] = { P_MENU1, P_MENU2, P_MENU3, P_SET, P_QUICK, P_DIGI, P_GPS, P_MEM, P_SCAN,
                                        P_METER, P_SWR, P_MPAD, P_AUDIO, P_REC, P_CS, P_DVMEM, P_REPLY,
                                        P_DTMF, P_PIC, P_HOTSPOT, P_REF, P_DVMODE,
-                                       P_DC,
+                                       P_DC, P_APRS_PLUS, /* QUICK > APRS RX List / iGate */
                                        P_AWARDSEL,      /* opened from SET > Function's Awards to Flag row */
                                        P_KEYSET };      /* MENU 1's VOICE tile in CW (upstream's KEYER) */
 
@@ -386,7 +387,7 @@ static void open_by_name(void)
 {
     static const enum page touchable[] = { P_MENU1, P_MENU2, P_MENU3, P_SET, P_QUICK, P_DIGI, P_GPS, P_MEM,
                                            P_SCAN, P_METER, P_SWR, P_MPAD, P_AUDIO, P_REC, P_CS, P_DVMEM,
-                                           P_REPLY, P_DTMF, P_PIC, P_HOTSPOT, P_REF, P_DVMODE, P_AWARDSEL, P_KEYSET, P_DC };
+                                           P_REPLY, P_DTMF, P_PIC, P_HOTSPOT, P_REF, P_DVMODE, P_AWARDSEL, P_KEYSET, P_DC, P_APRS_PLUS };
     char low[48];
     int digi, n = 0;
 

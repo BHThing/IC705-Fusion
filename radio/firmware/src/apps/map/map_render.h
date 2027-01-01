@@ -28,7 +28,12 @@
 #define MAP_READ_CAP 80                 /* the readout texts' room */
 
 /* the readout the GUI shows (copied out under a critical section) */
+#define MAP_SPOTS 14
+struct map_spot { int16_t x,y; char call[WST_CALL],tag[6];uint8_t focused; };
 struct map_read {
+    int32_t lat,lon;
+    uint8_t follow,count;
+    struct map_spot spots[MAP_SPOTS];
     uint32_t gen;                       /* moves on with every render */
     char status[MAP_READ_CAP];          /* "No map on the card", "RI.O7M", "map damaged" ... */
     char scale[24];                     /* the scale bar's length, "5 km" */
@@ -45,6 +50,9 @@ void map_render_init(void);
 /* SD owner only. Supply MAP_W * MAP_H pixels, or NULL to detach after
  * the GUI has destroyed the canvas and the last poll has returned. */
 void map_render_attach(uint16_t *pixels);
+void map_render_full(uint16_t *pixels,int w,int h);
+void map_render_restore(int32_t lat,int32_t lon,unsigned mpp,int follow,const char *focus);
+void map_render_pick(const char *call);
 /* the remote task: our own place (from the GPS, or the grid), or none */
 void map_render_set_me(int have, int32_t lat_e6, int32_t lon_e6);
 /* the remote task: the station list the app loaded from STATIONS.CSV

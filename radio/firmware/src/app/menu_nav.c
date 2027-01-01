@@ -267,7 +267,7 @@ const char *menu_nav_name(enum page p)
         [P_JS8] = "JS8",
         [P_CODEPLUG] = "CODE PLUG",
         [P_CWSKIM] = "CW SKIM", [P_WEFAX] = "WEFAX", [P_JT9] = "JT9", [P_XARA] = "XARA",
-        [P_HAMCLOCK] = "HAMCLOCK", [P_FREEDV] = "FREEDV", [P_MAP] = "MAP",
+        [P_HAMCLOCK] = "HAMCLOCK", [P_FREEDV] = "FREEDV", [P_MAP] = "MAP", [P_APRS_PLUS] = "APRS / iGate",
         [P_PROP] = "PROP",
         [P_ROUTE] = "ROUTE",
         [P_DXC] = "DX CLUSTER",

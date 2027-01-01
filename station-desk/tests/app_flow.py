@@ -47,7 +47,7 @@ try:
         pg.goto(url)
         pg.wait_for_selector('#modePill.demo')
         settled()
-        assert pg.inner_text('#build')=='v1.2.5'
+        assert pg.inner_text('#build')=='v1.2.6'
         nav('apps');layout()
         expect(pg.locator('.app-empty')).to_be_visible()
         capture('apps-empty')

@@ -14,7 +14,7 @@ import (
 	"strings"
 )
 
-//go:embed reference/APPS-P24.json
+//go:embed reference/APPS-P25.json
 var appCatalogJSON []byte
 
 type appDescriptor struct {
@@ -25,11 +25,11 @@ type appDescriptor struct {
 var appCatalog = func() map[string]appDescriptor {
 	var c map[string]appDescriptor
 	if json.Unmarshal(appCatalogJSON, &c) != nil || len(c) != 42 {
-		panic("invalid P2.4 app catalog")
+		panic("invalid P2.5 app catalog")
 	}
 	for name, row := range c {
 		if path.Base(name) != name || !strings.HasSuffix(name, ".BIN") || row.Bytes == 0 || row.Bytes > maxFile || row.Title == "" {
-			panic("invalid P2.4 app descriptor")
+			panic("invalid P2.5 app descriptor")
 		}
 	}
 	return c
@@ -65,7 +65,7 @@ func (s *Storage) appPackage() (*Package, error) {
 		return nil, e
 	}
 	if src == nil || src.View.Kind != "fusion" || !src.View.Verified || src.View.SourceSHA256 != bundledDigest || !maps.Equal(hashes(src.data), base.Files) {
-		return nil, errors.New("随附 P2.4 包不匹配。请重新解压 Station Desk 完整版")
+		return nil, errors.New("随附 P2.5 包不匹配。请重新解压 Station Desk 完整版")
 	}
 	for name, meta := range appCatalog {
 		if uint64(len(src.data[appDir+name])) != meta.Bytes {
@@ -206,7 +206,7 @@ func probeAppCard(v Volume, progress Progress) (report AppCard) {
 		}
 	}
 	if report.Core != 6 {
-		return finish("系统文件与 P2.4 不一致，请先备份并核对完整版本")
+		return finish("系统文件与 P2.5 不一致，请先备份并核对完整版本")
 	}
 	for _, name := range keys(appCatalog) {
 		rel := appDir + name
@@ -259,7 +259,7 @@ func (s *Storage) repairApps(seen AppCard, progress Progress) (receipt *AppRecei
 	if e := s.sameCard(seen.Volume); e != nil {
 		return nil, e
 	}
-	progress("校验随附 Fusion P2.4 原包", 0, 1)
+	progress("校验随附 Fusion P2.5 原包", 0, 1)
 	pkg, e := s.appPackage()
 	if e != nil {
 		return nil, e

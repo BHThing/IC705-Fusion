@@ -3721,17 +3721,35 @@ def main():
         if rel != "app/olivia_rx.c" and "sim" not in p.parts:
             ok(not re.search(r"\bsbx_olivia_rx_\w+\(", s2), "%s runs Olivia's receiver (olivia_rx.c only)" % rel)
 
-    # -- the APRS beacon (app/aprs_tx.c): on gen_tx's FREQ carrier in FM
-    #    only; armed and started only in aprs_tx_beacon (the BEACON key),
-    #    Transmit OFF first, TXG_SRC_BEACON's limits; disarmed after each
-    #    beacon; the frame queued in the voc task's start; nothing else in
-    #    the firmware queues or sends APRS (no messages, no digipeater, no
-    #    timer: sbx_aprs_tx_pending, the library's other way to the
-    #    modulator, called nowhere); only the APRS page's BEACON key sends
+    # APRS manual RF (legacy BEACON or one locally confirmed QUICK
+    # position/message) shares one locked FM transmitter. Its network
+    # receiver and socket are not transmit entry points. Audit timer,
+    # SmartBeacon and digipeater separately below.
     ap = root / "app/aprs_tx.c"
     ok(ap.exists(), "app/aprs_tx.c is there")
     asx = strip_comments(ap.read_text()) if ap.exists() else ""
-    bcn = body(asx, "aprs_tx_beacon")
+    bcn = body(asx.replace("'{'", "'x'"), "manual")  # braces in a character literal
+    ok("manual(0,0,0,0)" in body(asx,"aprs_tx_beacon") and
+       "manual(dest,msg,1,from)" in body(asx,"aprs_tx_quick") and
+       len(re.findall(r"\bmanual\(",asx))==3,"Only legacy BEACON and a confirmed QUICK action call the common guard")
+    axui=strip_comments((root/"app/p2_aprs.c").read_text())
+    ticket=body(axui,"p2_aprs_handoff")
+    ok(axui.count("aprs_tx_quick(")==1 and
+       0<=ticket.find("one.ready=0")<ticket.find("!ready(")<ticket.find("aprs_tx_quick(")
+       and "one.when)<1500" in ticket and "one.hz==radio.hz" in ticket,
+       "APRS QUICK transmitter accepts a fresh single-use ticket on the same channel only")
+    ok("case SEND:" in body(axui,"accept") and "one.ready=1" in body(axui,"accept")
+       and axui.count("one.ready=1")==1 and 'menu_ui_launch(P_APRS,"manual-rf")' in body(axui,"accept")
+       and "h.page==ASK) accept()" in body(axui,"handle"),"Only the confirmation page can issue a manual RF ticket")
+    ok(all(x in body(axui,"ready") for x in ("!g->manual","!g->watch","radio.squelch_open",
+       "radio_tx_freq(","radio_rx_hz(","RADIO_FM","radio_want_hz","radio_tx.on")),
+       "QUICK checks permission, FM binding, busy, pending tune and actual TX frequency")
+    for path in ("app/p2_gate.c","app/p2_packet.c","wifi/fusion_igate.c","app/p2_map.c"):
+        source=strip_comments((root/path).read_text())
+        ok(not re.search(r"\b(aprs_tx_\w+|gen_tx_\w+|radio_tx_ask|radio_request|sbx_aprs_send_\w+|p2_aprs_handoff)\s*\(|\bradio_want_tx\s*=",source),
+           path+" cannot initiate a radio transmission or retune")
+    ok("!h.detail.net" in body(axui,"handle") and "!net && f->version" in
+       body(strip_comments((root/"app/p2_gate.c").read_text()),"record"), "No IS to RF reply prefill or feedback loop")
     # (the timed beacon, Bruce 2026-12-18: aprs_timer.h; its own mode,
     #  lock and source; started only by the TIMER key's minutes typed)
     tsend = body(asx, "timer_send")
@@ -3745,13 +3763,13 @@ def main():
                                                             "m, radio.hz, radio.mode"]
        and "gen_tx_start(&aprs_mode" in bcn and "gen_tx_start(m," in tsend
        and re.search(r"\bm\s*=\s*tm\.smart\s*\?\s*&smart_mode\s*:\s*&timer_mode\b", tsend) is not None,
-       "aprs_tx.c starts only by gen_tx_start(&aprs_mode,...) in aprs_tx_beacon and (m=timed/smart,...) in timer_send")
+       "aprs_tx.c starts only by gen_tx_start(&aprs_mode,...) in manual and (m=timed/smart,...) in timer_send")
     # arming: APRS only in aprs_tx_beacon (BEACON), and the one automatic
     # beacon slot (GEN_TX_TBEACON) only in beacon_arm, shared by the TIMER
     # and SMART keys (timed and smart are one slot, one at a time)
     ok(re.findall(r"\bgen_tx_arm\(([^)]*)\)", asx) == ["GEN_TX_APRS", "GEN_TX_TBEACON"]
        and "gen_tx_arm(GEN_TX_APRS)" in bcn and "gen_tx_arm(GEN_TX_TBEACON)" in barm,
-       "aprs_tx.c arms APRS only in aprs_tx_beacon() and the automatic beacon slot only in beacon_arm()")
+       "aprs_tx.c arms APRS only in manual() and the automatic beacon slot only in beacon_arm()")
     ok(0 <= barm.find("tx_guard_enabled()") < barm.find("TXG_TX_OFF") < barm.find("gen_tx_arm("),
        "beacon_arm() (TIMER and SMART): Transmit OFF refused first")
     ok("beacon_arm()" in tstart and "beacon_arm()" in sstart,
@@ -3779,7 +3797,7 @@ def main():
        "aprs_rx.c: aprs_smart_vfp() called only from aprs_task (the VFP task)")
     ok("aprs_tx_timer_stop()" in body(asx, "aprs_tx_stop"), "aprs_tx_stop() (the page closed): the timer stopped")
     ok(0 <= bcn.find("tx_guard_enabled()") < bcn.find("TXG_TX_OFF") < bcn.find("gen_tx_arm("),
-       "aprs_tx_beacon(): Transmit OFF refused first")
+       "APRS manual(): Transmit OFF refused first")
     ok(not re.search(r"\bradio_tx_ask\(|\bradio_tx_digital\b|\bradio_want_tx\s*=|\bradio_tx_audio_\w+\(", asx),
        "aprs_tx.c asks, stops and switches the modulator only through gen_tx")
     ok(re.search(r"\.carrier\s*=\s*GEN_TX_FREQ,", asx) is not None and re.search(r"\.src\s*=\s*TXG_SRC_BEACON,", asx)
@@ -3788,10 +3806,14 @@ def main():
     ok("gen_tx_disarm(GEN_TX_APRS)" in body(asx, "aprs_tx_poll"), "aprs_tx_poll(): disarmed after each one-press beacon")
     ok(not re.search(r"\bsbx_aprs_\w+\(", bcn) and "sbx_aprs_send_position(" in body(asx, "start"),
        "aprs_tx.c: the frame queued by the voc task (the mode's start), not the gui task")
-    ok(not re.search(r"\bsbx_aprs_(send_message|tx_pending)\(|\bsbx_digi_\w+\(|\bsbx_ax25_\w+\(", asx),
-       "aprs_tx.c sends a position beacon only (no message, digipeater or connected mode)")
+    ok(not re.search(r"\bsbx_aprs_tx_pending\(|\bsbx_digi_\w+\(|\bsbx_ax25_\w+\(", asx)
+       and asx.count("sbx_aprs_send_message(")==1 and "sbx_aprs_send_message(b.dest,b.msg)" in body(asx,"start")
+       and "b.dest[0]=b.msg[0]=0" in body(asx,"station_from") and "strcpy(b.dest,dest)" in bcn
+       and "!ax_call(dest,1)" in bcn, "Only a validated manual request can queue one message in the guarded voc callback")
     for p, s2 in files.items():
         rel = p.relative_to(root).as_posix()
+        if rel not in ("app/aprs_tx.c","app/p2_aprs.c") and "sim" not in p.parts:
+            ok(not re.search(r"\baprs_tx_quick\(",s2),rel+" cannot request APRS QUICK RF output")
         if rel not in ("app/aprs_tx.c", "app/aprs_ui.c") and "sim" not in p.parts:
             ok(not re.search(r"\baprs_tx_beacon\(", s2), "%s sends an APRS beacon (the APRS page's BEACON only)" % rel)
         if rel not in ("app/aprs_tx.c", "app/pkt_link.c", "app/aprs_digi.c") and "sim" not in p.parts:

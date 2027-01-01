@@ -149,10 +149,15 @@ static uint32_t src_read(void *ctx, uint32_t off, uint8_t *buf, uint32_t n)
     struct mapf *m = ctx;
     uint32_t done = 0;
 
+    if (off>m->size) return 0;
+    if (n>m->size-off) n=m->size-off;
     while (n) {
         uint32_t sec = off & ~511u, within = off - sec, take;
+        /* An O7M file need not be sector-aligned. fat_read_at checks
+         * logical length but still needs a full 512-byte scratch sector. */
+        uint32_t valid=m->size-sec<512u?m->size-sec:512u;
 
-        if (fat_read_at(&m->reader, sec, m->sector, 512))
+        if (fat_read_at(&m->reader, sec, m->sector, valid))
             break;
         take = 512 - within;
         if (take > n)

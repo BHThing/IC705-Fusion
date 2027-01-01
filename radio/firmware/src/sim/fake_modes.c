@@ -2377,6 +2377,12 @@ int sbx_aprs_send_position(int32_t lat_udeg, int32_t lon_udeg, char table, char 
     return 0;
 }
 
+int sbx_aprs_send_message(const char *to,const char *text)
+{
+    (void)to;(void)text;
+    return -1;                         /* no TX in the simulator */
+}
+
 void sbx_aprs_tx_start(void)
 {
 }

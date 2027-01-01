@@ -263,7 +263,9 @@ APP_SRC += app/usb_tx.c app/usb_tx_ui.c
 APP_SRC += apps/kit/kit_radio.c         # the pages' parts shared with the apps (dig_ui.c)
 $(OUT)/obj/app/dig_ui.o $(OUT)/obj/app/js8_ui.o: CFLAGS += -Iapps/kit
 APP_SRC += app/apps.c app/apps_ui.c app/app_cmd.c
-APP_SRC += $(wildcard app/p2_*.c) wifi/fusion_ntp.c
+APP_SRC += $(wildcard app/p2_*.c) wifi/fusion_ntp.c wifi/fusion_igate.c
+$(OUT)/obj/app/aprs_rx.o $(OUT)/obj/app/aprs_tx.o: CFLAGS += -DFUSION_APRS=1
+$(OUT)/obj/wifi/fusion_igate.o: CFLAGS += -Iwifi/port -I$(SIMPLELINK) -Iapp -Os
 $(OUT)/obj/app/qso_time.o $(OUT)/obj/app/utc_clock.o $(OUT)/obj/app/qso_ntp.o: CFLAGS += -DFUSION_CLOCK=1
 $(OUT)/obj/wifi/fusion_ntp.o: CFLAGS += -Iwifi/port -I$(SIMPLELINK) -Iapp
 # Fusion P2.2: power key and the DC jack can exit deep standby from
@@ -1906,7 +1908,9 @@ export TEST_SRC_p2_edges := app/p2_edges.c
 export TEST_SRC_p2_sync := -ffunction-sections -Wl,--gc-sections app/ft8_view.c drivers/tx_guard.c app/ft8_slot.c app/ft8_bg.c \
     app/p2_clock.c app/p2_sync.c app/timeset.c app/p2_coord.c app/p2_position.c \
     tests/host/p2_ft_task.c $(SBX_MODES_HOST_LIB) -lpthread -ldl
-FUSION_CORE := p2_sync p2_edges p2_cw_align p2_notch p2_clock st4001 sstv_rx sstv_tx propagation_net wx_fetch tx_guard panel_if duplex txfreq charger fpga_choice settings
+export TEST_SRC_p25_rf := -DFUSION_APRS=1 app/p2_packet.c $(TEST_SRC_aprs_tx)
+export TEST_SRC_p2_gate := -Itests/host/sl_stub app/p2_gate.c app/p2_packet.c app/p2_coord.c wifi/fusion_igate.c $(SBX_MODES_HOST_LIB) -lpthread -ldl
+FUSION_CORE := p2_gate p25_rf p2_sync p2_edges p2_cw_align p2_notch p2_clock st4001 sstv_rx sstv_tx propagation_net wx_fetch tx_guard panel_if duplex txfreq charger fpga_choice settings
 FUSION_LINK := $(SBX_MODES_HOST_LIB) -lm -ldl -lpthread
 FUSION_CC := $(HOSTCC) -O2 -Wall -Wextra -Werror -Iapp -Iinclude
 

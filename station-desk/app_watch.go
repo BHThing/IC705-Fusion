@@ -205,7 +205,7 @@ func (s *Storage) demoInsertAppCard(kind string) error {
 			return e
 		}
 	}
-	s.demoApps = &Volume{ID: "SIM-3", Key: "SIM-3", Drive: "SIM-3", Label: "P2.4 演练卡", FS: "FAT32", Free: 4 << 30, Total: 16 << 30, Demo: true, dir: dir}
+	s.demoApps = &Volume{ID: "SIM-3", Key: "SIM-3", Drive: "SIM-3", Label: "P2.5 演练卡", FS: "FAT32", Free: 4 << 30, Total: 16 << 30, Demo: true, dir: dir}
 	return nil
 }
 

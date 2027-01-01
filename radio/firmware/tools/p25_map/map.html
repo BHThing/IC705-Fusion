@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; worker-src blob:; connect-src 'none'; img-src data:; form-action 'none'; base-uri 'none'">
+<title>IC-705 Fusion P2.5 · 离线制图</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f5f5;color:#182f42;font:15px/1.6 "Microsoft YaHei","PingFang SC","Noto Sans CJK SC",system-ui,sans-serif}
+.wrap{width:min(1190px,93%);margin:0 auto}header{background:#fcfdfd;border-bottom:1px solid #d5e0e5}
+.flex,header .wrap,.foot,.twice,.title,.tools,.stat{display:flex;align-items:center;gap:12px}
+header .wrap{height:72px}header b{font:700 19px/1.2 Arial,sans-serif}header .id{border:1px solid #c9dade;border-radius:6px;padding:2px 6px;font-size:12px;font-weight:700}
+mark{background:#d9f3ea;color:#08684e;border-radius:24px;padding:5px 13px;font-size:13px;font-weight:600;white-space:nowrap}header mark{margin-left:auto}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(23px,3vw,32px);line-height:1.55;letter-spacing:-.02em}h2{font-size:17px}p,small,summary,.muted{color:#506677}small{font-size:13px;line-height:1.55}
+.title{margin:28px 0 24px;justify-content:space-between}.title p{margin-top:5px;font-size:14px}
+.work{display:grid;grid-template-columns:clamp(340px,31.8vw,398px) 1fr;gap:25px;align-items:start}
+section{min-width:0;background:white;border-radius:17px;border:1px solid #d2dfe3;padding:22px}
+.inputs{display:flex;flex-direction:column;gap:15px}.inputs h2{display:flex;gap:10px;align-items:center}
+.num{background:#e2f1ef;color:#00665f;padding:1px 9px;border-radius:7px;font:700 14px/1.8 Arial}
+button,input,select{font:inherit;color:#132e43;min-width:0}button,input,select,.file{border-radius:8px;border:1px solid #c8d8dd;padding:10px;background:white;transition:background .12s}
+button,.file{cursor:pointer;touch-action:manipulation;font-size:14px;font-weight:600}button{padding:9px 16px}
+button:focus-visible,input:focus-visible,.file:focus-visible{outline:3px solid #009d9b66;outline-offset:3px}
+button:hover,.file:hover,.file.over{background:#e8f4f4;border-color:#76b2af}.primary{background:#056f68;color:white;border:1px solid #056f68}
+.primary:hover{background:#005750}button:disabled, input:disabled, select:disabled{opacity:.52;cursor:default}
+.inputs hr{border:0;height:1px;background:#d9e3e7;margin:4px 0}.file{border:1.5px dashed #7baea9;color:#125a57;background:#f2f9f8;text-align:center;padding:15px 8px;display:grid;gap:3px;justify-items:center;overflow-wrap:anywhere}
+.twice>*{flex:1;min-width:0}.inputs label{font-size:13px;font-weight:500;display:block;color:#435c70}
+.inputs input,.inputs select{font-size:15px;padding:8px;width:100%;margin-top:5px;background:#fbfcfd}
+#name{text-transform:uppercase;letter-spacing:.07em}.name{display:flex;gap:8px;align-items:center}.name span{font:600 14px/1.4 ui-monospace,monospace}
+.run{display:flex;gap:10px}#run{flex:1}#clear{padding-inline:13px}
+.map{position:relative;overflow:hidden;border-radius:12px;background:#0b1521;aspect-ratio:480/272;isolation:isolate}
+canvas{display:block;width:100%;height:auto;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+.overlay{position:absolute;inset:auto 0 0;background:#07101bd6;color:#eef6fa;font:500 clamp(11px,1vw,13px)/1.35 Arial;display:flex;align-items:center;justify-content:space-between;padding:8px 10px;pointer-events:none}
+#demoTag{position:absolute;top:11px;left:11px;background:#142e3ded;color:#85ecdb;border:1px solid #5b878555;padding:4px 10px;border-radius:6px;font-size:12px;pointer-events:none}
+.tools{position:absolute;top:11px;right:11px;gap:5px;flex-direction:column}
+.tools button{background:#0b1c2af0;color:white;border-color:#4b6a7c;border-radius:8px;width:39px;height:39px;font-size:23px;padding:0;display:grid;place-items:center}
+.tools button:hover{background:#08474c}.tools svg{width:24px;height:24px;stroke:#78ebdb}
+.statusrow{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:16px}
+#status{font-size:13px;color:#0b615a;overflow-wrap:anywhere}
+#status.error{color:#ac4425;font-weight:600}#status.loading:before{display:inline-block;content:"";height:10px;width:10px;border:2px solid #9dcbc6;border-top-color:#065e59;border-radius:50%;animation:spin .65s linear infinite;margin-right:8px}
+@keyframes spin{to{transform:rotate(360deg)}}.stat{margin:17px 0;align-items:stretch;gap:10px}
+.stat>div{flex:1;background:#f1f5f7;border-radius:8px;padding:10px 12px}.stat b{display:block;font:600 15px/1.6 system-ui,sans-serif;color:#142e43}.stat small{font-size:12px}
+#centre,#area{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}#notice{font-size:13px;margin:8px 0;color:#6b5428}
+.foot{justify-content:space-between;margin-top:12px;border-top:1px solid #dee6e8;padding-top:15px}.foot small{max-width:65%;overflow-wrap:anywhere}.foot button{white-space:nowrap}
+footer{padding:22px 0 35px}footer p,footer li,details{font-size:13px;margin:5px 0}summary{cursor:pointer;color:#126560;font-weight:600}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}
+:disabled{pointer-events:none}code{font:13px/1.7 ui-monospace,monospace;color:#1b5666}#notice:empty{display:none}
+@media(max-width:890px){.work{display:flex;flex-direction:column;gap:16px}.work section{width:100%}.wrap{max-width:695px}.title{margin:20px 0}h1{font-size:24px}.inputs{gap:12px}.title p{font-size:13px}.inputs hr{margin:2px}.file{padding:11px 6px}.map .tools{right:7px;top:7px}.tools button{width:33px;height:33px}.statusrow{margin-bottom:10px}}
+@media(max-width:520px){header .wrap{height:59px;gap:7px}header b{font-size:16px}header mark{font-size:11px;padding:4px 8px}.wrap{width:94%}section{padding:14px}.title{display:block}.title button{margin-top:10px}.stat{gap:5px}.stat>div{padding:7px}.stat b{font-size:12px}.stat small{font-size:11px}h2{font-size:15px}.foot{display:block}.foot small{display:block;max-width:none}.foot button{margin-top:12px;width:100%}.overlay{font-size:10px;padding:6px}.statusrow{display:block}.inputs input,.inputs select{font-size:16px}}
+</style></head>
+<body>
+<header><div class="wrap"><svg width="35" height="35" viewBox="0 0 42 42" aria-hidden="true"><rect width="42" height="42" rx="12" fill="#183950"/><g stroke="#76e3d3" stroke-width="3.3" stroke-linecap="round"><path d="M9 19v4m6-10v16m6-21v26m6-19v12m6-9v6"/></g></svg><b>IC-705 Fusion</b><span class="id">P2.5</span><mark>本地处理 · 无需联网</mark></div></header>
+<main class="wrap">
+<div class="title"><div><h1>APRS 离线地图制作</h1><p>用 OpenStreetMap 数据制作 O7M，或打开已有 O7M 校验并查看覆盖范围。</p></div><button id="sample">载入示例地图</button></div>
+<div class="work">
+<section class="inputs">
+<h2><span class="num">1</span> 选择地图文件</h2>
+<input type="file" id="src" accept=".osm,.xml,.pbf,.o7m" hidden>
+<button class="file" id="pick"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 19V5l6-2 6 2 6-2v14l-6 2-6-2-6 2ZM9 3v14m6-12v14"/></svg><strong id="filename">选择或拖入文件</strong><small>.osm / .osm.pbf / .O7M　≤ 64 MiB</small></button>
+<small id="sourceHint">请截取需要的小区域。程序只在浏览器内处理，不会上传文件和坐标。</small>
+<hr>
+<h2><span class="num">2</span> 设置中心与范围</h2>
+<div class="twice"><label>纬度 °（南纬为负）<input id="lat" type="number" step="any" min="-90" max="90" placeholder="−90 ~ 90"></label>
+<label>经度 °（西经为负）<input id="lon" type="number" step="any" min="-180" max="180" placeholder="−180 ~ 180"></label></div>
+<div class="twice"><label>半径 km<input id="radius" type="number" value="10" min=".1" max="200" step="any"></label><label>地图格式<select id="type"><option value="2">V2 · 分块</option><option value="1">V1 · 单层</option></select></label></div>
+<label>电台文件名（1 至 8 位英文或数字）<div class="name"><input id="name" value="LOCAL" maxlength="8" spellcheck="false"><span>.O7M</span></div></label>
+<div class="run"><button class="primary" id="run">生成并校验</button><button id="clear">清空</button></div>
+</section>
+<section>
+<div class="statusrow"><h2>电台视图</h2><div id="status" role="status" aria-live="polite"></div></div>
+<div class="map"><canvas id="canvas" width="960" height="544" aria-label="480 × 272 地图预览，可拖动和缩放"></canvas>
+<div id="demoTag" hidden>模拟道路 · 仅供试用</div>
+<div class="tools"><button id="plus" aria-label="放大">+</button><button id="minus" aria-label="缩小">−</button><button id="home" aria-label="回到中心"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7"><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/></svg></button></div>
+<div class="overlay"><span id="credit">© OpenStreetMap contributors</span><span id="scale"></span></div></div>
+<div class="stat"><div><small>格式 / 层级</small><b id="format">—</b></div><div><small>文件大小</small><b id="length">—</b></div><div><small>可见线段</small><b id="count">—</b></div></div>
+<p id="centre"></p><small id="area"></small><div id="notice"></div>
+<div class="foot"><small>复制到卡根目录下的<br><code id="dest">SHACKBOX/MAPS/LOCAL.O7M</code><br>电台按 QUICK → APRS 地图</small><button class="primary" id="save" disabled>下载 O7M</button></div>
+</section>
+</div>
+<footer><p>读写使用 ShackBox 的 mapbake 和 mapfile。校验通过表示文件可读，覆盖范围内的实际内容取决于原始数据。预览使用与电台相同的裁剪和层级算法，标注字体和颜色会略有差异。</p>
+<details><summary>怎样准备底图</summary><ol><li>在 OpenStreetMap 的“导出”页面选择小区域并保存为 .osm，或用合法取得的 .osm.pbf 区域数据。不要把网页另存为地图。较大区域请用源码中的命令行工具 mapbake。</li>
+<li>输入区域中心及半径。V2 更适合多级缩放，V1 适合小范围。完成后可拖动、用鼠标滚轮或右侧按钮缩放。下载后手动复制到卡上的 SHACKBOX/MAPS 目录，保留原图备份。</li>
+<li>不要给 BJVEC.MAP、PNG、瓦片或压缩包改后缀。既有 O7M 可直接在本页校验。示例道路由程序合成，不代表实际地理位置，未开放示例下载。</li>
+<li>采用 OSM 数据时，请保留 © OpenStreetMap contributors 署名，按 ODbL 处理数据的使用和再分发。详见 www.openstreetmap.org/copyright 。</li></ol></details>
+<details><summary>开源软件许可</summary><pre>__LICENSES__</pre></details>
+</footer></main>
+<script>__CODE__</script>
+</body></html>

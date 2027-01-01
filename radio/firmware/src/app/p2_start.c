@@ -47,7 +47,7 @@ static void choice(int which)
     p2_edge(o,left?F_ACC:F_EDGE);
     p2_icon(o,left?&p2_ic_sd:&p2_ic_radio,0,-34,left?F_ACC:F_BLUE);
     p2_icon(o,&p2_ic_next,92,-57,left?F_ACC:F_SUB);
-    p2_label(o,left?"Fusion P2.4":B("原厂 1.40","Icom 1.40"),22,F_TXT,0,19);
+    p2_label(o,left?"Fusion P2.5":B("原厂 1.40","Icom 1.40"),22,F_TXT,0,19);
     p2_label(o,left?B("从 SD 卡继续启动","Continue from SD"):B("关机后按住 POWER","Power cycle required"),
              16,left?0xa7edf7:0xc0d0e3,0,52);
 }

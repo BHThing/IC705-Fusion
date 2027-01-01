@@ -22,6 +22,15 @@ struct saved_place {
     uint16_t signature;
 };
 
+/* P2.5 appends preferences only. No APRS-IS passcode, permission to
+ * relay, transmit permission or active connection is restored from SD. */
+struct saved_aprs {
+    uint32_t version,hz;
+    int32_t lat,lon;
+    uint16_t scale,km;
+    uint8_t rx,follow,server,pad;
+    char user[12],rfcall[12];          /* APRS-IS login and optional manual RF identity */
+};
 struct settings {
     uint32_t starts;                    /* times the program started with the card */
     /* the lvgl program's receiver, as it was left */
@@ -821,6 +830,7 @@ struct settings {
     uint16_t if_version;                    /* 1052..53, 0x2246 if second edge and slots present */
     int8_t pbt2[6];                         /* 1054..59, 50 Hz units, AM multiples of four */
     uint8_t if_select[8];                   /* 1060..67, LSB through FM + D-STAR, physical index + 1 */
+    struct saved_aprs packet;              /* 1068..1115. P2.5, unknown signature ignored */
 #endif
 
 };
@@ -904,10 +914,13 @@ void settings_get(struct settings *s);  /* any task */
 void settings_set(const struct settings *s);
 /* Any task: @n bytes of the settings from byte @off into @dst, under
  * settings_get's lock: one field read without a whole struct settings
- * (1068 bytes) on the caller's stack or kept static for it. Bytes past the
+ * (1116 bytes) on the caller's stack or kept static for it. Bytes past the
  * struct are not read. SETTINGS_FIELD names the field, its size checked
  * against @dst's at compile time: SETTINGS_FIELD(fd_node, &node). */
 void settings_read(size_t off, void *dst, size_t n);
+/* Read both timezone components under the same lock, without putting the
+ * entire settings struct on a hotspot or logging task's stack. */
+int settings_zone_snapshot(int *automatic);
 #define SETTINGS_FIELD(field, dst) do { \
         _Static_assert(sizeof *(dst) == sizeof ((struct settings *)0)->field, \
                        "SETTINGS_FIELD: " #field " and its copy differ in size"); \

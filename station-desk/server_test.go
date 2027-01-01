@@ -64,8 +64,14 @@ func TestLocalIsolation(t *testing.T) {
 			t.Fatal("invalid request")
 		}
 	}
-	for _, name := range []string{"/", "/app.js", "/icons.svg", "/style.css", "/station.svg"} {
+	for _, name := range []string{"/aprs", "/map", "/", "/app.js", "/icons.svg", "/style.css", "/station.svg"} {
 		rr := call(a, httptest.NewRequest("GET", "http://"+a.host+name, nil))
+		if name == "/map" || name == "/aprs" {
+			policy := rr.Header().Get("Content-Security-Policy")
+			if !strings.Contains(policy, "script-src 'sha256-") || !strings.Contains(policy, "connect-src 'none'") || strings.Contains(policy, "'self'") || strings.Contains(policy, "'unsafe-eval'") || strings.Contains(rr.Body.String(), "X-Station-Session") || (name == "/map") != strings.Contains(policy, "worker-src blob:") {
+				t.Fatal("bad panel isolation", name)
+			}
+		}
 		if rr.Code != 200 || rr.Header().Get("Content-Security-Policy") == "" || strings.Contains(rr.Body.String(), a.token) {
 			t.Fatal(name)
 		}

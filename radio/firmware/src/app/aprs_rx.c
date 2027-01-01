@@ -4,6 +4,9 @@
 #include "task.h"
 #include "semphr.h"
 #include "aprs_note.h"
+#ifdef FUSION_APRS
+#include "p2_gate.h"
+#endif
 #include "aprs_rx.h"
 #include "aprs_digi.h"
 #include "aprs_tx.h"
@@ -164,6 +167,7 @@ static void positions(uint32_t since)
         for (k = 0; k < APRS_CALL - 1 && s.name[k] && k < (int)sizeof s.name; k++)
             p.call[k] = s.name[k];
         p.call[k] = 0;
+        p.when_ms=(uint32_t)xTaskGetTickCount()*portTICK_PERIOD_MS;
         p.lat_e6 = (int32_t)(s.lat * 1e6);
         p.lon_e6 = (int32_t)(s.lon * 1e6);
         taskENTER_CRITICAL();
@@ -190,6 +194,9 @@ static void frame_in(const char *tnc2, int len)
     t[n > 0 ? n : 0] = 0;
     LOGI("%s (stack: %u bytes never used)", t,
          (unsigned)(uxTaskGetStackHighWaterMark(0) * sizeof(StackType_t)));
+#ifdef FUSION_APRS
+    p2_gate_rf(tnc2,len);               /* copy only, no networking on modem stack */
+#endif
     aprs_note_frame(tnc2, len);         /* copied for the notices (aprs_note.h), read at the poll */
     if (hook && hook->frame)
         hook->frame(tnc2, len);

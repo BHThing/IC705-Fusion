@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright,expect
 exe=Path(os.environ['DESK_EXE']).resolve()
 src=Path(os.environ['SDZIP']).resolve()
 assert os.name=='posix' and exe.suffix.lower()!='.exe'
-assert hashlib.sha256(src.read_bytes()).hexdigest()=='b3c413b49df203a12e3e60c10df9ec26a35d76f213269eba0eff150dc7e5b2cb'
+assert hashlib.sha256(src.read_bytes()).hexdigest()=='05d135b05a1948ba13f3d9480f1bf62b7af0b8bb075e61171777255f7893fc0d'
 
 def snapshot(path):
     return {f.relative_to(path).as_posix():(f.stat().st_mtime_ns,hashlib.sha256(f.read_bytes()).hexdigest())

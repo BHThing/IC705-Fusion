@@ -191,9 +191,13 @@ def check(output,package,tmp,loops):
         same('map-fixed','map-zoom',False)
         log=run('tracking','utc 2026-12-16 14:30:00','pos 51.4779 -0.0015',*EXT,NAV['SAT'],
                 'wait 6000','_passes','utc 2026-12-16 14:47:00','wait 2000',(438,21),'wait 2700',
-                '_track',STATE,'utc 2026-12-16 14:51:00','wait 3000','_doppler',STATE,
+                # P2.4+ cancels automatic tracking across a four-minute time
+                # jump. Check the cancellation, then re-arm at the new UTC.
+                '_track',STATE,'utc 2026-12-16 14:51:00','wait 3000','_disarmed',STATE,
+                (438,21),'wait 1900','_doppler',STATE,
                 'EXIT',STATE,'utc 2026-12-16 14:52:00','wait 2000',STATE)
-        a,b,c,d=states(log)
+        a,stopped,b,c,d=states(log)
+        assert a['hz']==stopped['hz'] and stopped['guard']=='1',(a,stopped)
         assert a['guard']==b['guard']=='1' and a['hz']!=b['hz'] and b['hz']==c['hz']==d['hz'],(a,b,c,d)
         assert c['page']==d['page']=='MENU 3' and c['guard']==d['guard']=='0',(c,d)
         log=run('power','p21dc 0 7552',*EXT,NAV['DC CHARGE'],STATE,POWER,'p21live','_charge',

@@ -17,7 +17,7 @@
 #define CROSS_R 4
 #define SCALE_MAX 90                    /* the scale bar's longest, pixels */
 #define SCALE_X 8
-#define SCALE_Y (MAP_H - 10)
+#define SCALE_Y (rows - (native?53:10))
 
 /* one opened map file */
 struct mapf {
@@ -28,6 +28,8 @@ struct mapf {
 };
 
 static uint16_t *fb;
+static int cols=MAP_W,rows=MAP_H,native,following;
+static char picked[WST_CALL];
 static uint8_t work[MAP_WORK] __attribute__((aligned(4)));
 
 static struct mapf meta[MAP_FILES];
@@ -71,11 +73,16 @@ static uint32_t src_read(void *ctx, uint32_t off, uint8_t *buf, uint32_t n)
     struct mapf *m = ctx;
     uint32_t done = 0;
 
+    if (off>m->size) return 0;
+    if (n>m->size-off) n=m->size-off;
     while (n) {
         uint32_t sec = off & ~511u, within = off - sec, take;
+        /* An O7M file need not be sector-aligned. fat_read_at checks
+         * logical length but still needs a full 512-byte scratch sector. */
+        uint32_t valid=m->size-sec<512u?m->size-sec:512u;
 
         if (__atomic_load_n(&cancelled,__ATOMIC_ACQUIRE) ||
-            fat_read_at(&m->reader, sec, m->sector, 512))
+            fat_read_at(&m->reader, sec, m->sector, valid))
             break;
         take = 512 - within;
         if (take > n)
@@ -155,7 +162,7 @@ int map_render_scan_files(void)
 
 static void seg_cb(void *ctx, uint8_t kind, int16_t x0, int16_t y0, int16_t x1, int16_t y1)
 {
-    struct map_fb f = { fb, MAP_W, MAP_H };
+    struct map_fb f = { fb, cols, rows };
 
     (void)ctx;
     map_draw_map_seg(&f, kind, x0, y0, x1, y1);
@@ -220,9 +227,18 @@ static void step_focus(int delta, uint32_t now_s)
     focus_call[WST_CALL - 1] = 0;
 }
 
-static void draw_stations(uint32_t now_s, int *focus_scr_x, int *focus_scr_y)
+static void spot(struct map_fb *f,int x,int y,int radius,uint16_t color,int outline)
 {
-    struct map_fb f = { fb, MAP_W, MAP_H };
+    for (int dy=-radius;dy<=radius;dy++) for (int dx=-radius;dx<=radius;dx++) {
+        int d2=dx*dx+dy*dy;
+        if (d2>radius*radius || (outline && d2<(radius-1)*(radius-1))) continue;
+        if ((unsigned)(x+dx)<(unsigned)f->w && (unsigned)(y+dy)<(unsigned)f->h)
+            f->px[(y+dy)*f->w+x+dx]=color;
+    }
+}
+static void draw_stations(struct map_read *r,uint32_t now_s, int *focus_scr_x, int *focus_scr_y)
+{
+    struct map_fb f = { fb, cols, rows };
     int fi = focus_index();
 
     *focus_scr_x = *focus_scr_y = -1000;
@@ -235,7 +251,22 @@ static void draw_stations(uint32_t now_s, int *focus_scr_x, int *focus_scr_y)
             continue;
         if (sbx_map_to_screen(stations->s[i].lat_e6, stations->s[i].lon_e6, &x, &y) != 0)
             continue;
-        map_draw_dot(&f, x, y, DOT_R, map_draw_src_colour(stations->s[i].src));
+        const struct wst *s=&stations->s[i];
+        uint16_t colour=map_draw_src_colour(s->src);
+        if (native) {
+            if (s->src==WST_APRS) {
+                colour=s->note[0]=='I'?MAP_RGB(116,180,255):MAP_RGB(89,239,188);
+                if (s->note[1]=='G') colour=MAP_RGB(255,195,66);
+            }
+            if (r->count<MAP_SPOTS || i==fi) {
+                struct map_spot *p=&r->spots[r->count<MAP_SPOTS?r->count++:MAP_SPOTS-1];
+                p->x=x;p->y=y;p->focused=i==fi;
+                memcpy(p->call,s->call,WST_CALL);
+                if (s->src==WST_APRS) memcpy(p->tag,s->note,sizeof p->tag-1);
+            }
+            spot(&f,x,y,6,MAP_RGB(9,24,41),0);
+            spot(&f,x,y,4,colour,0);
+        } else map_draw_dot(&f,x,y,DOT_R,colour);
         if (i == fi) {
             *focus_scr_x = x;
             *focus_scr_y = y;
@@ -307,12 +338,14 @@ void map_render_init(void)
     map_render_attach(dedicated);
 }
 
-void map_render_attach(uint16_t *pixels)
+static void attach(uint16_t *pixels,int w,int h,int full)
 {
+    cols=w;rows=h;native=full;following=full;
+    picked[0]=0;
     fb = pixels;
     if (!fb)
         return;
-    struct map_fb f = { fb, MAP_W, MAP_H };
+    struct map_fb f = { fb, cols, rows };
 
     __atomic_store_n(&cancelled,0u,__ATOMIC_RELEASE);
     memset(&pub, 0, sizeof pub);
@@ -324,6 +357,21 @@ void map_render_attach(uint16_t *pixels)
     map_draw_clear(&f, MAP_C_BG);
 }
 
+void map_render_attach(uint16_t *pixels) {attach(pixels,MAP_W,MAP_H,0);}
+void map_render_full(uint16_t *pixels,int w,int h) {attach(pixels,w,h,1);}
+void map_render_restore(int32_t lat,int32_t lon,unsigned mpp,int follow,const char *call)
+{
+    if (!native) return;
+    if (mpp && !sbx_map_set_view(lat,lon,mpp,cols,rows)) have_view=1;
+    following=follow;
+    if (call) format(focus_call,sizeof focus_call,"%s",call);
+}
+void map_render_pick(const char *call)
+{
+    taskENTER_CRITICAL();
+    if (call) format(picked,sizeof picked,"%s",call);
+    taskEXIT_CRITICAL();
+}
 void map_render_set_me(int have, int32_t lat_e6, int32_t lon_e6)
 {
     me_have = have;
@@ -370,16 +418,16 @@ static void ensure_view(void)
     if (have_view)
         return;
     if (me_have)
-        sbx_map_set_view(me_lat, me_lon, DEF_MPP, MAP_W, MAP_H);
+        sbx_map_set_view(me_lat, me_lon, DEF_MPP, cols, rows);
     else
-        sbx_map_set_view(0, 0, DEF_MPP, MAP_W, MAP_H);
+        sbx_map_set_view(0, 0, DEF_MPP, cols, rows);
     have_view = 1;
 }
 
 static void render(uint32_t now_s, int verify_all)
 {
-    struct map_fb f = { fb, MAP_W, MAP_H };
-    struct map_read r;
+    struct map_fb f = { fb, cols, rows };
+    static struct map_read r;
     int pan_dx, pan_dy, zoom, recentre, focus_d, which, dmg;
     int32_t c_lat = 0, c_lon = 0;
     uint32_t mpp = DEF_MPP;
@@ -396,14 +444,25 @@ static void render(uint32_t now_s, int verify_all)
     zoom = in_zoom;
     recentre = in_recentre;
     focus_d = in_focus;
+    int pick_call=picked[0]!=0;
+    if (pick_call) {memcpy(focus_call,picked,sizeof picked);picked[0]=0;}
     in_pan_dx = in_pan_dy = in_zoom = in_recentre = in_focus = 0;
     taskEXIT_CRITICAL();
 
     /* render only when something moved, our place or the stations changed,
      * or a couple of seconds passed (for the fades): not every poll */
-    changed = pan_dx || pan_dy || zoom || recentre || focus_d || !gen
+    changed = pick_call || pan_dx || pan_dy || zoom || recentre || focus_d || !gen
               || me_have != last_have || me_lat != last_lat || me_lon != last_lon
-              || (stations && stations->seq != last_seq) || (now_s - last_s) >= 2;
+              || (stations && stations->seq != last_seq)
+              || (!native && (now_s - last_s) >= 2);
+    /* Native dots don't pulse. Avoid rereading a stationary map on a timer.
+     * Refresh a live station once more when it finally expires. */
+    if (!changed && native && stations && now_s!=last_s) {
+        for (int i=0;i<stations->n;i++) {
+            const struct wst *s=&stations->s[i];
+            if (wst_fade(s,last_s) && !wst_fade(s,now_s)) {changed=1;break;}
+        }
+    }
     if (!changed)
         return;
     last_have = me_have;
@@ -413,10 +472,14 @@ static void render(uint32_t now_s, int verify_all)
     last_s = now_s;
 
     ensure_view();
-    if (recentre && me_have) {
-        sbx_map_set_view(me_lat, me_lon, DEF_MPP, MAP_W, MAP_H);
-        focus_call[0] = 0;
+    if (native && (pan_dx || pan_dy)) following=0;
+    if (native && recentre) following=1;
+    if ((recentre || (native && following)) && me_have) {
+        if (native) sbx_map_get_view(0,0,&mpp);
+        sbx_map_set_view(me_lat,me_lon,mpp,cols,rows);
+        if (recentre) focus_call[0]=0;
     }
+    if (native && (pan_dx || pan_dy)) focus_call[0]=0;
     for (; zoom > 0; zoom--)
         sbx_map_zoom_in();
     for (; zoom < 0; zoom++)
@@ -440,14 +503,29 @@ static void render(uint32_t now_s, int verify_all)
         if (rc == -5)
             dmg = 1;
     }
-    draw_stations(now_s, &fsx, &fsy);
-    if (fsx > -1000)
-        map_draw_ring(&f, fsx, fsy, RING_R, MAP_C_FOCUS);
+    if (native && (which<0 || dmg)) {
+        for (int y=0;y<rows;y+=40)
+            for (int x=0;x<cols;x++) fb[y*cols+x]=MAP_RGB(32,43,59);
+        for (int x=0;x<cols;x+=40)
+            for (int y=0;y<rows;y++) fb[y*cols+x]=MAP_RGB(32,43,59);
+    }
+    r.lat=c_lat;r.lon=c_lon;r.follow=(uint8_t)following;
+    draw_stations(&r,now_s, &fsx, &fsy);
+    if (fsx > -1000) {
+        if (native) spot(&f,fsx,fsy,9,MAP_C_FOCUS,1);
+        else map_draw_ring(&f,fsx,fsy,RING_R,MAP_C_FOCUS);
+    }
     if (me_have) {
         int16_t x, y;
 
-        if (sbx_map_to_screen(me_lat, me_lon, &x, &y) == 0)
-            map_draw_cross(&f, x, y, CROSS_R, MAP_C_ME);
+        if (sbx_map_to_screen(me_lat, me_lon, &x, &y) == 0) {
+            if (native) {
+                spot(&f,x,y,9,MAP_RGB(8,29,53),0);
+                spot(&f,x,y,7,MAP_RGB(12,134,242),0);
+                spot(&f,x,y,7,MAP_C_ME,1);
+            }
+            map_draw_cross(&f,x,y,CROSS_R,MAP_C_ME);
+        }
     }
     /* the scale bar */
     {

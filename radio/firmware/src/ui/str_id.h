@@ -6729,7 +6729,7 @@ enum str_id {
 #define STR_QSO_NOTLOGGED_EN "Not logged"
 #define STR_QSO_BUSY_EN "Stop sending first"
 #define STR_OTHERS_FUSION_HELP_EN "Boot options"
-#define STR_OTHERS_FUSION_TITLE_EN "IC-705 Fusion P2.4   /   SD development build"
+#define STR_OTHERS_FUSION_TITLE_EN "IC-705 Fusion P2.5   /   SD development build"
 #define STR_OTHERS_FUSION_OFF_EN "With the standard ShackBox hook, turn the radio off.\nUnplug USB and DC. Start on the battery."
 #define STR_OTHERS_FUSION_STOCK_EN "Icom    Hold POWER for at least 0.5 s at startup.\nOr remove the card while the power is off."
 #define STR_OTHERS_FUSION_SD_EN "Fusion    Insert the card while off. Tap POWER."

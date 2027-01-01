@@ -2,8 +2,10 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"crypto/subtle"
 	"embed"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -17,7 +19,7 @@ import (
 	"time"
 )
 
-const version = "1.2.5"
+const version = "1.2.6"
 
 //go:embed web/*
 var assets embed.FS
@@ -165,6 +167,8 @@ func (a *station) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method == "GET" {
 		found, ok := map[string]struct{ File, MIME string }{
 			"/":            {"index.html", "text/html; charset=utf-8"},
+			"/aprs":        {"aprs25.html", "text/html; charset=utf-8"},
+			"/map":         {"map25.html", "text/html; charset=utf-8"},
 			"/apps.js":     {"apps.js", "text/javascript; charset=utf-8"},
 			"/apps.css":    {"apps.css", "text/css; charset=utf-8"},
 			"/app.js":      {"app.js", "text/javascript; charset=utf-8"},
@@ -182,6 +186,26 @@ func (a *station) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if e != nil {
 			http.NotFound(w, r)
 			return
+		}
+		if found.File == "aprs25.html" || found.File == "map25.html" {
+			// No session token, network or device APIs in the independent
+			// tools. Allow only the embedded script's exact bytes to run.
+			_, tail, ok := bytes.Cut(b, []byte("<script>"))
+			source, _, closed := bytes.Cut(tail, []byte("</script>"))
+			if !ok || !closed || len(source) == 0 {
+				http.Error(w, "invalid panel resource", 500)
+				return
+			}
+			hash := sha256.Sum256(bytes.ReplaceAll(source, []byte("\r\n"), []byte("\n")))
+			scripts := "'sha256-" + base64.StdEncoding.EncodeToString(hash[:]) + "'"
+			worker := "'none'"
+			if found.File == "map25.html" {
+				worker = "blob:"
+				scripts += " 'wasm-unsafe-eval'"
+			}
+			h.Set("Content-Security-Policy", "default-src 'none'; script-src "+scripts+"; style-src 'unsafe-inline'; font-src data:; img-src data:; worker-src "+worker+"; connect-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+			h.Set("Cross-Origin-Opener-Policy", "same-origin")
+			h.Set("Permissions-Policy", "geolocation=(), camera=(), microphone=(), serial=(), usb=()")
 		}
 		h.Set("Content-Type", found.MIME)
 		_, _ = w.Write(b)

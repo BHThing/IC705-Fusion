@@ -35,6 +35,53 @@ def menu_fallback():
     return s
 
 
+def pixel_context(left,up):
+    def group(n): return 0 if not n else 1 if n==15 else 2
+    return group(left)*3+group(up)
+
+def compress_glyphs(bitmaps,key):
+    """Nine small static Huffman trees. Random access is still per glyph.
+    The two neighbouring coverage values are already in LVGL's A8 buffer."""
+    import heapq
+    freq=[[1]*16 for _ in range(9)]
+    def series(w,pixels):
+        for i,v in enumerate(pixels):
+            yield pixel_context(pixels[i-1] if i%w else 0,pixels[i-w] if i>=w else 0),v
+    for w,px in bitmaps:
+        for c,v in series(w,px):freq[c][v]+=1
+    trees=[];codes=[]
+    for hist in freq:
+        q=[(n,i) for i,n in enumerate(hist)]
+        heapq.heapify(q)
+        tree=[]
+        for i in range(15):
+            a,x=heapq.heappop(q);b,y=heapq.heappop(q)
+            tree.extend([x,y])
+            heapq.heappush(q,(a+b,i+16))
+        code={}
+        def codebook(j,prefix):
+            if j<16:code[j]=prefix;return
+            for b in (0,1):codebook(tree[(j-16)*2+b],prefix+str(b))
+        codebook(30,'')
+        codes.append(code);trees.extend(tree)
+    data=[];offset=[]
+    for w,px in bitmaps:
+        offset.append(len(data))
+        bits=''.join(codes[c][v] for c,v in series(w,px))
+        bits+='0'*(-len(bits)%8)
+        data.extend(int(bits[j:j+8],2) for j in range(0,len(bits),8))
+        # Verify the packed bytes with the same forward-only traversal as the device.
+        pos=0;out=[]
+        for j in range(len(px)):
+            ctx=pixel_context(out[-1] if j%w else 0,out[j-w] if j>=w else 0)
+            k=30
+            while k>=16:
+                bit=(data[offset[-1]+pos//8]>>(7-pos%8))&1;pos+=1
+                k=trees[ctx*30+(k-16)*2+bit]
+            out.append(k)
+        assert out==list(px)
+    return data,offset,'static const uint8_t '+key+'_trees[] = {\n'+array(trees)+'};\n'
+
 def fonts(d):
     # All in-firmware action labels are usable even before LANG.FNT is loaded.
     src='\n'.join(p.read_text() for p in list(APP.glob('p2_*.c'))+[APP/'menu_ui.c',APP/'gps_ui.c',APP/'radio_ui.c', APP/'pic_ui.c', APP/'ft8_ui.c', APP/'display_ui.c', APP.parent/'apps/sat/sat_ui.c',APP.parent/'ui/func_popup.c',APP.parent/'ui/multi_popup.c'])
@@ -56,10 +103,13 @@ def fonts(d):
         if px>=36: chars=sorted(map(ord,'+-.0123456789−'))
         f=ImageFont.truetype(str(d/(style+'.otf')),px)
         raw,idxs,desc=[],[],['    {0},']
+        packed=px in (14,16,18,22)
+        masks=[];metrics=[]
         asc=des=0
         for c in chars:
             adv,w,h,x,y,pxs=glyph(f,chr(c),f.getmetrics()[0])
-            desc.append('    {%s},'%(','.join(map(str,(len(raw),adv,w,h,x,y)))))
+            masks.append((w,pxs[:]))
+            metrics.append((len(raw),adv,w,h,x,y))
             if w and h:
                 asc=max(asc,h+y)
                 des=max(des,-y)
@@ -69,6 +119,15 @@ def fonts(d):
         assert len(raw)<2**20
         count+=len(raw)+len(chars)*10
         key='p2_f'+str(px)
+        if packed:
+            data,offset,table=compress_glyphs(masks,key)
+            print(key,'lossless',len(raw),'to',len(data)+270)
+            count+=len(data)+270-len(raw)
+            raw=data
+            txt+=table+'static const void *'+key+'_read(lv_font_glyph_dsc_t *g,lv_draw_buf_t *d){return p2_unpack(g,d,'+key+'_trees);}\n'
+        for i,(old,adv,w,h,x,y) in enumerate(metrics):
+            desc.append('    {%s},'%(','.join(map(str,(offset[i] if packed else old,adv,w,h,x,y)))))
+        reader=key+'_read' if packed else 'lv_font_get_bitmap_fmt_txt'
         if px==22: asc,des=max(20,asc),max(6,des)
         fb='p2_f18' if px==22 else 'ui_font_'+fallback
         txt+=f'static const uint8_t {key}_bits[] = {{\n'+array(raw)+'};\n'
@@ -81,7 +140,7 @@ static const lv_font_fmt_txt_dsc_t {key}_fmt = {{
     .glyph_bitmap={key}_bits,.glyph_dsc={key}_desc,.cmaps=&{key}_cmap,.cmap_num=1,
     .bpp=4,.bitmap_format=LV_FONT_FMT_TXT_PLAIN }};
 const lv_font_t {key} = {{
-    .get_glyph_dsc=lv_font_get_glyph_dsc_fmt_txt,.get_glyph_bitmap=lv_font_get_bitmap_fmt_txt,
+    .get_glyph_dsc=lv_font_get_glyph_dsc_fmt_txt,.get_glyph_bitmap={reader},
     .line_height={asc+des},.base_line={des},.subpx=LV_FONT_SUBPX_NONE,.dsc=&{key}_fmt,
     .fallback=&{fb} }};
 '''

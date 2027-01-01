@@ -565,7 +565,8 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings,if_version),1052);
     CHECK_EQ((int)offsetof(struct settings,pbt2),1054);
     CHECK_EQ((int)offsetof(struct settings,if_select),1060);
-    CHECK_EQ((int)sizeof(struct settings), 1068);       /* ... dstar_tx_msg 952..971, the jobs' block 972..1035 */
+    CHECK_EQ((int)offsetof(struct settings, packet), 1068);
+    CHECK_EQ((int)sizeof(struct settings), 1116);       /* ... dstar_tx_msg 952..971, the jobs' block 972..1035 */
     CHECK_EQ((int)sizeof(struct settings) % 4, 0);
     CHECK(HEADER + sizeof(struct settings) <= sizeof buf);     /* a file still fits settings.c's buffer */
     {
@@ -2738,7 +2739,7 @@ static void test_fdv_mode_byte(void)
         { 1, 344, 0xFF }, { 2, 760, 0xFF }, { 3, 864, 0xFF }, { 3, 868, 0xFF },
         { 3, 872, 0 }, { 3, 868, 2 },   /* the last: upstream-1222's own, 1600 at 864 */
     };
-    static uint8_t old[1024];
+    static uint8_t old[sizeof(struct settings)];
     struct settings s;
 
     for (int i = 0; i < (int)(sizeof old_files / sizeof old_files[0]); i++) {

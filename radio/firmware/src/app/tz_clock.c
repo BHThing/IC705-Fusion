@@ -12,10 +12,9 @@ static struct tz_auto st;               /* RAM only: never saved, logged or sent
 
 int tz_clock_auto(void)
 {
-    struct settings s;
-
-    settings_get(&s);
-    return s.utc_auto == 1;
+    int automatic;
+    settings_zone_snapshot(&automatic);
+    return automatic;
 }
 
 void tz_clock_set_auto(int on)
@@ -65,15 +64,12 @@ int tz_clock_known(void)
 
 int tz_clock_offset_min(void)
 {
-    struct settings s;
-    struct tz_auto a;
-
-    settings_get(&s);
-    if (s.utc_auto != 1)
-        return settings_zone_min(&s);
+    int automatic;
+    int fallback=settings_zone_snapshot(&automatic);
+    if (!automatic) return fallback;
     step();
-    a = copy();
-    return a.have ? a.offset_q*15 : settings_zone_min(&s);
+    struct tz_auto a=copy();
+    return a.have?a.offset_q*15:fallback;
 }
 
 int tz_clock_offset_q(void)
@@ -107,14 +103,13 @@ static void short_offset(char *out, int size, int q)
 
 void tz_clock_short(char *out, int size)
 {
-    struct settings s;
     struct tz_auto a;
     char o[8];
     const char *city;
-
-    settings_get(&s);
-    if (s.utc_auto != 1) {
-        short_offset(o, sizeof o, settings_zone_min(&s));
+    int automatic;
+    int fallback=settings_zone_snapshot(&automatic);
+    if (!automatic) {
+        short_offset(o, sizeof o, fallback);
         format(out, size, "manual UTC%s", o);
         return;
     }
