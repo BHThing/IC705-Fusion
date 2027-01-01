@@ -24,6 +24,11 @@ Unofficial Chinese / English SD development firmware for the Icom IC-705, derive
 - FT8/FT4 and satellite downlink tracking can use qualified network time and saved coordinates indoors. Satellite tracking only retunes the receiver. Weather and HF/VHF/UHF propagation reports depend on network data or cache.
 - Bench, emulator and loopback tests cannot certify actual charging behavior, RF operation, thermal limits, phone interoperability or long-term stability. Follow local licensing, power and unattended-operation rules. See the [test report](manuals/TEST-REPORT.zh-CN.md) and [power test scope](radio/firmware/docs/FUSION-P23-POWER.md).
 
+## Contributors
+
+- **[BHThing](https://github.com/BHThing)** maintains the project, plans features, tests on the IC-705 and publishes releases.
+- **[OpenAI Codex](https://github.com/codex)**, an AI coding assistant, helped develop the firmware, Station Desk and web tools. It also helped write tests and documentation and verify release packages.
+
 ## Development
 
 - [Radio sources](radio/) and [build notes](radio/firmware/docs/FUSION-BUILD.zh.md) use Rust, C, the Arm toolchain and a SHARC toolchain.

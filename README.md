@@ -67,6 +67,11 @@ GitHub 的 **Code → Download ZIP** 是项目源码。只需源码时，使用 
 
 开发时请使用对应版本的 Git 标签，避免跨版本复用构建缓存。新增功能应一并提交中英文可操作预览，覆盖桌面与触屏，说明仿真和实测范围。提交问题请附版本、操作路径、期望结果与实际结果，先移除设备序列号、地点、个人呼号、验证码、频率记录和照片。
 
+## 贡献者
+
+- **[BHThing](https://github.com/BHThing)** 负责项目维护、功能规划、IC-705 实机测试和版本发布。
+- **[OpenAI Codex](https://github.com/codex)** 作为 AI 编程助手，参与固件、Station Desk 和网页工具的开发，协助编写测试和文档，并校验发布包。
+
 ## 来源与许可
 
 基于 [ShackBox ea29bfb5](https://github.com/bwattendorf/ShackBox/tree/ea29bfb51d4a030956f44b8b4005d5f9e6f81801) 与 [Open705](https://github.com/va3bpf/Open705)。APRS 操作参考 [BI1BIF 的公开说明](https://github.com/BI1BIF/IC-705-Firmware/blob/main/docs/IC705_APRS.md)。地图数据使用时应署名 [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)。
