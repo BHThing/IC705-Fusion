@@ -16,7 +16,10 @@ sys.path.insert(0, str(FW))
 from build import APPS  # noqa: E402
 
 REQUIRED = {
-    "APP": """hf_card_load hf_period hf_colour vu_get vu_grade vu_best vu_upgrade others_ui_build""",
+    "APP": """hf_card_load hf_period hf_colour vu_get vu_grade vu_best vu_upgrade others_ui_build
+        p2_start_open p2_start_input p2_start_off p2_bank_init p2_bank_flush p2_bands_open
+        p2_show p2_sheet_input p2_meters_update p2_meters_set ft8_ui_build pic_ui_build
+        pic_ysf_enable air_feed p2_font p2_button p2_icon""",
     "WEATHER": """wx_panel_make wx_panel_draw wx_scene_new wx_scene_show
         hf_card_load hf_card_poll hf_fetch_step hf_xml vu_request vu_decode vu_refractivity vu_psk_begin vu_psk_feed vu_psk_finish vu_best
         sbx_wx_work_init sbx_wx_cache_load_in sbx_wx_cache_save_in sbx_wx_request_in
@@ -26,12 +29,13 @@ REQUIRED = {
         photo_socket_accept photo_socket_write photo_socket_read sl_Bind sl_Listen
         sl_Accept sl_Recv sl_Send st4001_init sstv_jpeg sstv_rx_photo sstv_rx_lend
         sstv_album_show sstv_rx_album_open sstv_rx_album_delete sstv_rx_album_zoom
+        sstv_picker_build sstv_picker_show sstv_picker_turn sstv_picker_hide
         sstv_tx_confirm sbx_sstv_tx_start sbx_sstv_tx_start_avt90_triple sbx_sstv_tx_start_r12_porch sbx_sstv_tx_read_freq sbx_sstv_rxw_init
         sbx_sstv_rxw_push kit_tx_start kit_tx_poll tx_guard_sstv_once tx_guard_tot_min
         tx_guard_band_of tx_guard_ceiling tx_guard_swr tx_guard_thermal""",
 }
 EXCLUSIVE = ("photo_socket_", "kit_photo_", "st4001_", "tx_guard_sstv_once", "sstv_tx_confirm",
-             "sstv_album_", "sstv_rx_album_")
+             "sstv_album_", "sstv_rx_album_", "sstv_picker_")
 
 
 def check(path, rel):
@@ -52,6 +56,9 @@ def check(path, rel):
         if len(bits) == 3:
             by_name[bits[2]] = bits[1]
     name = path.stem
+    sd.require(not any(k.startswith("sim_ft_") for k in by_name), f"{name}: simulator-only symbols")
+    if name != "APP":
+        sd.require("air_feed" not in by_name and "p2_start_open" not in by_name, f"{name}: selector or image RX outside main program")
     for target in REQUIRED.get(name, "").split():
         sd.require(by_name.get(target) == "T", f"{name}: missing or weak {target}")
     if name != "SSTV":

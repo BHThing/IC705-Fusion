@@ -25,6 +25,8 @@
 #include "lvgl.h"
 #include "input.h"
 
+void display_ui_quick(int show);
+int display_ui_is_quick(void);
 void display_ui_build(lv_obj_t *root, int top, void (*exit)(void));
 void display_ui_update(void);           /* often, while it is open */
 void display_ui_closed(void);           /* @root deleted */

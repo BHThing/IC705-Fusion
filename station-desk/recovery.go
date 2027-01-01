@@ -144,11 +144,11 @@ func (s *Storage) readFactory(name string) (FactoryItem, []byte, error) {
 	return item, b, e
 }
 
-const bundledName = "IC705-Fusion-P1-SD.zip"
-const bundledDigest = "ba928f845760e6b84f5dec4d7868c7dcad91d9ee62f5197da03cae267319fee6"
-const bundledSize = 19357290
+const bundledName = "IC705-Fusion-P2-SD.zip"
+const bundledDigest = "cb5dadd2365112241b30c30aa26676c43300ac82b6c0c361e83b85dadb3e33e5"
+const bundledSize = 20158958
 
-func openP1Beside(dir string) (*Package, error) {
+func openP2Beside(dir string) (*Package, error) {
 	d, e := openDisk(dir)
 	if e != nil {
 		return nil, e
@@ -160,10 +160,10 @@ func openP1Beside(dir string) (*Package, error) {
 		return nil, e
 	}
 	if i == nil {
-		return nil, errors.New("请将完整版解压到电脑并保留 Fusion 子目录，也可手动选择 P1 SD ZIP")
+		return nil, errors.New("请将完整版解压到电脑并保留 Fusion 子目录，也可手动选择 P2 SD ZIP")
 	}
 	if !i.Mode().IsRegular() || i.Size() != bundledSize {
-		return nil, errors.New("随附 P1 包类型或大小异常，请检查完整解压的原包")
+		return nil, errors.New("随附 P2 包类型或大小异常，请检查完整解压的原包")
 	}
 	f, e := d.Open(k)
 	if e != nil {
@@ -172,23 +172,23 @@ func openP1Beside(dir string) (*Package, error) {
 	defer f.Close()
 	raw, e := io.ReadAll(io.LimitReader(f, bundledSize+1))
 	if e != nil || len(raw) != bundledSize || sum(raw) != bundledDigest {
-		return nil, errors.New("随附 P1 ZIP 校验不通过，请更换为原始发行包")
+		return nil, errors.New("随附 P2 ZIP 校验不通过，请更换为原始发行包")
 	}
 	p, e := readBundle(bundledName, raw)
 	if e != nil {
 		return nil, e
 	}
 	if !p.View.Verified || p.View.Kind != "fusion" || len(p.data) != len(base.Files) {
-		return nil, errors.New("随附 P1 文件清单不完整")
+		return nil, errors.New("随附 P2 文件清单不完整")
 	}
 	return p, nil
 }
-func openBundledP1() (*Package, error) {
+func openBundledP2() (*Package, error) {
 	exe, e := os.Executable()
 	if e != nil {
 		return nil, e
 	}
-	return openP1Beside(filepath.Dir(exe))
+	return openP2Beside(filepath.Dir(exe))
 }
 
 func requireSingleDAT(c Card, name string) error {
@@ -203,7 +203,7 @@ func requireSingleDAT(c Card, name string) error {
 func (s *Storage) factoryPlan(d disk, c Card, p *Plan) (fileSet, error) {
 	req := p.req
 	if c.State != "stock" && c.State != "off" && c.State != "fusion" {
-		return nil, errors.New("请使用普通 IC-705 卡或已识别的 P1 卡。其他启动文件请保留并改用独立卡")
+		return nil, errors.New("请使用普通 IC-705 卡或已识别的 P2 卡。其他启动文件请保留并改用独立卡")
 	}
 	item, raw, e := s.readFactory(req.FactoryID)
 	if e != nil {
@@ -232,24 +232,24 @@ func (s *Storage) factoryPlan(d disk, c Card, p *Plan) (fileSet, error) {
 		return nil, errors.New("卡上 DAT 大小写或路径异常，请人工核对")
 	}
 	if c.Active && (p.prev[bootFile] != base.Files[bootFile] || p.prev[offFile] != "") {
-		return nil, errors.New("启动文件与 P1 基线不符")
+		return nil, errors.New("启动文件与 P2 基线不符")
 	}
 	if c.Off {
 		if e = d.expect(offFile, base.Files[bootFile]); e != nil {
-			return nil, errors.New("停用的启动文件不属于 P1，请改用普通卡")
+			return nil, errors.New("停用的启动文件不属于 P2，请改用普通卡")
 		}
 	}
 	p.Title = "准备原厂恢复卡 · " + item.Version + " " + item.Region
 	p.Effect = "保存电脑记录，原样复制并复读 " + item.Name + "。"
 	if c.Active {
-		p.Effect = "先备份并停用 P1 的 SD 启动，再原样准备 " + item.Name + "。若中途失败，保持停用并重新扫描。"
+		p.Effect = "先备份并停用 P2 的 SD 启动，再原样准备 " + item.Name + "。若中途失败，保持停用并重新扫描。"
 	}
 	p.Notice = "核对地区和版本，已备份设置及存储频道。电脑不会改写电台。必须由电台接受并在机身确认，不保证可重装同版本或降级。"
 	p.Factory = &item
 	return fileSet{k: raw}, nil
 }
 
-// Factory transactions may only turn OFF a known P1 loader. Undoing this
+// Factory transactions may only turn OFF a known P2 loader. Undoing this
 // receipt only undoes a new DAT. Any later SD activation is a separate plan.
 func (s *Storage) validateFactoryReceipt(r *Receipt) error {
 	fail := errors.New("原厂恢复记录无效")
@@ -297,7 +297,7 @@ func (s *Storage) applyFactory(v Volume, d disk, p *Plan, progress Progress) err
 	k := cardDir + "/" + item.Name
 	disabled := false
 	if p.prev[bootFile] != "" {
-		progress("停用已识别的 P1 启动文件", 0, 2)
+		progress("停用已识别的 P2 启动文件", 0, 2)
 		if e = d.rename(bootFile, offFile, base.Files[bootFile]); e != nil {
 			return e
 		}

@@ -1,7 +1,11 @@
 {
-  "README-zh.md": "9cd61ade98c779bba2e0d56e62e30f0a4495e743005dd4bb53a7da411b509110",
+  "IC705-P2-Check.html": "888e3d3424d58896f079d848469d4cadca5ec2fa89c86cf80f3c023a227a2644",
+  "README-zh.md": "31a028eaf3029003ffeb8e3efe81d016c75240e4b52b10ebcc6e9afbb54266ee",
+  "SATS.TXT": "65355846ab8d177ed430df18dd7915defedebd00a9812ab99e0e96006381142c",
   "SSTV-28.csv": "fb7788a06971fdb5608796784353c1d1988b6292cdbc84e12bfe888e174d6e5a",
+  "START-HERE.txt": "e59b54e1c3948c4772e4bcad3d5f67a0ddf66c3e35285276f9554e2c91c12e2b",
   "fusion_cache.py": "14e80d94b2c46d6c451a963657bff360681fd25310167156e04777bcdffd6ead",
+  "fusion_sat.py": "5e641e8dd692696ae91cb9e7074eed1f97e6dcda57cae91a6843820e99e879df",
   "fusion_sd.py": "af8251f776cd3d4c4dadfea0a320a8a746963ec31c5a7b5b7ef35809cdbddaf7",
   "licenses/FREEDV.md": "78a201654b20ea5f8300b9a349763d1de027ebc5b8bcdb27a15c4a019f1232d8",
   "licenses/LICENSE": "ecf6c8159c2281b5fbd86659085b4e1fac571e69467eae07ee1de475ed3cc43a",
@@ -9,5 +13,6 @@
   "licenses/LICENSES.md": "de869ed7b8e404b742b8baff57c8b816c1b95859d618521f350a704741dd4b16",
   "licenses/NOTICE.md": "44b93ff7b5fd805a58447eec321f153a813506f9f26d848e3365700b0f401da8",
   "licenses/OFL-Noto-CJK-SC.txt": "3e17fcc62f9e0c9b780e07e7cb0944c7b86684e3c5d7ec69504338951d2a9ad4",
+  "licenses/OFL-SourceHanSansCN.txt": "fcac737e761ec63dbfbdce11030a1780161920d80315edba9c8beff1c2bac5a2",
   "licenses/THIRD_PARTY_NOTICES.txt": "fbbd4129552aa24c5058a68f4e9984a6cf37c5624340bc5488d1c69f63befa69"
 }

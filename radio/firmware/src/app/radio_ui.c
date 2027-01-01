@@ -83,6 +83,7 @@
 #include "layout.h"
 #include "level_box.h"
 #include "meter.h"
+#include "meters.h"
 #include "multi_place.h"
 #include "emg_ui.h"
 #include "menu_ui.h"
@@ -115,6 +116,9 @@
 #include "smeter.h"
 #include "status_bar.h"
 #include "theme.h"
+#include "p2.h"
+#include "p2_band.h"
+#include "hotspot.h"
 #include "tx_guard.h"
 #include "vox.h"
 #include "web_ptt.h"
@@ -139,6 +143,22 @@ static const int spans[] = { 5, 10, 20, 50, 100, 200, 500, 1000,
                              2000, 5000, 10000, 20000, SPAN_FULL };
 #define N_SPANS ((int)(sizeof spans / sizeof spans[0]))
 
+static int fusion_home, fusion_hold, fine_hz;
+static void p2_home_create(void);
+static void p2_home_update(void);
+static struct vm vm_state = { 0, -1, 0, 0 };
+static struct mem_extra_vfo vm_vfo;
+int p2_is_mem(void){return vm_state.on_mem;}
+static void p2_leave_mem(void)
+{
+    if(!vm_state.on_mem)return;
+    mem_extra_vfo_back(&vm_vfo);
+    vm_state.on_mem=0;
+}
+static int fine_ok(int m)
+{
+    return m==RADIO_USB || m==RADIO_LSB || m==RADIO_CW || m==RADIO_CWR || m==RADIO_RTTY || m==RADIO_RTTYR;
+}
 static lv_obj_t *screen, *scope;       /* the layout's screen; its scope, or 0 */
 /* the one-line frequency (EXPD) and its dim leading zeros, a label of their
  * own just left of it, as the large digits' (freq.c) */
@@ -317,6 +337,7 @@ static uint32_t step_of(int mode)
 {
     int i = ts_index(mode);
 
+    if (fine_hz && fine_ok(mode))return 1;
     return ts_on() ? ts_steps[i].num / ts_steps[i].den : 10;
 }
 
@@ -327,7 +348,8 @@ static int64_t step_from(uint32_t hz, int cycles, int mode, int fast)
     uint32_t num = 10, den = 1;
     int64_t k;
 
-    if (ts_on()) {
+    if(fine_hz && fine_ok(mode))num=fast?10:1;
+    else if (ts_on()) {
         num = ts_steps[ts_index(mode)].num;
         den = ts_steps[ts_index(mode)].den;
     } else if (fast) {
@@ -342,7 +364,8 @@ static void ts_toggle(void)
     struct settings s;
 
     settings_get(&s);
-    s.ts_off = !s.ts_off;
+    if(fine_hz){fine_hz=0;s.ts_off=0;}
+    else s.ts_off = !s.ts_off;
     settings_set(&s);
 }
 
@@ -354,6 +377,7 @@ static void ts_chosen(int i)
     settings_get(&s);
     if (mode >= 0 && mode < 8)
         s.ts[mode] = (uint8_t)(i + 1);
+    fine_hz=0;
     s.ts_off = 0;                       /* choosing a step means using it */
     settings_set(&s);
 }
@@ -789,28 +813,6 @@ static void open_multi_popup(void)
 
 /* ------------------------------------------------- mode and filter popups */
 
-static struct ui_mode_item modes[RADIO_MODES] = {
-    { "LSB", "SSB", false }, { "USB", "SSB", false }, { "CW", 0, false }, { "CW-R", 0, false },
-    { "RTTY", "FSK", false }, { "AM", 0, false }, { "FM", 0, false }, { "WFM", "BC", false },
-    /* page 2: the digital voice modes (our DSP program's) */
-    { "DV", "D-STAR", false }, { "DMR", 0, false }, { "YSF", "C4FM", false }, { "P25", 0, false },
-    { "M17", 0, false }, { "NXDN-N", "4800", false }, { "NXDN", "9600", false },
-    { "RTTY-R", "FSK", false },         /* RTTY on the upper sideband, receive only; shown after RTTY (mode_tiles) */
-    { "FreeDV", "700D", false },        /* its sub: the FreeDV mode now (open_mode_popup) */
-};
-/* the MODE popup's tiles in the order shown, not the enum's (which keeps
- * RTTY-R late so saved mode bytes do not move, radio.h): RTTY-R right after
- * RTTY, then WFM and the digital voice modes. FreeDV only in a build with
- * its modem; else it is an app (FREEDV.BIN) and not a tile. */
-static const uint8_t mode_tiles[] = {
-    RADIO_LSB, RADIO_USB, RADIO_CW, RADIO_CWR, RADIO_RTTY, RADIO_RTTYR, RADIO_AM, RADIO_FM,
-    RADIO_WFM, RADIO_DV, RADIO_DMR, RADIO_YSF, RADIO_P25, RADIO_M17, RADIO_NXDN48, RADIO_NXDN96,
-#ifdef SBX_FREEDV
-    RADIO_FDV,
-#endif
-};
-#define MODE_SCREEN ((int)(sizeof mode_tiles / sizeof mode_tiles[0]))
-static struct ui_mode_item mode_shown[MODE_SCREEN];   /* modes[] in mode_tiles order, built at each open */
 /* the filters: known by their widths alone (the DSP's, any width it is
  * given), not numbered */
 static struct ui_filter_item filters[RADIO_FILTERS];
@@ -869,41 +871,12 @@ static const char *mode_label(int mode)
 {
     const char *n = ssb_rx_name(mode, dsp_from_sd);
 
-    return n ? n : mode_names[mode];
+    return n ? n : fusion_home && RADIO_MODE_DV(mode) ? p2_mode_name(mode) : mode_names[mode];
 }
 
-/* the tile index (mode_tiles) of @mode, or -1 if it is not shown */
-static int mode_tile_of(int mode)
-{
-    for (int i = 0; i < MODE_SCREEN; i++)
-        if ((int)mode_tiles[i] == mode)
-            return i;
-    return -1;
-}
-
-static void mode_chosen(int tile)
-{
-    if (tile >= 0 && tile < MODE_SCREEN)
-        radio_request(tuned(), mode_tiles[tile]);
-}
-
-/* the MODE popup: its tiles in mode_tiles order (not the enum's), each
- * enabled only where the radio can do it now. FreeDV is a tile only in a
- * build with its modem (SBX_FREEDV); else it is an app, FREEDV.BIN (MENU >
- * DIGITAL > APPS), and mode_tiles leaves it out. */
 static void open_mode_popup(void)
 {
-    for (int i = 0; i < MODE_SCREEN; i++) {
-        int m = mode_tiles[i];
-
-        mode_shown[i] = modes[m];
-        mode_shown[i].enabled = radio_mode_ok(m, tuned());
-#ifdef SBX_FREEDV
-        if (m == RADIO_FDV)
-            mode_shown[i].sub = radio_fdv_name(radio_fdv_mode());
-#endif
-    }
-    ui_mode_popup_open(mode_shown, MODE_SCREEN, mode_tile_of(tuned_mode()), where_text(), mode_chosen);
+    p2_show(P2_MODE);
 }
 
 static void filter_chosen(int filter)
@@ -1292,30 +1265,87 @@ static void next_agc(void)
 /* ------------------------------------------------------------ band popup */
 
 /* a band key: where it was left (SETTINGS.BIN), else its default */
+static void keep_band(void)
+{
+    if (radio.rx && !radio_tx.on && tx_guard_cp_vfo() && !hotspot_tuned() && !p2_is_mem())
+        p2_bank_track(tuned(),tuned_mode());
+}
+void p2_go_register(int k,int slot)
+{
+    if (k<0 || k>=UI_BAND_KEYS || slot<0 || slot>=P2_SLOTS || radio_tx.on)return;
+    keep_band();
+    uint32_t hz=keys[k].hz;
+    int m=keys[k].mode;
+    struct p2_slot s;
+    if (p2_bank_get(k,slot,&s)){
+        hz=s.hz;
+        m=s.mode;
+    } else if (radio_ui_band_key(tuned())==k) {
+        hz=tuned();
+        m=tuned_mode();
+    } else if (slot==0) {
+        /* Slot 1 starts at the last P1 station, if one was saved. */
+        uint32_t saved;
+        uint8_t sm;
+        SETTINGS_FIELD(band_hz[k],&saved);
+        SETTINGS_FIELD(band_mode[k],&sm);
+        if(saved && radio_can_tune(saved) && radio_ui_band_key(saved)==k) {
+            hz=saved;
+            if(sm)m=sm-1;
+        }
+    }
+    if(!radio_mode_ok(m,hz))m=default_mode(hz);
+    if(!radio_mode_ok(m,hz))return;
+    p2_leave_mem();
+    p2_bank_select(k,slot);
+    p2_bank_track(hz,m);
+    radio_request(hz,m);
+}
 static void band_chosen(int k)
 {
-    struct settings s;
-    uint32_t hz = keys[k].hz;
-    int mode = keys[k].mode;
-
-    settings_get(&s);
-    if (s.band_hz[k] && radio_can_tune(s.band_hz[k])) {
-        hz = s.band_hz[k];
-        if (s.band_mode[k])
-            mode = s.band_mode[k] - 1;
-    }
-    if (!radio_mode_ok(mode, hz))
-        mode = default_mode(hz);
-    radio_request(hz, mode);
+    p2_go_register(k,p2_bank_slot(k));
 }
-
-/* F-INP: a frequency typed in, the mode kept as it is */
-static bool band_typed(uint32_t hz)
+int p2_try_entry(uint32_t hz)
 {
-    if (!radio_can_tune(hz))
-        return false;
-    radio_request(hz, -1);
-    return true;
+    if(radio_tx.on || !radio_can_tune(hz) || !radio_mode_ok(tuned_mode(),hz))return 0;
+    keep_band();
+    p2_leave_mem();
+    if(hz%10 && fine_ok(tuned_mode()))fine_hz=1;
+    radio_request(hz,-1);
+    return 1;
+}
+int p2_try_split(int32_t khz)
+{
+    uint32_t rx=tuned();
+    int band=tx_guard_band_of(rx,rx);
+    if(!khz||khz>9999||khz< -9999||band<0||radio_tx.on||RADIO_MODE_DV(tuned_mode()))return 0;
+    int32_t target=(int32_t)rx+khz*1000;
+    if(target<=0 || !radio_can_tune(target) || tx_guard_band_of(target,target)!=band ||
+        !radio_mode_ok(tuned_mode(),target) || not_now(cp_tune_stay()) || txfreq_set_split_hz(target))return 0;
+    txfreq_set_split(1);
+    txfreq_keep();
+    return 1;
+}
+int p2_try_memory(int ch)
+{
+    struct mem_ch c;
+    if(radio_tx.on||!tx_guard_cp_vfo()||hotspot_tuned()||txfreq_split()||
+       ch<1||ch>MEM_N||!memory_get(ch-1,&c)||!radio_can_tune(c.hz)||!radio_mode_ok(c.mode,c.hz))return 0;
+    keep_band();
+    if(vm_state.on_mem) {
+        int prior=vm_vfo.fm_filter;
+        mem_extra_vfo_back(&vm_vfo);
+        mem_extra_vfo_save(&vm_vfo,&c);
+        vm_vfo.fm_filter=prior;
+        vm_state.ch=ch-1;
+    } else {
+        struct vm_act a;
+        if(vm_toggle(&vm_state,tuned(),tuned_mode(),1,c.hz,c.mode,ch-1,&a)!=VM_TO_MEM)return 0;
+        mem_extra_vfo_save(&vm_vfo,&c);
+    }
+    radio_request(c.hz,c.mode);
+    if(mem_extra_apply(&c))menu_ui_note(tr(STR_MEM_SHIFT_NOT_SET));
+    return 1;
 }
 
 int radio_ui_band_named(const char *name)
@@ -1372,38 +1402,18 @@ static int band_level(const struct band_report *b, uint32_t hz, int *source)
     return b->near ? vu_grade(&b->vu, b->utc, vu_band(hz), source) : HF_UNKNOWN;
 }
 
-static lv_obj_t *hf_key, *hf_label, *hf_line;
+static lv_obj_t *hf_key, *hf_label, *hf_line, *hf_name;
 static int hf_last_key;
 static uint32_t hf_tick;
 
-static void band_detail(lv_event_t *e)
+void p2_go_report(void)
 {
-    (void)e;
-    menu_ui_show(P_WEATHER);
-}
-
-static void band_panel(void)
-{
-    /* The default layout leaves the first two 96-pixel key slots free.
-     * A custom layout owns those slots itself. */
-    hf_key = ui_box(screen, 3, 241, 186, 30);
-    lv_obj_set_style_bg_color(hf_key, ui_c(UI_PANEL), 0);
-    lv_obj_set_style_bg_opa(hf_key, LV_OPA_COVER, 0);
-    lv_obj_set_style_radius(hf_key, 4, 0);
-    lv_obj_add_flag(hf_key, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_event_cb(hf_key, band_detail, LV_EVENT_CLICKED, 0);
-    hf_label = ui_text(hf_key, &ui_font_semi_14, UI_DIM, "");
-    lv_obj_align(hf_label, LV_ALIGN_CENTER, 0, -2);
-    hf_line = ui_box(hf_key, 0, 0, 170, 3);
-    lv_obj_set_style_bg_opa(hf_line, LV_OPA_COVER, 0);
-    lv_obj_align(hf_line, LV_ALIGN_BOTTOM_MID, 0, -1);
-    lv_obj_remove_flag(hf_line, LV_OBJ_FLAG_CLICKABLE);
-    hf_last_key = -1;
+    uint32_t hz=tuned();
+    menu_ui_launch(P_WEATHER,hz>=50000000u?"tab=vu":"tab=hf");
 }
 
 static void band_panel_update(uint32_t hz)
 {
-    static const uint16_t names[] = { STR_RADIO_HF_NONE, STR_RADIO_HF_POOR, STR_RADIO_HF_FAIR, STR_RADIO_HF_GOOD };
     int key = radio_ui_band_key(hz), src;
     uint32_t tick = lv_tick_get();
     if (!hf_key || (key == hf_last_key && tick - hf_tick < 3000u))
@@ -1411,21 +1421,19 @@ static void band_panel_update(uint32_t hz)
     hf_tick = tick;
     hf_last_key = key;
     struct band_report b;
-    char text[64];
     band_snapshot(&b);
     int level = band_level(&b, hz, &src);
-    const char *from = src == VU_WSPR ? "WSPR" : src == VU_PSK ? "PSK" : src == VU_TROPO ? tr(STR_RADIO_HF_TROP)
-                     : level ? tr_id(b.period == HF_DAY ? STR_RADIO_HF_DAY : STR_RADIO_HF_NIGHT) : "WX";
-    lv_snprintf(text, sizeof text, "%s  %s  %s", vu_band(hz) == VU_60M ? "60M" : keys[key].name,
-                from, tr_id(names[level]));
-    lv_label_set_text(hf_label, text);
-    lv_obj_set_style_text_color(hf_label, level ? lv_color_hex(hf_colour(level)) : ui_c(UI_DIM), 0);
-    lv_obj_set_style_bg_color(hf_line, lv_color_hex(hf_colour(level)), 0);
+    const char *label=level==3?P2("良好","Good"):level==2?P2("一般","Fair"):
+                      level==1?P2("较差","Poor"):P2("未知","N/A");
+    lv_label_set_text(hf_name,vu_band(hz)==VU_60M?"60M":key==KEY_GENE?P2("通用","GENE"):keys[key].name);
+    lv_label_set_text(hf_label,label);
+    lv_obj_set_style_text_color(hf_label,level?lv_color_hex(hf_colour(level)):ui_c(F_SUB),0);
+    lv_obj_set_style_bg_color(hf_line,lv_color_hex(hf_colour(level)),0);
 }
 
-static void open_band_popup(void)
+static void open_band_view(int direct)
 {
-    static const struct ui_band_cbs cbs = { band_chosen, band_typed };
+    keep_band();
     struct ui_band_item items[UI_BAND_KEYS];
     struct band_report report;
     int src;
@@ -1437,7 +1445,11 @@ static void open_band_popup(void)
         items[i].level = (uint8_t)band_level(&report, keys[i].hz, &src);
         items[i].colour = i == KEY_GENE || i == 3 || i == 7 ? 0 : hf_colour(items[i].level);
     }
-    ui_band_popup_open(items, radio_ui_band_key(tuned()), where_text(), &cbs);
+    p2_bands_open(items, radio_ui_band_key(tuned()), tuned(), tuned_mode(), direct);
+}
+static void open_band_popup(void)
+{
+    open_band_view(0);
 }
 
 /* a touch on the frequency, as stock: the MHz digits, the band popup; the
@@ -1462,6 +1474,9 @@ static void on_freq(lv_event_t *e)
             ts_toggle();
             radio_ui_update();
         }
+    } else if(held && fusion_home && fine_ok(tuned_mode())) {
+        fine_hz=!fine_hz;
+        radio_ui_update();
     }
 }
 
@@ -1724,7 +1739,7 @@ static int scope_expd(void)
     struct settings s;
 
     settings_get(&s);
-    return s.scope_expd != 0;
+    return !p2_meters_active() && s.scope_expd != 0;
 }
 
 static enum ui_scope_show scope_view(void)
@@ -2557,9 +2572,11 @@ int radio_ui_layout(const char *text, char *result, int size)
         cp_sign = 0;                    /* went with it: cp_poll's again */
     }
     screen = scr;
+    p2_meters_reset();
     hf_key = 0;
-    if (!text)
-        band_panel();
+    fusion_home = !text;
+    fusion_hold = 0;
+    if(fusion_home)p2_home_create();
     setup_scope();
     setup_call();
     radio_ui_update();
@@ -2622,7 +2639,8 @@ static int key_function(void)           /* the FUNC popup, or closed */
 
 static int key_mscope(void)             /* the scope on / off */
 {
-    scope_show(!scope_on);
+    if(p2_meters_active())p2_meters_set(0);
+    else scope_show(!scope_on);
     return 1;
 }
 
@@ -2636,6 +2654,8 @@ static int key_exit(void)               /* a popup closed; none open: the scope 
 {
     if (ui_popup_is_open())
         ui_popup_close();
+    else if(p2_meters_active())
+        p2_meters_set(0);
     else
         scope_show(0);
     return 1;
@@ -2817,8 +2837,6 @@ static int key_mic_dn(void)
  * back, each with its shift, tone and width (mem_extra.h). Receive side
  * only (radio_request; never keys). The MEMORY page is the way to pick a
  * particular channel. */
-static struct vm vm_state = { 0, -1, 0, 0 };
-static struct mem_extra_vfo vm_vfo;
 
 static int key_mic_vm(void)
 {
@@ -2889,6 +2907,8 @@ int radio_ui_input(const struct input_event *e)
         return 1;
     }
     if (call_alert_input(e))            /* CALLS TO YOU, over any page */
+        return 1;
+    if (p2_band_input(e) || p2_sheet_input(e))
         return 1;
     if (menu_ui_input(e))               /* a MENU / SET / QUICK page open: its keys */
         return 1;
@@ -3235,6 +3255,242 @@ static void scope_spots(void)
     ui_scope_set_spots(scope, sp, n);
 }
 
+/* Native soft keys for the built-in layout only. Kept in this translation
+ * unit to use the same tuning, V/M, filter, scope and TS handlers as the
+ * physical controls. No extra task, RF path or synthetic data source. */
+enum { H_BAND=20,H_VFO,H_METER,H_IMAGE,H_TS,H_A,H_B,H_EQUAL,H_MEM,H_VM,H_BACK,H_SPLIT,H_DV };
+static struct {
+    lv_obj_t *vfo,*vfo_word,*vfo_step,*picture,*digital,*signal,*sbar,*sword,*svalue,*row[2],*hold;
+    int page,level,which,expanded;
+    struct p2_slot v[2];
+} home;
+static void show_obj(lv_obj_t *o,int visible)
+{
+    if(visible && lv_obj_has_flag(o,LV_OBJ_FLAG_HIDDEN))lv_obj_remove_flag(o,LV_OBJ_FLAG_HIDDEN);
+    if(!visible && !lv_obj_has_flag(o,LV_OBJ_FLAG_HIDDEN))lv_obj_add_flag(o,LV_OBJ_FLAG_HIDDEN);
+}
+static void sync_label(lv_obj_t *o,const char *label)
+{
+    if(strcmp(lv_label_get_text(o),label))lv_label_set_text(o,label);
+}
+static void signal_paint(lv_event_t *e)
+{
+    lv_obj_t *o=lv_event_get_target(e);
+    lv_layer_t *l=lv_event_get_layer(e);
+    lv_area_t a;
+    lv_obj_get_coords(o,&a);
+    lv_draw_rect_dsc_t d;
+    lv_draw_rect_dsc_init(&d);
+    for(int i=0;i<43;i++) {
+        int lit=home.level*43>i*1000;
+        d.bg_color=ui_c(lit?(i>=24?F_WARM:F_ACC):i>=24?0x3c3025:0x23374a);
+        lv_area_t z={a.x1+8*i,a.y1,a.x1+8*i+5,a.y2};
+        lv_draw_rect(l,&d,&z);
+    }
+}
+static void vfo_choose(lv_event_t *e)
+{
+    int op=P2_ID(e);
+    ui_popup_close();
+    if(op==H_BACK)return;
+    if(radio_tx.on)return;
+    if(op==H_MEM){menu_ui_show(P_MEM);return;}
+    if(op==H_VM){key_mic_vm();return;}
+    if(op==H_SPLIT){
+        if(txfreq_split() && !not_now(cp_tune_stay())) {
+            txfreq_set_split(0);txfreq_keep();
+        } else if(!txfreq_split())open_band_view(1);
+        return;
+    }
+    if(!tx_guard_cp_vfo()||hotspot_tuned()||vm_state.on_mem||txfreq_split()) {
+        menu_ui_note(P2("请先返回 VFO 并关闭 SPLIT","Return to VFO and turn SPLIT off"));
+        return;
+    }
+    struct p2_slot here={.hz=tuned(),.mode=tuned_mode()};
+    home.v[home.which]=here;
+    if(op==H_EQUAL){
+        home.v[1-home.which]=here;
+        menu_ui_note(P2("两个 VFO 已同步","VFO A and B matched"));
+        return;
+    }
+    int to=op==H_B;
+    if(to==home.which)return;
+    if(!home.v[to].hz)home.v[to]=here;
+    struct p2_slot dst=home.v[to];
+    if(!radio_mode_ok(dst.mode,dst.hz)) {
+        menu_ui_note(P2("该模式当前不可用","Mode unavailable"));
+        return;
+    }
+    keep_band();
+    home.which=to;
+    radio_request(dst.hz,dst.mode);
+}
+static void vfo_panel(void)
+{
+    lv_obj_t *p=ui_popup_open(0,115,480,157,"",0);
+    lv_obj_add_flag(lv_obj_get_child(p,-1),LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_style_bg_grad_dir(p,LV_GRAD_DIR_NONE,0);
+    p2_fill(p,F_TOP,9);p2_edge(p,F_EDGE);
+    p2_label(p,P2("VFO / 存储信道","VFO / Memory"),18,F_TXT,0,-59);
+    int keys[]={H_A,H_B,H_EQUAL,H_VM,H_MEM,H_SPLIT,H_BACK};
+    const char *names[]={"VFO A","VFO B","A = B",vm_state.on_mem?"VFO":"V / M",P2("存储信道","Memory"),
+                         txfreq_split()?P2("关闭 SPLIT","SPLIT off"):"F-INP",0};
+    for(int i=0;i<7;i++) {
+        int on=i<2 && i==home.which && !vm_state.on_mem;
+        int x=i<4?6+i*117:6+(i-4)*156;
+        lv_obj_t *k=p2_button(p,x,i<4?38:96,i<4?112:151,51,on?F_DEEP:F_BTN,
+                              names[i],16,on?F_ACC:F_TXT,vfo_choose,keys[i]);
+        if(on)p2_edge(k,F_ACC);
+        if(i==6)p2_icon(k,&p2_ic_back,0,0,F_TXT);
+    }
+}
+static void home_page(int page)
+{
+    home.page=page;
+    show_obj(home.row[0],!page);
+    show_obj(home.row[1],page);
+}
+static void home_key(lv_event_t *e)
+{
+    int op=P2_ID(e),held=lv_event_get_code(e)==LV_EVENT_LONG_PRESSED;
+    if(held) {
+        if(op==H_BAND)p2_go_report();
+        if(op==1)open_span_popup();
+        if(op==4)scope_view_tapped();
+        if(op==H_VFO)open_ts_popup();
+        if(op==H_METER)p2_meters_set(1);
+        return;
+    }
+    switch(op) {
+    case H_BAND:open_band_popup();break;
+    case H_METER:p2_meters_set(1);break;
+    case H_IMAGE:p2_show(P2_PICTURE);break;
+    case H_DV:p2_show(P2_DV);break;
+    case H_VFO:vfo_panel();break;
+    case 0:case 5:home_page(!home.page);break;
+    case 1:if(!scope_on)scope_show(1);act(A_SPAN);break;
+    case 2:
+        if(!scope_on)scope_show(1);
+        fusion_hold=!fusion_hold;
+        p2_fill(home.hold,fusion_hold?F_DEEP:F_BTN,7);
+        lv_obj_set_style_border_width(home.hold,fusion_hold?1:0,0);
+        lv_obj_set_style_border_color(home.hold,ui_c(F_ACC),0);
+        break;
+    case 3:if(!scope_on)scope_show(1);act(A_SCOPE_MODE);break;
+    case 4:act(A_SCOPE_EXPD);break;
+    case 6:act(A_AGC);break;
+    case 7:open_ts_popup();break;
+    case 8:p2_go_report();break;
+    case 9:p2_show(P2_PICTURE);break;
+    default:break;
+    }
+}
+static lv_obj_t *home_button(lv_obj_t *root,int x,int y,int w,int h,int op,const char *label)
+{
+    lv_obj_t *o=p2_button(root,x,y,w,h,F_BTN,label,16,F_TXT,0,0);
+    lv_obj_add_flag(o,LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_remove_flag(o,LV_OBJ_FLAG_PRESS_LOCK);
+    lv_obj_set_style_radius(o,7,0);
+    lv_obj_set_style_bg_color(o,ui_c(0x325779),LV_STATE_PRESSED);
+    lv_obj_add_event_cb(o,home_key,LV_EVENT_SHORT_CLICKED,(void *)(intptr_t)op);
+    lv_obj_add_event_cb(o,home_key,LV_EVENT_LONG_PRESSED,(void *)(intptr_t)op);
+    return o;
+}
+static void style_chip(lv_obj_t *o,int on)
+{
+    if(!o)return;
+    lv_obj_set_style_bg_grad_dir(o,LV_GRAD_DIR_NONE,0);
+    lv_obj_set_style_border_width(o,0,0);
+    p2_fill(o,on?F_DEEP:F_BTN,7);
+    lv_obj_set_style_text_color(o,ui_c(on?F_ACC:F_TXT),0);
+    lv_obj_set_style_text_font(o,on?&p2_f16:&p2_f14,0);
+    lv_obj_set_style_pad_top(o,(30-(on?p2_f16.line_height:p2_f14.line_height))/2,0);
+}
+static void p2_home_create(void)
+{
+    lv_obj_t *f=ui_layout_find("freq");
+    if(f)ui_freq_face(f,&p2_f54,&p2_f36,F_ACC);
+    style_chip(ui_layout_find("mode_chip"),1);
+    style_chip(ui_layout_find("filter_chip"),0);
+    home.level=-2;home.expanded=-1;
+    home.picture=home_button(screen,89,24,80,30,H_IMAGE,P2("图片","Picture"));
+    home.digital=home_button(screen,89,24,80,30,H_DV,"DV");
+    p2_icon(home.digital,&p2_ic_next,24,0,F_ACC);
+    hf_key=home_button(screen,5,59,61,46,H_BAND,0);
+    p2_fill(hf_key,F_TILE,7);
+    hf_name=p2_label(hf_key,"",14,F_TXT,0,-11);
+    hf_label=p2_label(hf_key,"",14,F_ACC,0,6);
+    hf_line=p2_box(hf_key,10,40,41,3,F_SUB,1);
+    hf_last_key=-1;
+    home.vfo=home_button(screen,390,59,84,46,H_VFO,0);
+    p2_fill(home.vfo,F_TILE,7);
+    home.vfo_word=p2_label(home.vfo,"",16,F_ACC,0,-9);
+    home.vfo_step=p2_label(home.vfo,"",14,F_SUB,0,10);
+    home.signal=home_button(screen,0,107,480,37,H_METER,0);
+    p2_fill(home.signal,F_BG,0);
+    home.sword=p2_label(home.signal,"S",16,F_ACC,-216,0);
+    home.svalue=p2_label(home.signal,"",14,F_SUB,197,0);
+    home.sbar=ui_box(home.signal,51,14,343,9);
+    lv_obj_add_event_cb(home.sbar,signal_paint,LV_EVENT_DRAW_MAIN,0);
+    p2_box(home.signal,0,36,480,1,F_EDGE,0);
+    const char *keys[10]={"< 1 >","SPAN","HOLD","CENT/FIX","EXPD/SET",
+                           "< 2 >","AGC","TS",P2("传播","Prop"),P2("图片","Picture")};
+    for(int page=0;page<2;page++) {
+        lv_obj_t *r=home.row[page]=ui_box(screen,0,232,480,40);
+        for(int i=0;i<5;i++){
+            int op=i+page*5;
+            lv_obj_t *k=home_button(r,3+i*95,1,92,37,op,keys[op]);
+            if(op==2)home.hold=k;
+        }
+    }
+    home_page(0);
+}
+static void p2_home_update(void)
+{
+    int mode=tuned_mode(),expanded=scope_on && scope_expd();
+    show_obj(hf_key,!expanded);
+    show_obj(home.picture,mode==RADIO_DV||mode==RADIO_YSF);
+    show_obj(home.digital,RADIO_MODE_DV(mode) && mode!=RADIO_DV && mode!=RADIO_YSF);
+    show_obj(home.signal,!expanded && !radio_tx.on && !RADIO_MODE_DV(mode) && !p2_meters_active());
+    if(!expanded && !radio_tx.on && !RADIO_MODE_DV(mode)) {
+        int db=radio.rx&&radio.smeter>=0?radio_smeter_db(radio.smeter):METERS_S_NONE;
+        int val=meters_s_pos(db);
+        if(val!=home.level) {
+            home.level=val;
+            lv_obj_invalidate(home.sbar);
+        }
+        char t[20];
+        sync_label(home.sword,db>0?"S9":meters_s_text(t,sizeof t,db));
+        if(db>0)lv_snprintf(t,sizeof t,"+%d dB",db);
+        else lv_snprintf(t,sizeof t,"RX");
+        sync_label(home.svalue,t);
+        lv_obj_set_style_text_color(home.svalue,ui_c(db>0?F_WARM:F_MINT),0);
+    }
+    char top[24],bottom[24];
+    if(txfreq_split()&&txfreq_split_hz()){
+        uint32_t f=txfreq_split_hz();
+        lv_snprintf(top,sizeof top,"TX");
+        lv_snprintf(bottom,sizeof bottom,"%u.%05u",(unsigned)(f/1000000),(unsigned)(f/10%100000));
+    } else {
+        if(cp_tune_channel())lv_snprintf(top,sizeof top,"CH %d",cp_tune_channel()->ch);
+        else if(vm_state.on_mem)lv_snprintf(top,sizeof top,"M %02d",vm_state.ch+1);
+        else lv_snprintf(top,sizeof top,"VFO %c",home.which?'B':'A');
+        uint32_t n=step_of(mode);
+        if(n==8333)lv_snprintf(bottom,sizeof bottom,"8.33 kHz");
+        else if(n%1000==0)lv_snprintf(bottom,sizeof bottom,"%u kHz",(unsigned)(n/1000));
+        else if(n>1000&&!(n%100))lv_snprintf(bottom,sizeof bottom,"%u.%u kHz",
+                                 (unsigned)(n/1000),(unsigned)(n/100%10));
+        else lv_snprintf(bottom,sizeof bottom,"%u Hz",(unsigned)n);
+    }
+    sync_label(home.vfo_word,top);
+    sync_label(home.vfo_step,bottom);
+    if(home.expanded!=expanded) {
+        home.expanded=expanded;
+        lv_obj_set_y(home.vfo,expanded?52:59);
+        lv_obj_set_height(home.vfo,expanded?36:46);
+    }
+}
+
 void radio_ui_update(void)
 {
     uint32_t hz = tuned();
@@ -3329,6 +3585,11 @@ void radio_ui_update(void)
         }
     }
     ui_layout_update();
+    if(fusion_home)p2_home_update();
+    if (p2_meters_active()) {
+        struct ui_meter reading=meter_now();
+        p2_meters_update(screen,&reading);
+    }
     rds_place();
     /* until the receiver is set up, the scope says how the DSP's start-up
      * goes: the step under way, or the one that failed */
@@ -3386,7 +3647,7 @@ void radio_ui_update(void)
         static uint32_t seen;
         uint32_t n = scope_sweeps;
 
-        if (n != seen) {
+        if (n != seen && !fusion_hold) {
             seen = n;
             ui_scope_push(scope, scope_line(), SCOPE_BINS);
         }

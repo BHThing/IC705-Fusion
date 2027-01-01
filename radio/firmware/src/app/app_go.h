@@ -10,7 +10,7 @@
 #include "lvgl.h"
 
 /* @via: the MENU page its tile was on, 0 the DIGITAL list */
-void app_go_build(lv_obj_t *root, int top, void (*exit)(void), const struct app_tile *t, int via);
+void app_go_build(lv_obj_t *root, int top, void (*exit)(void), const struct app_tile *t, int via, const char *arg);
 void app_go_update(void);               /* often, while the page is open: a refusal shown */
 void app_go_closed(void);
 

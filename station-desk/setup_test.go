@@ -78,7 +78,7 @@ func TestInstallLockedByDefault(t *testing.T) {
 func TestNewApplicationCardAndUndo(t *testing.T) {
 	s, c, _ := fixtures(t)
 	p := packageFixture(t, "SDZIP")
-	p, e := p.edit(EditRequest{p.View.ID, Metadata{Version: "P1.3-test"}, map[string]string{appDir + "SSTV.BIN": "1.0x"}})
+	p, e := p.edit(EditRequest{p.View.ID, Metadata{Version: "P2.3-test"}, map[string]string{appDir + "SSTV.BIN": "1.0x"}})
 	must(t, e)
 	order := []string{}
 	d, e := openDisk(c.dir)
@@ -205,10 +205,10 @@ func TestFactoryRejectsUntrustedOrChanged(t *testing.T) {
 		rejectPreview(t, s, r, nil)
 		must(t, d.removeExact(n, sum(data)))
 	}
-	p1, e := s.prepare(r, nil)
+	p2, e := s.prepare(r, nil)
 	must(t, e)
 	must(t, os.WriteFile(filepath.Join(s.factoryDir(), item.Name), []byte("changed"), 0600))
-	if _, e = s.execute(p1, confirm(p1), nil, noProgress); e == nil {
+	if _, e = s.execute(p2, confirm(p2), nil, noProgress); e == nil {
 		t.Fatal("corrupt source")
 	}
 	if _, e = s.saveFactory(demoDAT()); e == nil {
@@ -231,7 +231,7 @@ func TestFactoryRejectsUntrustedOrChanged(t *testing.T) {
 		t.Fatal("simulation returned in real mode")
 	}
 }
-func TestFactoryOneClickFromP1(t *testing.T) {
+func TestFactoryOneClickFromP2(t *testing.T) {
 	s, c, _ := fixtures(t)
 	p := packageFixture(t, "SDZIP")
 	r := runSetup(t, s, provisionReq(c, p), p)
@@ -291,10 +291,10 @@ func TestFactoryFailAfterSwitch(t *testing.T) {
 func TestBundledApplication(t *testing.T) {
 	file := os.Getenv("SDZIP")
 	if file == "" {
-		t.Skip("Set SDZIP to the original P1 SD package")
+		t.Skip("Set SDZIP to the original P2 SD package")
 	}
 	root := t.TempDir()
-	if _, e := openP1Beside(root); e == nil {
+	if _, e := openP2Beside(root); e == nil {
 		t.Fatal("missing bundled file")
 	}
 	raw, e := os.ReadFile(file)
@@ -302,15 +302,15 @@ func TestBundledApplication(t *testing.T) {
 	must(t, os.MkdirAll(filepath.Join(root, "Fusion"), 0700))
 	dest := filepath.Join(root, "Fusion", bundledName)
 	must(t, os.WriteFile(dest, raw, 0600))
-	p, e := openP1Beside(root)
+	p, e := openP2Beside(root)
 	must(t, e)
 	if p.View.Kind != "fusion" || p.View.SourceSHA256 != bundledDigest || !maps.Equal(hashes(p.data), base.Files) {
 		t.Fatal("invalid source")
 	}
 	raw[len(raw)/2] ^= 1
 	must(t, os.WriteFile(dest, raw, 0600))
-	if _, e = openP1Beside(root); e == nil {
-		t.Fatal("tampered P1 accepted")
+	if _, e = openP2Beside(root); e == nil {
+		t.Fatal("tampered P2 accepted")
 	}
 }
 func TestSetupAPI(t *testing.T) {
@@ -423,7 +423,7 @@ func TestFactoryReceiptForgery(t *testing.T) {
 func TestAuditAndDisabledProvisionUndo(t *testing.T) {
 	s, c, _ := fixtures(t)
 	p := packageFixture(t, "SDZIP")
-	p, e := p.edit(EditRequest{p.View.ID, Metadata{Version: "P1.4-check"}, map[string]string{appDir + "SSTV.BIN": "1.0x"}})
+	p, e := p.edit(EditRequest{p.View.ID, Metadata{Version: "P2.4-check"}, map[string]string{appDir + "SSTV.BIN": "1.0x"}})
 	must(t, e)
 	r := runSetup(t, s, provisionReq(c, p), p)
 	req := auditRequest{VolumeID: c.ID}
@@ -441,7 +441,7 @@ func TestAuditAndDisabledProvisionUndo(t *testing.T) {
 	read, e = s.audit(req, noProgress)
 	must(t, e)
 	if read.Matched+read.Edited != 48 || read.State != "off" || len(read.Stock) != 1 || !read.Stock[0].Valid {
-		t.Fatal("inactive P1 not recognized")
+		t.Fatal("inactive P2 not recognized")
 	}
 	d, e := openDisk(c.dir)
 	must(t, e)

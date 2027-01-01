@@ -28,7 +28,10 @@ enum { PIC_NONE, PIC_LOOK, PIC_VIEW, PIC_UNVIEW };
 enum { PIC_CAP_OFF, PIC_CAP_FAST, PIC_CAP_ANY };        /* what makes a call kept */
 enum { PIC_V_NONE, PIC_V_BUSY, PIC_V_IMAGE, PIC_V_TEXT, PIC_V_FAILED };
 
-#define PIC_LIST   24                   /* listed: the newest RAW files, then the JPEGs */
+#define PIC_RAW_LIST 128
+#define PIC_CAMERA_LIST 128
+#define PIC_PHONE_LIST 128
+#define PIC_LIST (PIC_RAW_LIST+PIC_CAMERA_LIST+PIC_PHONE_LIST)
 #define PIC_VIEW_W 400                  /* the viewer's box */
 #define PIC_VIEW_H 224
 #define PIC_TEXT   1024                 /* a sidecar shown, at most */
@@ -40,6 +43,9 @@ struct pic_file {
 };
 
 struct pic_status {
+    int air_on, air_error;
+    unsigned air_bytes, air_total, air_good, air_bad;
+    char air_name[13];
     unsigned list_seq;                  /* moves on when the list changes */
     int open;                           /* \IC-705 open (card_open) */
     int looked;                         /* the folder read */
@@ -62,9 +68,10 @@ struct pic_status {
 void pic_init(void);                    /* before the radio runs: the tap set */
 /* the vocoders' task: dstar_tap's records (dstar.h) into the ring */
 void pic_tap(int what, const uint8_t *p, int n);
+void pic_ysf_enable(int on);           /* listen only on the C4FM receive page */
 void pic_set_capture(int mode);         /* any task; PIC_CAP_FAST at the start */
 /* any task: @job, with @name for PIC_VIEW; one asked while one waits
- * replaces it */
+ * replaces it. Directory refresh (PIC_LOOK) is independent. */
 void pic_ask(int job, const char *name);
 void pic_status(struct pic_status *out);        /* any task */
 int pic_list(int i, struct pic_file *out);      /* the @i-th: 0, or -1 */

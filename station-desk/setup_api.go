@@ -12,21 +12,21 @@ import (
 type SetupStatus struct {
 	Factory      FactoryList
 	FactoryIssue string
-	IncludesP1   bool
-	P1Bytes      int
-	P1SHA256     string
+	IncludesP2   bool
+	P2Bytes      int
+	P2SHA256     string
 }
 
 func (a *station) setupRoute(action string, w http.ResponseWriter, r *http.Request) (any, error) {
 	switch action {
 	case "setup/status":
-		s := SetupStatus{P1Bytes: bundledSize, P1SHA256: bundledDigest}
+		s := SetupStatus{P2Bytes: bundledSize, P2SHA256: bundledDigest}
 		exe, e := os.Executable()
 		if e == nil {
 			dir, e := openDisk(filepath.Dir(exe))
 			if e == nil {
 				info, e := dir.info("Fusion/" + bundledName)
-				s.IncludesP1 = e == nil && info != nil && info.Mode().IsRegular() && info.Size() == bundledSize
+				s.IncludesP2 = e == nil && info != nil && info.Mode().IsRegular() && info.Size() == bundledSize
 				dir.Close()
 			}
 		}
@@ -113,13 +113,13 @@ func (a *station) planPackage(req *PlanRequest) (*Package, error) {
 	if req.Action != "provision" && req.Action != "install" {
 		return nil, errors.New("此操作无法使用随附 SD 程序")
 	}
-	a.note("复核随附 P1 发行包", 0, 1)
-	p, e := openBundledP1()
+	a.note("复核随附 P2 发行包", 0, 1)
+	p, e := openBundledP2()
 	if e != nil {
 		return nil, e
 	}
 	if req.PackageID != "" && req.PackageID != p.View.ID {
-		return nil, errors.New("随附 P1 包已变化")
+		return nil, errors.New("随附 P2 包已变化")
 	}
 	req.PackageID = p.View.ID
 	return p, nil

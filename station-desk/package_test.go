@@ -21,7 +21,7 @@ func packageFixture(t *testing.T, variable string) *Package {
 	t.Helper()
 	fn := os.Getenv(variable)
 	if fn == "" {
-		t.Skip("Set " + variable + " to the original P1 zip for this integration test")
+		t.Skip("Set " + variable + " to the original P2 zip for this integration test")
 	}
 	b, e := os.ReadFile(fn)
 	must(t, e)
@@ -29,18 +29,18 @@ func packageFixture(t *testing.T, variable string) *Package {
 	must(t, e)
 	return p
 }
-func TestP1Full(t *testing.T) {
+func TestP2Full(t *testing.T) {
 	p := packageFixture(t, "FULLZIP")
-	if len(p.View.Files) != 48 || p.View.Meta.Version != "P1" {
+	if len(p.View.Files) != 48 || p.View.Meta.Version != "P2" {
 		t.Fatal("full package")
 	}
 }
-func TestP1Metadata(t *testing.T) {
+func TestP2Metadata(t *testing.T) {
 	p := packageFixture(t, "SDZIP")
-	if p.View.Meta.Version != "P1" || p.View.Changes != 0 || len(p.data) != 48 || len(p.docs) != 11 {
+	if p.View.Meta.Version != "P2" || p.View.Changes != 0 || len(p.data) != 48 || len(p.docs) != 16 {
 		t.Fatal(p.View.Meta, p.View.Changes)
 	}
-	ed := EditRequest{p.View.ID, Metadata{"P1.1-DEV", "Operator", "SD 测试\n校验 42 个条目"}, map[string]string{}}
+	ed := EditRequest{p.View.ID, Metadata{"P2.1-DEV", "Operator", "SD 测试\n校验 42 个条目"}, map[string]string{}}
 	for rel := range p.data {
 		if isApp(rel) {
 			ed.Versions[rel] = "0.2-rc1"
@@ -48,7 +48,7 @@ func TestP1Metadata(t *testing.T) {
 	}
 	q, e := p.edit(ed)
 	must(t, e)
-	if q.View.Changes != 43 || q.View.ID == p.View.ID || getTitle(q.data[langFile]) != ed.Meta.Version || getTitle(p.data[langFile]) != "P1" {
+	if q.View.Changes != 43 || q.View.ID == p.View.ID || getTitle(q.data[langFile]) != ed.Meta.Version || getTitle(p.data[langFile]) != "P2" {
 		t.Fatal("edit")
 	}
 	for rel, b := range q.data {
@@ -63,7 +63,7 @@ func TestP1Metadata(t *testing.T) {
 	}
 	out, n, e := q.output()
 	must(t, e)
-	if dest := os.Getenv("P1_TEST_RESULT"); dest != "" {
+	if dest := os.Getenv("P2_TEST_RESULT"); dest != "" {
 		must(t, os.WriteFile(dest, out, 0600))
 	}
 	roundtrip, e := readBundle(n, out)
@@ -84,7 +84,7 @@ func TestP1Metadata(t *testing.T) {
 	rel := appDir + "SSTV.BIN"
 	mutated := bytes.Clone(q.data[rel])
 	mutated[173] ^= 1
-	if imageCheck(rel, mutated) != nil || verifyP1(rel, mutated) == nil {
+	if imageCheck(rel, mutated) != nil || verifyP2(rel, mutated) == nil {
 		t.Error("unexpected header change passed canonical verification")
 	}
 	mutated[513] ^= 1
@@ -110,7 +110,7 @@ func fakeArchive(t *testing.T, names ...string) []byte {
 	return buf.Bytes()
 }
 func TestArchiveRules(t *testing.T) {
-	for _, names := range [][]string{{"../705E140.dat"}, {"..\\705E140.dat"}, {"/705E140.dat"}, {"a/705E140.dat", "A/705E140.DAT"}, {"C:/705E140.dat"}, {"705E140.dat", "705J140.dat"}, {"705SDB40.dat"}, {"IC-7300.dat"}, {p1Index}, {"705E140.dat", p1Index}, {"no.DLL"}} {
+	for _, names := range [][]string{{"../705E140.dat"}, {"..\\705E140.dat"}, {"/705E140.dat"}, {"a/705E140.dat", "A/705E140.DAT"}, {"C:/705E140.dat"}, {"705E140.dat", "705J140.dat"}, {"705SDB40.dat"}, {"IC-7300.dat"}, {p2Index}, {"705E140.dat", p2Index}, {"no.DLL"}} {
 		if _, e := readBundle("t.zip", fakeArchive(t, names...)); e == nil {
 			t.Fatal(names)
 		}

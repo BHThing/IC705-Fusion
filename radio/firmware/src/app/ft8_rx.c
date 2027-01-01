@@ -41,6 +41,14 @@ static volatile int want, want_mode;
 static volatile int want_scout;         /* Scout (scout_run.h) asks for FT8 */
 static int mode;                        /* the mode the task runs: FT8_M_* (the task's) */
 static struct ft8_lines lines;
+#ifdef SIM_PRE_H
+/* Simulator UI fixture, at the ring boundary only. It never feeds the
+ * automatic contact sequencer and is excluded from all ARM builds. */
+void sim_ft_line(const struct ft8_line *line)
+{
+    ft8_lines_put(&lines,line);
+}
+#endif
 static struct ft8_rx_status st = { .state = FT8_RX_OFF, .last_n = -1 };
 static TaskHandle_t task;
 static uint32_t slot_dial;              /* the dial (USB) at the slot's start, 0 not USB */

@@ -73,41 +73,41 @@ func (a *station) benchRoute(action string, w http.ResponseWriter, r *http.Reque
 		if e := a.simulation(req.Fault); e != nil {
 			return nil, e
 		}
-	case "bench/p1":
-		var req OpenP1
+	case "bench/p2":
+		var req OpenP2
 		if e := decode(w, r, &req); e != nil {
 			return nil, e
 		}
-		a.note("核对 P1 标识，检查接收 DSP", 0, 1)
+		a.note("核对 P2 标识，检查接收 DSP", 0, 1)
 		if e := rr.startConsole(req, a.data.demo); e != nil {
 			return nil, e
 		}
-		b.each(func(x *Run) { x.observeP1(*rr.P1) })
+		b.each(func(x *Run) { x.observeP2(*rr.P2) })
 	case "bench/label":
 		var req struct{ Session string }
 		if e := decode(w, r, &req); e != nil {
 			return nil, e
 		}
-		a.note("读取并校验 P1 卡内发布标题", 0, 1)
+		a.note("读取并校验 P2 卡内发布标题", 0, 1)
 		if e := rr.readLabel(req.Session); e != nil {
 			if rr.ConsoleError != "" {
 				b.consoleFault(e)
 			}
 			return nil, e
 		}
-		b.each(func(x *Run) { x.observeP1(*rr.P1) })
+		b.each(func(x *Run) { x.observeP2(*rr.P2) })
 	case "bench/unlink":
 		rr.endConsole()
 		rr.ConsoleError = ""
 	case "bench/probe":
 		if !rr.Connected || rr.console == nil || rr.Reading.TX {
-			return nil, errors.New("需要在 RX 状态连接 P1 诊断口")
+			return nil, errors.New("需要在 RX 状态连接 P2 诊断口")
 		}
 		if e := rr.probe(true, true); e != nil {
 			b.consoleFault(e)
 			return nil, e
 		}
-		b.each(func(x *Run) { x.observeP1(*rr.P1) })
+		b.each(func(x *Run) { x.observeP2(*rr.P2) })
 	case "bench/list":
 		return b.list(), nil
 	case "bench/read", "bench/export", "bench/compare":

@@ -50,6 +50,8 @@ void watchdog_feed(void) {}
 #include "../app/pic.c"
 
 struct gps_state gps;
+#include "ysf.h"
+ysf_picture_cb ysf_picture_tap;
 void (*dstar_tap)(int what, const uint8_t *p, int n);
 
 static uint8_t image[66000 << 10];      /* FAT32's; FAT16's is 16 MB */
@@ -118,9 +120,9 @@ JRESULT jd_decomp(JDEC *jd, int (*out)(JDEC *, void *, JRECT *), uint8_t scale)
 
             for (int yy = r.top; yy <= r.bottom; yy++)
                 for (int xx = r.left; xx <= r.right; xx++) {
-                    *p++ = (uint8_t)red(xx, jd->width);
+                    *p++ = 0x80;    /* LVGL's JD_FORMAT=0 memory order is B, G, R */
                     *p++ = (uint8_t)green(yy, jd->height);
-                    *p++ = 0x80;
+                    *p++ = (uint8_t)red(xx, jd->width);
                 }
             if (!out(jd, mcu, &r))
                 return JDR_INTR;

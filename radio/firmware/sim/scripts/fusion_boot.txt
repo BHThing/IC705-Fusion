@@ -1,4 +1,4 @@
-# Fusion P1. Language and stock boot help. Confirm a second open and dismiss.
+# Fusion P2. Language and stock boot help. Confirm a second open and dismiss.
 utc 2026-12-28 03:12:00
 pos 40 116
 zone 480

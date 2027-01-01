@@ -11,5 +11,10 @@ struct ysf_stats {
     int tx_peak;
 };
 extern struct ysf_stats ysf_stats;
+/* Optional observer for the two DCHs of DG-ID accepted Data FR CC frames.
+ * Only assigned by APP.BIN. This does not consume, mute or key the radio. */
+typedef void (*ysf_picture_cb)(unsigned fn,unsigned ft,unsigned sc,int ok,
+                               const uint8_t dch[2][20]);
+extern ysf_picture_cb ysf_picture_tap;
 
 #endif

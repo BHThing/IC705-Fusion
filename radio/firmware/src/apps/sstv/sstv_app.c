@@ -88,8 +88,8 @@ static const struct kit_page page = {
     .build = sstv_ui_build,
     .update = sstv_ui_update,
     .closed = sstv_ui_closed,
-    .multi = sstv_ui_dial,              /* the saved pictures, or SEND's mode */
-    .back = sstv_ui_back,               /* the saved pictures first */
+    .multi = sstv_ui_dial,              /* albums, mode shortcut and modal scrolling */
+    .back = sstv_ui_back,               /* close the active modal first */
 };
 
 const struct app_def app_def = {

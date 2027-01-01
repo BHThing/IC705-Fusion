@@ -10,6 +10,7 @@ import argparse
 import base64
 import csv
 from datetime import datetime, timezone
+import io
 import json
 from pathlib import Path
 import struct
@@ -44,6 +45,48 @@ def pack_png(path):
     parts.insert(data_offset, struct.pack(">I", len(stream)) + b"IDAT" + stream +
                  struct.pack(">I", zlib.crc32(b"IDAT"+stream)))
     return "data:image/png;base64," + base64.b64encode(b"".join(parts)).decode()
+
+
+def picker_art(ui):
+    """Extract the LVGL list chrome and rows at their original pixel size.
+
+    Keep the page behind the dialog intact, including the actual photo and
+    filename. Every row (also the highlighted one) comes from an SSTV-sim
+    frame. The browser only supplies the scrolling viewport and input.
+    """
+    def png(im):
+        blob = io.BytesIO()
+        im.save(blob, format="PNG", compress_level=9)
+        return "data:image/png;base64," + base64.b64encode(blob.getvalue()).decode()
+
+    def row(scene, slot):
+        if not 0 <= slot < 5:
+            raise ValueError(f"{scene}: invalid row {slot}")
+        y = 71 + slot * 38
+        with Image.open(ui / f"picker-{scene}.png") as im:
+            return im.crop((58, y, 410, y+38))
+
+    with Image.open(ui / "mode-list.png") as im:
+        card = im.crop((50, 26, 430, 268))
+    marker = card.getpixel((9, 64))
+    # Keep the header and rim. Extend the empty gutter behind the movable
+    # viewport so fractional zoom cannot reveal a second, static thumb.
+    card.paste(card.crop((361, 45, 362, 235)).resize((364, 190)), (8, 45))
+    # 28 normal, 28 selected, two selected variants. Each tile has its
+    # own URL to avoid sampling a neighbouring row at fractional zoom.
+    normal, selected = [], []
+    for n in range(1, 29):
+        other = n-1 if n > 1 else 2
+        active = row(n, n - max(1, min(n-2, 24)))
+        idle = row(other, n - max(1, min(other-2, 24)))
+        if active.getpixel((1, 19)) != marker or active.tobytes() == idle.tobytes():
+            raise ValueError(f"mode {n}: missing selection")
+        normal.append(png(idle))
+        selected.append(png(active))
+    if len(set(normal)) != 28 or len(set(selected)) != 28:
+        raise ValueError("the mode sheet has duplicate rows")
+    return dict(card=png(card), normal=normal, selected=selected,
+                r12p=png(row("r12p", 1)), avt3=png(row("avt3", 2)))
 
 
 def sections(ui, online=None, sample=None, regions=()):
@@ -184,7 +227,7 @@ def sections(ui, online=None, sample=None, regions=()):
             modes.append(("pick" if i == 1 else f"mode{i}", row["模式"], "　·　".join(bits)))
     if len(modes) != 28:
         raise ValueError("expected 28 mode rows")
-    group("SSTV 28 种", "按帧时长排列 · PSNR 为合成测试图的回环结果", modes)
+    group("SSTV 28 种", "点击选择制式 · 按帧时长排列 · 合成图回环测试", modes)
     # Keep whole frames from the simulator so the filename, image, mode
     # and UI state always come from the same run. No pasted photo previews.
     for section in data:
@@ -196,9 +239,9 @@ def sections(ui, online=None, sample=None, regions=()):
     group("系统与回退", "模拟器 · 标准 ShackBox SD 启动环境", [
         ("cn_main", "主屏", "当前频率、模式和频谱。局部状态由模拟器提供。"),
         ("cn_menu", "菜单第一页", "按 MENU 打开菜单。底部数字用于切换页面。"),
-        ("cn_menu2", "菜单第二页", "选择数字模式进入 SSTV。原有的图片菜单用于 D-STAR 图片浏览。"),
-        ("cn_digital", "数字模式", "SSTV 位于第一页第二行第三格。也可在其他页找到天气和传播应用。"),
-        ("cn_set_display", "选择语言", "设置 → 显示 → 语言。只提供内置英文和 SD 卡简体中文。选 Chinese (SC) 后重启生效。"),
+        ("cn_menu2", "菜单第二页", "点「图片」可在 SSTV、D-STAR 与 C4FM 之间选择，默认匹配当前工作模式。"),
+        ("cn_digital", "数字模式", "点「扩展 → 数字模式」。SSTV 位于第一页第二行第三格。此演示卡仅装入部分程序。"),
+        ("cn_set_display", "选择语言", "点「扩展 → 显示」可选简体中文或 English。图中为「更多」里的详细显示设置，正常关机再开机生效。"),
         ("en-cn_set_display", "English / Chinese", "SET → Display → Language → Chinese (SC)。重启后显示简体中文。Check SD 表示语言文件或字库未加载。"),
         ("home-others", "其他设置", "设置 → 其他，点左下角的启动与回退。"),
         ("home-stock", "启动与回退", "本页只提供说明。原厂切换需先关机，依赖已有的标准 ShackBox 引导。原厂机请勿直接使用 SD 更新包。"),
@@ -211,7 +254,7 @@ HTML = """<!doctype html>
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
-<title>IC-705 Fusion P1 · 屏幕预览</title>
+<title>IC-705 Fusion P2 · 屏幕预览</title>
 <style>
 :root{color-scheme:dark;--bg:#060f1b;--panel:#0e2032;--line:#223a50;--ink:#eef7ff;--dim:#a1bacd;--ice:#a9f0ff;--sea:#14364b}
 *{box-sizing:border-box}
@@ -234,6 +277,25 @@ nav [aria-pressed=true],nav [aria-pressed=true]:hover{background:#d2f6ff;color:#
 .layout{display:grid;grid-template-columns:minmax(0,1fr) 248px;gap:34px;align-items:start}
 .viewport{margin:0;background:black;border-radius:13px;padding:9px;box-shadow:0 0 0 1px #2c4354,0 16px 32px #0005}
 .frame{position:relative}
+#modePopup{position:absolute;inset:0;isolation:isolate;user-select:none;-webkit-user-select:none;overscroll-behavior:contain}
+#modePopup[hidden]{display:none}
+#modePopup:before{content:"";position:absolute;inset:8.45588% 0 0;background:rgba(6,9,14,.7);touch-action:none}
+#modeCard{position:absolute;left:10.41667%;top:9.55882%;width:79.16667%;height:88.97059%;background-size:100% 100%}
+#modeCard button{display:block;color:transparent;border:0;border-radius:0;padding:0;cursor:pointer;margin:0;
+  line-height:1;background-color:transparent;background-size:100% 100%;background-repeat:no-repeat;overflow:hidden}
+#modeCard button:focus-visible{outline:2px solid #ffc45b;outline-offset:-2px}
+@media(hover:hover){#modeCard button:hover{box-shadow:inset 0 0 0 2px #8ce2f7}}
+#modeCard #modeCancel{position:absolute;left:78.15789%;width:19.73684%;top:2.06612%;height:14.46281%;border-radius:8px}
+#modeRows{position:absolute;left:2.10526%;top:18.59504%;width:92.63158%;height:78.5124%;background:#121824;
+  overflow-x:hidden;overflow-y:auto;scrollbar-width:none;scroll-snap-type:y mandatory;overscroll-behavior:contain;
+  touch-action:pan-y;-webkit-overflow-scrolling:touch}
+#modeRows::-webkit-scrollbar{display:none}
+#modeRows button{width:100%;height:20%;scroll-snap-align:start;touch-action:pan-y}
+#modeRows.dragging{scroll-snap-type:none}
+#modeRows.dragging button{cursor:grabbing;box-shadow:none}
+#modeTrack{position:absolute;left:96.32%;top:18.59504%;width:1.75%;height:78.5124%;pointer-events:none}
+#modeThumb{position:absolute;top:0;left:11%;width:78%;height:17.85714%;border-radius:5px;background:#42cfef}
+[inert]{pointer-events:none}
 #touch button{position:absolute;border:0;border-radius:7px;padding:0;cursor:pointer;background:transparent}
 #touch button:hover,#touch button:focus-visible{outline:2px solid #8ce2f7;outline-offset:-2px;background:#95e6ff18}
 #tip{color:#9fe0ec;font-size:13px;margin:9px 3px 0;line-height:1.55}
@@ -268,22 +330,64 @@ footer{margin-top:33px;border-top:1px solid var(--line);padding:17px 0}
  .foot{margin-top:16px}.foot .note{display:none}.arrows{width:100%;justify-content:space-between}
  .arrows button{min-width:40%;padding:10px 14px}.note{font-size:12px}footer{margin-top:24px}
 }
+/* On the send page use the radio's selector. Keep general gallery navigation
+   for other pages so it cannot be confused with a second mode control. */
+.mode-view #select,.mode-view .side,.mode-view .foot{display:none}
+.mode-view #profile{display:flex;justify-content:space-between;align-items:center;color:var(--ice);
+ font-size:14px;letter-spacing:.04em;border-bottom:1px solid var(--line);margin-bottom:13px;padding-bottom:11px}
+#profile,#profileDetails,.mode-view #source,.mode-view #caption{display:none}
+#profile span{font:13px ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.mode-view #profileDetails{display:block;color:#c5d8e6;font-size:14px}
+#facts{display:grid;grid-template-columns:auto 1fr;gap:8px;margin:12px 0 0}
+#facts dt{color:var(--dim)}
+#facts dd{margin:0;text-align:right;font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums}
+#profileNotes{padding-top:12px;margin-top:14px;border-top:1px solid var(--line);line-height:1.75}
+#profileNotes p:first-child{color:var(--ice);text-wrap:balance}
+#profileNotes p+p{margin-top:8px}
+@media(min-width:851px){
+ .mode-view .layout{display:block}
+ .mode-view .layout section{display:grid;grid-template-columns:minmax(0,1fr) 248px;column-gap:34px;
+  grid-template-areas:"radio detail" "tip detail";grid-template-rows:auto 1fr;align-items:start}
+ .mode-view .viewport{grid-area:radio}
+ .mode-view #tip{grid-area:tip}
+ .mode-view .info{grid-area:detail;padding:18px 19px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+ .mode-view .info .row{display:block}
+}
+@media(max-width:850px){
+ .mode-view #profile{margin:4px 0 9px;padding-bottom:7px}
+ .mode-view .row{margin-top:5px}
+ #facts{grid-template-columns:auto 1fr auto 1fr;gap:8px 10px}
+ #facts dd{text-align:left;white-space:nowrap}
+}
+@media(max-width:380px){
+ #facts{grid-template-columns:auto 1fr;gap:4px 10px}
+ #facts dd{text-align:right}
+}
 </style></head>
 <body><main>
 <header>
 <div><div class="brand"><svg viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M1 10h3m2-4v8m4-12v16m4-14v12m4-10v8m2-4h3"/></svg> IC-705 · SD 开发版</div>
-<h1>Fusion P1<span>屏幕预览</span></h1></div>
+<h1>Fusion P2<span>屏幕预览</span></h1></div>
 <p class="note">480 × 272 模拟器原图<br>离线查看，不连接电台，不发射</p>
 </header>
 <nav id="tabs" aria-label="页面分类"></nav>
 <div class="layout">
 <section>
-<figure class="viewport"><div class="frame"><img id="screen" alt="天气预览" width="480" height="272"><div id="touch" role="group" aria-label="屏幕内可操作区域"></div></div></figure>
+<figure class="viewport"><div class="frame"><img id="screen" alt="天气预览" width="480" height="272"><div id="touch" role="group" aria-label="屏幕内可操作区域"></div>
+<div id="modePopup" role="dialog" aria-modal="true" aria-label="选择制式" aria-describedby="tip" hidden>
+  <div id="modeCard">
+    <button id="modeCancel" type="button" aria-label="取消" title="取消"></button>
+    <div id="modeRows" role="group" aria-label="28 种 SSTV 发射制式"></div>
+    <div id="modeTrack" aria-hidden="true"><div id="modeThumb"></div></div>
+  </div>
+</div></div></figure>
 <p id="tip"></p>
 <select id="select" aria-label="选择画面"></select>
 <div class="info" aria-live="polite">
+<div id="profile">当前制式<span id="profileNumber"></span></div>
 <div class="row"><h2 id="title"></h2><span id="source"></span></div>
 <p id="caption"></p>
+<div id="profileDetails"><dl id="facts"></dl><div id="profileNotes"></div></div>
 <div id="legend" hidden><span>良好</span><span>一般</span><span>较差</span><span>无数据</span></div>
 </div>
 <div class="foot">
@@ -299,6 +403,7 @@ footer{margin-top:33px;border-top:1px solid var(--line);padding:17px 0}
 </footer>
 </main>
 <script id="data" type="application/json">__DATA__</script>
+<script id="pickerArt" type="application/json">__PICKER__</script>
 <script>
 'use strict';
 const byId=id=>document.getElementById(id);
@@ -313,6 +418,146 @@ groups.forEach((s,j)=>tabs.append(button(s.title,()=>show(j,0))));
 const index=new Map();
 groups.forEach((s,j)=>s.items.forEach((p,k)=>index.set(p.key,[j,k])));
 const bands=groups.flatMap(s=>s.items).filter(p=>p.menu);
+const modal=byId('modePopup'),rows=byId('modeRows'),cancelMode=byId('modeCancel');
+const art=JSON.parse(byId('pickerArt').textContent);
+const groupKeys=['tabs','select','prev','next','list','touch'];
+const modeKey=n=>n===1?'pick':'mode'+n;
+function modeNumber(key){
+ if(key==='pick')return 1;
+ if(key==='r12p')return 2;
+ if(key==='avt3')return 16;
+ if(key==='long')return 19;
+ return key.startsWith('mode')?Number(key.slice(4)):0;
+}
+let gesture=null,skipTap=false,origin='',focusRow=0;
+const rowHeight=()=>rows.getBoundingClientRect().height/5;
+const rowTop=n=>Math.max(0,Math.min(23,n-2));
+const setHash=hash=>{try{history.replaceState(null,'','#'+hash)}catch(_){}};
+function thumb(){
+ const max=rows.scrollHeight-rows.clientHeight;
+ const t=max>0?Math.max(0,Math.min(1,rows.scrollTop/max)):0;
+ byId('modeThumb').style.top=(100*t*23/28)+'%';
+}
+function focusMode(k,center=false){
+ focusRow=Math.max(0,Math.min(k,27));
+ const row=rows.children[focusRow],h=rowHeight();
+ for(const b of rows.children)b.tabIndex=b===row?0:-1;
+ row.focus({preventScroll:true});
+ if(center)rows.scrollTop=rowTop(focusRow)*h;
+ else if(focusRow*h<rows.scrollTop)rows.scrollTop=focusRow*h;
+ else if((focusRow+1)*h>rows.scrollTop+h*5)rows.scrollTop=(focusRow-4)*h;
+ thumb();
+}
+function hideModes(){
+ if(modal.hidden)return;
+ modal.hidden=true;gesture=null;rows.classList.remove('dragging');
+ for(const id of groupKeys)byId(id).removeAttribute('inert');
+}
+function closeModes(n=0){
+ if(modal.hidden)return;
+ // Closing a long-frame prompt always returns to pre-confirmation.
+ const keep=origin==='long'?'mode19':origin;
+ const dst=n && n!==modeNumber(keep)?modeKey(n):keep;
+ show(...index.get(dst),false,activePhoto);
+ const b=byId('touch').querySelector('[data-go="mode-list"]');
+ if(b)b.focus({preventScroll:true});
+}
+function profileInfo(n,key){
+ const [a,b]=index.get(modeKey(n)),item=groups[a].items[b];
+ const values=item.text.split('　·　');
+ if(key==='avt3')values[2]='99 秒';
+ return {name:item.title,values};
+}
+function showProfile(p,mode){
+ document.body.classList.toggle('mode-view',!!mode);
+ if(!mode)return;
+ byId('profileNumber').textContent=pad(mode)+' / 28';
+ const {values}=profileInfo(mode,p.key), facts=byId('facts'), notes=byId('profileNotes');
+ facts.replaceChildren();notes.replaceChildren();
+ for(const [label,value] of [['分辨率',values[1]],['预计时长',values[2]],
+                            ['最短 TOT',values[3].replace('TOT ≥ ', '')],['VIS 码',values[0].slice(4)]]){
+  const term=document.createElement('dt'),data=document.createElement('dd');
+  term.textContent=label;data.textContent=value;facts.append(term,data);
+ }
+ const summary=p.key===modeKey(mode)?[values[4]+' · '+values[5].replaceAll(' ','\\u00a0'),...values.slice(6)]:[p.text];
+ for(const text of summary){
+  const line=document.createElement('p');line.textContent=text;notes.append(line);
+ }
+}
+function openModes(key){
+ const current=modeNumber(key);
+ if(!(current>=1&&current<=28))return;
+ origin=key;gesture=null;skipTap=false;
+ byId('modeCard').style.backgroundImage='url('+art.card+')';
+ rows.replaceChildren();
+ for(let n=1;n<=28;n++){
+  const selected=n===current;
+  const state=selected&&(key==='avt3'||key==='r12p')?key:modeKey(n);
+  const {name,values}=profileInfo(n,state);
+  const label=pad(n)+' '+name+'，'+values[1]+'，'+values[2];
+  const row=button('',e=>{
+   if(e.detail && skipTap){e.preventDefault();return}
+   closeModes(n);
+  });
+  row.dataset.mode=String(n);row.dataset.go=state;
+  row.setAttribute('aria-label',label);
+  row.setAttribute('aria-pressed',String(selected));
+  row.title=label;
+  const picture=selected?(state==='avt3'||state==='r12p'?art[state]:art.selected[n-1]):art.normal[n-1];
+  row.style.backgroundImage='url('+picture+')';
+  rows.append(row);
+ }
+ byId('tip').textContent='上下滑动、拖动或滚动鼠标查看 28 种制式。点一行回到原图，点「取消」或按 Esc 保留原选择。选中不会发射。';
+ for(const id of groupKeys)byId(id).setAttribute('inert','');
+ modal.hidden=false;
+ focusMode(current-1,true);
+ setHash('mode-list'+(key==='pick'&&!activePhoto?'':'~'+key+(activePhoto?'~'+activePhoto:'')));
+}
+cancelMode.onclick=()=>closeModes();
+rows.addEventListener('scroll',thumb,{passive:true});
+rows.addEventListener('pointerdown',e=>{
+ if(e.isPrimary===false || e.button!==0)return;
+ skipTap=false;
+ gesture={id:e.pointerId,x:e.clientX,y:e.clientY,top:rows.scrollTop};
+});
+rows.addEventListener('pointermove',e=>{
+ if(!gesture||gesture.id!==e.pointerId)return;
+ const dy=gesture.y-e.clientY,dx=gesture.x-e.clientX;
+ if(Math.max(Math.abs(dy),Math.abs(dx))>=Math.max(4,rowHeight()*8/38))skipTap=true;
+ if(!skipTap||e.pointerType!=='mouse')return; // touch uses the browser's native scrolling
+ if(!rows.classList.contains('dragging')){
+  rows.classList.add('dragging');
+  if(rows.setPointerCapture)rows.setPointerCapture(e.pointerId);
+ }
+ rows.scrollTop=gesture.top+dy;
+ thumb();
+});
+function endDrag(e){
+ if(!gesture||gesture.id!==e.pointerId)return;
+ if(e.type==='pointercancel')skipTap=true;
+ if(rows.classList.contains('dragging')){
+  const h=rowHeight();
+  rows.classList.remove('dragging');
+  if(h)rows.scrollTop=Math.round(rows.scrollTop/h)*h;
+  thumb();
+ }
+ gesture=null;
+}
+rows.addEventListener('pointerup',endDrag);
+rows.addEventListener('pointercancel',endDrag);
+rows.addEventListener('lostpointercapture',endDrag);
+window.addEventListener('resize',()=>{if(!modal.hidden)thumb()});
+function pickerKey(e){
+ if(e.key==='Escape'){e.preventDefault();closeModes();return}
+ if(e.key==='Tab'){
+  e.preventDefault();
+  if(document.activeElement===cancelMode)focusMode(focusRow);
+  else cancelMode.focus({preventScroll:true});
+  return;
+ }
+ const dest={ArrowUp:focusRow-1,ArrowDown:focusRow+1,Home:0,End:27,PageUp:focusRow-5,PageDown:focusRow+5};
+ if(Object.hasOwn(dest,e.key)){e.preventDefault();focusMode(dest[e.key])}
+}
 function controls(key,menu){
  const box=byId('touch'),tip=byId('tip');
  box.replaceChildren();tip.textContent='';
@@ -446,19 +691,20 @@ function controls(key,menu){
    tip.textContent='多页示例只演示翻页和整页删除。完整选图操作请打开「手机图库」。';
   }
  }else{
-  const n=key==='pick'?1:key==='avt3'?16:key==='r12p'?2:key.startsWith('mode')?Number(key.slice(4)):0;
+  const n=modeNumber(key);
   if(n>=1&&n<=28){
-   const mode=v=>v===1?'pick':'mode'+v;
-   link(mode(n===1?28:n-1),'上一制式',253,180,152,34);
-   link(mode(n===28?1:n+1),'下一制式',253,214,152,32);
+   link('mode-list','选择制式',256,181,148,61,()=>openModes(key));
+   box.lastElementChild.setAttribute('aria-haspopup','dialog');
+   box.lastElementChild.setAttribute('aria-controls','modePopup');
    if(n===2)link(key==='r12p'?'mode2':'r12p','切换 Robot 12 时序',408,45,72,38);
    if(n===16)link(key==='avt3'?'mode16':'avt3','切换 AVT 90 前导',408,45,72,38);
    link(activePhoto||'saved','取消选择，返回原图',410,231,65,35);
-   tip.textContent='点上一制式、下一制式切换。'+([2,16].includes(n)?'右上角可切换发送格式。':'')+'点右下角回到原图。预览中禁用发射。';
+   tip.textContent='点「选择制式」打开列表，上下滑动后点选。'+([2,16].includes(n)?'右上角可切换发送格式。':'')+'点右下角回到原图。预览中禁用发射。';
   }
  }
 }
 function show(j,k,menu=false,photo=activePhoto){
+ hideModes();
  const s=groups[j], size=s.items.length;
  i=(k+size)%size;
  if(j!==g){
@@ -474,6 +720,7 @@ function show(j,k,menu=false,photo=activePhoto){
   byId('source').textContent=s.brief;byId('category').textContent=s.title;
  }
  const p=s.items[i];
+ showProfile(p,modeNumber(p.key));
  activePhoto=p.photos && Object.hasOwn(p.photos,photo)?photo:'';
  const img=byId('screen');img.alt=s.title+' · '+p.title+(menu?' · 波段选择':'');
  if(activePhoto){
@@ -490,18 +737,23 @@ function show(j,k,menu=false,photo=activePhoto){
  const active=list.children[i],a=active.getBoundingClientRect(),r=list.getBoundingClientRect();
  if(a.top<r.top) list.scrollTop-=r.top-a.top;
  if(a.bottom>r.bottom) list.scrollTop+=a.bottom-r.bottom;
- try{history.replaceState(null,'','#'+(menu?'menu'+p.band:p.key)+(activePhoto?'~'+activePhoto:''))}catch(_){}
+ setHash((menu?'menu'+p.band:p.key)+(activePhoto?'~'+activePhoto:''));
 }
 byId('prev').onclick=()=>show(g,i-1);byId('next').onclick=()=>show(g,i+1);
 select.onchange=()=>show(g,Number(select.value));
 document.addEventListener('keydown',e=>{
  if(e.target===select || e.altKey || e.ctrlKey || e.metaKey)return;
+ if(!modal.hidden){pickerKey(e);return}
  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();show(g,i+(e.key==='ArrowRight'?1:-1))}
 });
 function start(){
  const item=bands.find(p=>location.hash==='#menu'+p.band);
  if(item){show(...index.get(item.key),true);return}
- const [key,photo='']=location.hash.slice(1).split('~');
+ const [key,photo='',saved='']=location.hash.slice(1).split('~');
+ if(key==='mode-list'){
+  const target=index.has(photo)&&modeNumber(photo)?photo:'pick';
+  show(...index.get(target),false,saved);openModes(target);return;
+ }
  if(index.has(key)){show(...index.get(key),false,photo);return}
  show(0,0);
 }
@@ -528,7 +780,8 @@ def main():
     data = sections(a.ui, a.online, a.sample, a.region)
     body = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     with a.out.open("x", encoding="utf-8") as f:
-        f.write(HTML.replace("__DATA__", body))
+        art = json.dumps(picker_art(a.ui), separators=(",", ":"))
+        f.write(HTML.replace("__DATA__", body).replace("__PICKER__", art))
     frames = sum(1 + ("menu" in item) + len(item.get("photos", {})) for g in data for item in g["items"])
     print(len(data), "groups,", frames, "images,", a.out.stat().st_size, "bytes")
 

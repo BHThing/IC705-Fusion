@@ -19,7 +19,7 @@ type RadioView struct {
 	Meters                            []Meter
 	MeterTime                         string
 	Profile                           string
-	P1                                *P1Status
+	P2                                *P2Status
 	ConsoleError                      string
 	Ports                             []Port
 	Connected, Auto                   bool
@@ -35,7 +35,7 @@ type Radio struct {
 	dialFault  *Check
 	nextSetup  time.Time
 	recent     []Check
-	console    *p1Console
+	console    *p2Console
 	nextMeters time.Time
 	pinned     string
 	RadioView
@@ -164,7 +164,7 @@ func (r *Radio) try(c Connection, addr byte) (err error) {
 		r.Auto = true
 	}
 	r.Profile = "generic"
-	if p.P1 || p.Kind == "ShackBox CI-V" {
+	if p.P2 || p.Kind == "ShackBox CI-V" {
 		r.Profile = "fusion"
 	} else if p.Kind == "IC-705 端口 A" || p.Name == "SIM" {
 		r.Profile = "stock"

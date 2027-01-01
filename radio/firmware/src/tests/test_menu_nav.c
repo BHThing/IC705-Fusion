@@ -31,7 +31,8 @@ static void back_to_where_it_came_from(void)
     CHECK_EQ(menu_nav_back(P_MENU3), P_NONE);
     CHECK_EQ(menu_nav_back(P_QUICK), P_NONE);
     CHECK_EQ(menu_nav_back(P_SET), P_MENU1);
-    CHECK_EQ(menu_nav_back(P_DIGI), P_MENU2);
+    CHECK_EQ(menu_nav_back_via(P_PIC, P_DIGI), P_DIGI);
+    CHECK_EQ(menu_nav_back(P_DIGI), P_MENU3);     /* Fusion: Digital lives on More */
     /* every SET group's page or list: back to SET */
     for (int g = 0; g < MENU_SET_N; g++) {
         enum page p = menu_nav_set_page(g);
@@ -232,7 +233,9 @@ static void back_to_menu3(void)
     }
     for (int p = P_NONE; p < P_N; p++)          /* the others: as they always were */
         if (menu_nav_back((enum page)p) != P_DIGI)
-            CHECK_EQ(menu_nav_back_via((enum page)p, P_MENU3), menu_nav_back((enum page)p));
+            CHECK_EQ(menu_nav_back_via((enum page)p, P_MENU3), p == P_DISP ? P_MENU3 : menu_nav_back((enum page)p));
+    CHECK_EQ(menu_nav_back_via(P_SET,P_MENU2),P_MENU2);
+    CHECK_EQ(menu_nav_back_via(P_DISP,P_SET),P_SET);
     CHECK_STR(menu_nav_name(P_MENU3), "MENU 3");
 }
 

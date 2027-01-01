@@ -164,6 +164,7 @@ enum page menu_nav_back(enum page p)
     case P_KEYSET:                      /* KEYER SET: MENU 1's VOICE tile in CW (upstream's) */
         return P_MENU1;
     case P_DIGI:
+        return P_MENU3;
     case P_GPS: case P_CS: case P_DVMEM: case P_REPLY: case P_DTMF: case P_PIC: case P_HOTSPOT:
         return P_MENU2;
     case P_REF:
@@ -182,6 +183,12 @@ enum page menu_nav_back_via(enum page p, enum page from)
 
     if (p == P_DPMR && from == P_DVM)
         return P_DVM;                   /* DV MODES's last row opens it too */
+    if (from == P_MENU3 && (p == P_DIGI || p == P_DISP))
+        return P_MENU3;
+    if (from == P_DIGI && p == P_PIC)
+        return P_DIGI;
+    if (from == P_MENU2 && p == P_SET)
+        return P_MENU2;
     return (from == P_MENU1 || from == P_MENU2 || from == P_MENU3) && to == P_DIGI ? from : to;
 }
 

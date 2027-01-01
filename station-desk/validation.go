@@ -58,7 +58,7 @@ type Run struct {
 	Cycles, OKCycles, Drops, Reconnects, Slow, CoreReads, LostSamples int
 	PeakMS, P95MS                                                     int64
 	State                                                             Reading
-	P1                                                                *P1Status
+	P2                                                                *P2Status
 	Meters                                                            []Meter
 	Checks                                                            []Check
 	Control                                                           *Check
@@ -69,11 +69,11 @@ type Run struct {
 	Notes                                                             []string
 	// A capture from before Start cannot pass a new check when TX, a lost
 	// console or an unplug prevents obtaining a fresh sample.
-	startP1    *P1Status
+	startP2    *P2Status
 	startSetup *Settings
 	// Transient counters are excluded from the exported JSON.
 	latency             []int64
-	lastP1              *P1Status
+	lastP2              *P2Status
 	lastMeter           string
 	stalled, slowStreak int
 	lastSeq             string
@@ -92,11 +92,11 @@ func templates() []TestCase {
 	add("C07", "扩展仪表", "自动", "读取当前固件提供的静噪和仪表，未支持项单列")
 	add("C08", "原厂设置快照", "自动", "在识别出的原厂端口读取 USB、截图、DV 和功率上限。比较相邻快照并提示设置变化")
 	add("C09", "USB 键控复核", "自动", "读取原厂 USB SEND 和两项 USB Keying，检查是否均为 OFF")
-	add("P01", "P1 运行信息", "P1", "读取独立控制台 info，核对系统标识与 CI-V 地址")
-	add("P02", "接收 DSP", "P1", "在 RX 状态运行 rxcheck，检查 DSP 应答和状态字")
-	add("P03", "界面任务与内存", "P1", "对比连续两次 info，检查 LVGL 计数和堆余量。不能替代触摸验证")
-	add("P04", "USB 音频流", "P1", "音频流开启时比较丢包和欠载计数")
-	add("P05", "P1 卡内发布版本", "P1", "读取 LANG.TXT 并核对内容。有关联 P1 包时比较此文件的 SHA-256，不能证明当前 CPU 版本或全卡内容")
+	add("P01", "P2 运行信息", "P2", "读取独立控制台 info，核对系统标识与 CI-V 地址")
+	add("P02", "接收 DSP", "P2", "在 RX 状态运行 rxcheck，检查 DSP 应答和状态字")
+	add("P03", "界面任务与内存", "P2", "对比连续两次 info，检查 LVGL 计数和堆余量。不能替代触摸验证")
+	add("P04", "USB 音频流", "P2", "音频流开启时比较丢包和欠载计数")
+	add("P05", "P2 卡内发布版本", "P2", "读取 LANG.TXT 并核对内容。有关联 P2 包时比较此文件的 SHA-256，不能证明当前 CPU 版本或全卡内容")
 	add("A01", "设置接收频率并回读", "操作", "在控制台确认设置另一个接收频率，程序读取实际值比较")
 	add("A02", "设置模式并回读", "操作", "确认切换接收模式或 FIL，程序校验 ACK 和回读")
 	add("A03", "前面板响应", "操作", "设定目标后在电台面板操作，电脑连续两次核对目标频率或模式。此项不发送设置帧")
@@ -327,22 +327,22 @@ func (x *Run) observe(r *Radio, was bool, e error, record bool) {
 	if online && r.Setup != x.startSetup {
 		x.observeSetup(r.Setup)
 	}
-	if online && r.P1 != nil && r.P1 != x.startP1 {
-		x.observeP1(*r.P1)
+	if online && r.P2 != nil && r.P2 != x.startP2 {
+		x.observeP2(*r.P2)
 	}
 	x.addPoint(sample)
 }
-func (x *Run) observeP1(p P1Status) {
-	if x.lastP1 != nil && p.Sequence == x.lastP1.Sequence && p.Time == x.lastP1.Time && p.DSPTime == x.lastP1.DSPTime && p.DSP == x.lastP1.DSP && p.LabelAt == x.lastP1.LabelAt && p.LabelSHA == x.lastP1.LabelSHA {
+func (x *Run) observeP2(p P2Status) {
+	if x.lastP2 != nil && p.Sequence == x.lastP2.Sequence && p.Time == x.lastP2.Time && p.DSPTime == x.lastP2.DSPTime && p.DSP == x.lastP2.DSP && p.LabelAt == x.lastP2.LabelAt && p.LabelSHA == x.lastP2.LabelSHA {
 		return
 	}
-	prev := x.lastP1
+	prev := x.lastP2
 	if prev == nil || prev.LabelAt != p.LabelAt || prev.LabelSHA != p.LabelSHA {
 		x.checkLabel(p)
 	}
 	if prev != nil && prev.Sequence == p.Sequence && prev.Time == p.Time {
-		x.lastP1 = &p
-		x.P1 = &p
+		x.lastP2 = &p
+		x.P2 = &p
 		return
 	}
 	for _, lf := range p.Incoming {
@@ -351,10 +351,10 @@ func (x *Run) observeP1(p P1Status) {
 			level = "error"
 		}
 		message := "开机后 " + lf.Elapsed + " 秒 · " + lf.Detail
-		x.issue(level, "P1-"+lf.Level+"-"+lf.Tag, "P1 运行日志", "控制台 "+lf.Level+" · "+lf.Tag, message, "核对设备运行秒数与现场操作，结合 SD 日志复测。接收时间可能晚于发生时间", nil)
+		x.issue(level, "P2-"+lf.Level+"-"+lf.Tag, "P2 运行日志", "控制台 "+lf.Level+" · "+lf.Tag, message, "核对设备运行秒数与现场操作，结合 SD 日志复测。接收时间可能晚于发生时间", nil)
 	}
-	x.lastP1 = &p
-	x.P1 = &p
+	x.lastP2 = &p
+	x.P2 = &p
 	x.Device.RuntimeBanner = p.Banner
 	x.test("P01", "pass", p.Banner)
 	if p.DSPTime != "" && (prev == nil || p.DSPTime != prev.DSPTime || p.DSP != prev.DSP) {
@@ -397,7 +397,7 @@ func (x *Run) observeP1(p P1Status) {
 		x.test("P03", "pass", fmt.Sprintf("界面轮次 +%d，可用堆 %d B", p.Frames-prev.Frames, p.Free))
 	}
 	if p.NG > prev.NG {
-		x.issue("warn", "NG", "协议", "P1 拒绝指令计数增加", fmt.Sprintf("%d → %d", prev.NG, p.NG), "核对频率、模式与当前支持的指令", nil)
+		x.issue("warn", "NG", "协议", "P2 拒绝指令计数增加", fmt.Sprintf("%d → %d", prev.NG, p.NG), "核对频率、模式与当前支持的指令", nil)
 	}
 	if p.Resets > prev.Resets {
 		x.issue("warn", "USB-RESET", "通信", "USB 总线复位计数增加", fmt.Sprintf("%d → %d", prev.Resets, p.Resets), "排查线缆、更换端口或供电变化", nil)

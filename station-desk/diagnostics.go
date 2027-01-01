@@ -11,9 +11,9 @@ import (
 	"time"
 )
 
-// Optional read-only P1 console telemetry. The two periodic queries are
+// Optional read-only P2 console telemetry. The two periodic queries are
 // fixed literals. Never use the Icom A/B ports as a text console.
-type P1Status struct {
+type P2Status struct {
 	Label, LabelSHA, LabelAt, LabelNote                                                      string
 	Sequence                                                                                 int
 	LogWarnings, LogErrors                                                                   int
@@ -22,7 +22,7 @@ type P1Status struct {
 	Total, Free, Minimum, Frames, WorstMS, FlushMS, NG, Requests, Resets, Dropped, Underruns int64
 	Polls, Answered, Words                                                                   int64
 }
-type p1Console struct {
+type p2Console struct {
 	wire              io.ReadWriteCloser
 	name              string
 	nextInfo, nextDSP time.Time
@@ -31,14 +31,14 @@ type p1Console struct {
 	failDSP           bool
 	injectWarning     bool
 }
-type OpenP1 struct {
+type OpenP2 struct {
 	Key, Session string
 	ReadLabel    bool
 	Confirm      bool
 }
 
 var (
-	bannerRE = regexp.MustCompile(`(?m)^Fusion P1 / ShackBox \(FreeRTOS [A-Za-z0-9._+-]{1,28}, LVGL [0-9.]+\)[ \t]*$`)
+	bannerRE = regexp.MustCompile(`(?m)^Fusion P2 / ShackBox \(FreeRTOS [A-Za-z0-9._+-]{1,28}, LVGL [0-9.]+\)[ \t]*$`)
 	usbRE    = regexp.MustCompile(`USB address [0-9]+, ([0-9]+) requests, ([0-9]+) bus resets`)
 	heapRE   = regexp.MustCompile(`Heap: ([0-9]+) bytes \([0-9]+ of them after BOOT.BIN\), ([0-9]+) free, at least ([0-9]+) free since the start`)
 	uiRE     = regexp.MustCompile(`LVGL: the whole screen in [0-9]+ us; ([0-9]+) rounds, the slowest ([0-9]+) ms, ([0-9]+) ms copying to the LCD`)
@@ -54,7 +54,7 @@ func count64(s string) int64 {
 	}
 	return int64(v)
 }
-func parseInfo(raw string, prev P1Status) (P1Status, error) {
+func parseInfo(raw string, prev P2Status) (P2Status, error) {
 	raw = strings.ReplaceAll(raw, "\r", "\n")
 	banner := bannerRE.FindString(raw)
 	heap := heapRE.FindStringSubmatch(raw)
@@ -63,7 +63,7 @@ func parseInfo(raw string, prev P1Status) (P1Status, error) {
 	civ := civRE.FindStringSubmatch(raw)
 	audio := audioRE.FindStringSubmatch(raw)
 	if banner == "" || heap == nil || ui == nil || usb == nil || civ == nil {
-		return prev, errors.New("Fusion P1 回包不完整或版本不受支持")
+		return prev, errors.New("Fusion P2 回包不完整或版本不受支持")
 	}
 	p := prev
 	p.Banner = strings.TrimSpace(banner)
@@ -100,7 +100,7 @@ func parseInfo(raw string, prev P1Status) (P1Status, error) {
 	}
 	return p, nil
 }
-func parseRX(raw string, p P1Status) (P1Status, error) {
+func parseRX(raw string, p P2Status) (P2Status, error) {
 	p.Polls = 0
 	p.Answered = 0
 	p.Words = 0
@@ -128,7 +128,7 @@ func parseRX(raw string, p P1Status) (P1Status, error) {
 	}
 	return p, nil
 }
-func (c *p1Console) receive(timeout time.Duration, match string) (string, error) {
+func (c *p2Console) receive(timeout time.Duration, match string) (string, error) {
 	until := time.Now().Add(timeout)
 	var data bytes.Buffer
 	buf := make([]byte, 2048)
@@ -147,9 +147,9 @@ func (c *p1Console) receive(timeout time.Duration, match string) (string, error)
 		}
 		time.Sleep(time.Millisecond * 3)
 	}
-	return "", errors.New("P1 诊断端口超时或会话数据过长")
+	return "", errors.New("P2 诊断端口超时或会话数据过长")
 }
-func (c *p1Console) query(dsp bool) (string, error) {
+func (c *p2Console) query(dsp bool) (string, error) {
 	if c.mock {
 		text := c.mockReply(dsp)
 		if c.injectWarning && !dsp {
@@ -173,7 +173,7 @@ func (c *p1Console) query(dsp bool) (string, error) {
 	}
 	return c.receive(2600*time.Millisecond, marker)
 }
-func (c *p1Console) mockReply(dsp bool) string {
+func (c *p2Console) mockReply(dsp bool) string {
 	if dsp {
 		if c.failDSP {
 			c.failDSP = false
@@ -182,32 +182,32 @@ func (c *p1Console) mockReply(dsp bool) string {
 		return "rxcheck: 51 polls in ~800 ms, 51 answered, 0 with no reply; 102 status words\nthe DSP is answering\n"
 	}
 	c.n++
-	return fmt.Sprintf("Fusion P1 / ShackBox (FreeRTOS V11.1.0, LVGL 9.2.2)\nUSB address 3, 5 requests, 1 bus resets, 334 bytes in, 982 out\nHeap: 1600000 bytes (12800 of them after BOOT.BIN), 902160 free, at least 765432 free since the start\nLVGL: the whole screen in 3000 us; %d rounds, the slowest 23 ms, 2 ms copying to the LCD\ncard log: IC-705/LOG.TXT, 4510 bytes; 273 written this run, 0 waiting\nCI-V USB: ON, address A4; %d frames, 0 NG\nUSB Audio: ON, streaming; 22 packets, 4416 samples to the PC, 2 stream starts; dropped 0 (full) 0 (stall), 0 underruns\nic705> ", c.n*432, c.n*30)
+	return fmt.Sprintf("Fusion P2 / ShackBox (FreeRTOS V11.1.0, LVGL 9.2.2)\nUSB address 3, 5 requests, 1 bus resets, 334 bytes in, 982 out\nHeap: 1600000 bytes (12800 of them after BOOT.BIN), 902160 free, at least 765432 free since the start\nLVGL: the whole screen in 3000 us; %d rounds, the slowest 23 ms, 2 ms copying to the LCD\ncard log: IC-705/LOG.TXT, 4510 bytes; 273 written this run, 0 waiting\nCI-V USB: ON, address A4; %d frames, 0 NG\nUSB Audio: ON, streaming; 22 packets, 4416 samples to the PC, 2 stream starts; dropped 0 (full) 0 (stall), 0 underruns\nic705> ", c.n*432, c.n*30)
 }
 func (r *Radio) endConsole() {
 	if r.console != nil && r.console.wire != nil {
 		_ = r.console.wire.Close()
 	}
 	r.console = nil
-	r.P1 = nil
+	r.P2 = nil
 }
-func (r *Radio) startConsole(req OpenP1, demo bool) (err error) {
+func (r *Radio) startConsole(req OpenP2, demo bool) (err error) {
 	if !r.Connected || r.Session != req.Session || !req.Confirm || r.Reading.TX {
-		return errors.New("请先在接收状态连接目标 P1，并确认独立控制台端口")
+		return errors.New("请先在接收状态连接目标 P2，并确认独立控制台端口")
 	}
 	if r.console != nil {
 		return errors.New("诊断口已连接")
 	}
-	c := &p1Console{mock: demo, name: "SIM-INFO"}
+	c := &p2Console{mock: demo, name: "SIM-INFO"}
 	if !demo {
-		if !r.Device.P1 {
+		if !r.Device.P2 {
 			return errors.New("仅允许已识别 VID_1209、PID_0001、MI_02 的融合版 CI-V 会话")
 		}
 		if err = r.enumerate(); err != nil {
 			return err
 		}
 		var console Port
-		var nP1, nConsole int
+		var nP2, nConsole int
 		for _, p := range r.Ports {
 			if p.Console {
 				nConsole++
@@ -215,22 +215,22 @@ func (r *Radio) startConsole(req OpenP1, demo bool) (err error) {
 					console = p
 				}
 			}
-			if p.P1 {
-				nP1++
+			if p.P2 {
+				nP2++
 			}
 		}
-		if nP1 != 1 || nConsole != 1 || !console.Console || console.Name == r.Device.Name {
-			return errors.New("请只连接一台 P1 并选中同一设备的 MI_00 控制台")
+		if nP2 != 1 || nConsole != 1 || !console.Console || console.Name == r.Device.Name {
+			return errors.New("请只连接一台 P2 并选中同一设备的 MI_00 控制台")
 		}
 		c.name = console.Name
 		c.wire, err = openConsolePort(console)
 		if err != nil {
 			return err
 		}
-		greeting, e := c.receive(2600*time.Millisecond, "Fusion P1 / ShackBox")
+		greeting, e := c.receive(2600*time.Millisecond, "Fusion P2 / ShackBox")
 		if e != nil || !bannerRE.MatchString(strings.ReplaceAll(greeting, "\r", "\n")) {
 			_ = c.wire.Close()
-			return errors.New("缺少 P1 启动标识和提示符，未发送文本查询")
+			return errors.New("缺少 P2 启动标识和提示符，未发送文本查询")
 		}
 	}
 	r.console = c
@@ -261,13 +261,13 @@ func (r *Radio) probe(force, run bool) (err error) {
 	if e != nil {
 		return e
 	}
-	p := P1Status{Port: c.name}
-	if r.P1 != nil {
-		p = *r.P1
+	p := P2Status{Port: c.name}
+	if r.P2 != nil {
+		p = *r.P2
 	}
 	var lines LogSummary
-	if r.P1 != nil {
-		collectP1(&lines, raw)
+	if r.P2 != nil {
+		collectP2(&lines, raw)
 	}
 	p, e = parseInfo(raw, p)
 	if e != nil {
@@ -281,8 +281,8 @@ func (r *Radio) probe(force, run bool) (err error) {
 		if e != nil {
 			return e
 		}
-		if r.P1 != nil {
-			collectP1(&lines, raw)
+		if r.P2 != nil {
+			collectP2(&lines, raw)
 		}
 		p, e = parseRX(raw, p)
 		if e != nil {
@@ -294,7 +294,7 @@ func (r *Radio) probe(force, run bool) (err error) {
 	p.Incoming = lines.Findings
 	p.LogWarnings += lines.Warnings
 	p.LogErrors += lines.Errors
-	r.P1 = &p
+	r.P2 = &p
 	c.nextInfo = time.Now().Add(8 * time.Second)
 	return nil
 }

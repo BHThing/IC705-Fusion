@@ -23,6 +23,8 @@ void menu_ui_open(void);                /* the MENU key */
 void menu_ui_quick(void);               /* the QUICK key */
 /* page @p open, from a key (SCAN, MPAD); EXIT goes back as from MENU */
 void menu_ui_show(enum page p);
+/* GUI thread only. arg is a static "key=value" literal, or null. */
+void menu_ui_launch(enum page p, const char *arg);
 int menu_ui_is_open(void);
 /* the console's `ui open` (any task): page @p opened at the next update,
  * as a touch on its tile would (@digi: DIGITAL's tile page), popups over

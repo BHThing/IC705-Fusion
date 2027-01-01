@@ -346,7 +346,7 @@ func (l *link) control(c ControlRequest) (Check, error) {
 type Port struct {
 	Driver, Revision            string
 	Key, Name, Label, Kind, USB string
-	Auto, Blocked, Console, P1  bool
+	Auto, Blocked, Console, P2  bool
 }
 
 var usbParts = regexp.MustCompile(`VID_[0-9A-F]{4}&PID_[0-9A-F]{4}`)
@@ -367,7 +367,7 @@ func classify(name, label, hardware, instance string) Port {
 	if mi != "" && p.USB != "" {
 		p.USB += " · " + mi
 	}
-	p.P1 = shared && mi == "MI_02"
+	p.P2 = shared && mi == "MI_02"
 	p.Console = shared && mi == "MI_00"
 	switch {
 	case !portRE.MatchString(name):
@@ -377,7 +377,7 @@ func classify(name, label, hardware, instance string) Port {
 		p.Blocked = true
 		p.Kind = "非 CI-V 端口"
 		if p.Console {
-			p.Kind = "候选 P1 控制台"
+			p.Kind = "候选 P2 控制台"
 		}
 	case portARE.MatchString(label):
 		p.Auto = true
@@ -386,7 +386,7 @@ func classify(name, label, hardware, instance string) Port {
 		p.Auto = true
 		p.Kind = "ShackBox CI-V"
 	case shared && strings.Contains(hardware, "MI_02"):
-		p.Kind = "可能为 P1，核对 MI_02"
+		p.Kind = "可能为 P2，核对 MI_02"
 	}
 	return p
 }

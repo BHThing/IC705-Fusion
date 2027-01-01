@@ -4,32 +4,34 @@
 #include <string.h>
 #include "gps.h"
 #include "kit_page.h"
+#include "kit_launch.h"
 #include "kit_radio.h"
 #include "lang.h"
 #include "settings.h"
 #include "theme.h"
+#include "p2.h"
 #include "tz_clock.h"
 #include "wx.h"
 #include "wx_fetch.h"
 #include "wx_panel.h"
 #include "wx_scene.h"
 
-#define BG 0x08233D
-#define FOG 0xAAD5F0
+#define BG 0x0B1826
+#define FOG 0xB7C9DC
 #define INK 0xF5FAFF
-#define ICE 0x24E1FF
-#define ACCENT 0xD6F8FF
-#define NAVY 0x082543
-#define TABY 7
+#define ICE 0x4fe0f6
+#define ACCENT 0x0D3949
+#define NAVY 0x4FE0F6
+#define TABY 4
 #define MAX_VALUES 46
-#define MID (&ui_font_semi_14)
+#define MID (&p2_f14)
 #define SMALL (&ui_font_semi_12)
-#define BIG (&ui_font_bold_16)
-#define LARGE (&ui_font_bold_18)
-#define XL (&ui_font_freq_60)
+#define BIG (&p2_f16)
+#define LARGE (&p2_f18)
+#define XL (&p2_f54)
 
 static struct {
-    lv_obj_t *root, *box, *detail, *row[MAX_VALUES], *refresh, *tab[3], *title[3], *icon[3];
+    lv_obj_t *root, *box, *detail, *row[MAX_VALUES], *refresh, *tab[3], *title[3], *icon[3], *line[3];
     lv_obj_t *canvas, *info, *update, *language, *lang_label, *vu_label, *metric[4];
     struct hf_fetch *fetch;
     struct wx_fetch *wx;
@@ -177,8 +179,14 @@ static void outline(lv_obj_t *k)
 
 void wx_panel_make(lv_obj_t *detail, int top, struct hf_fetch *fetch, struct wx_fetch *wx, int *dirty)
 {
-    static const int x[4] = { 10, 106, 198, 271 };
+    static const int x[4] = { 6, 105, 204, 307 };
     memset(&d, 0, sizeof d);
+    const char *tab = kit_launch_arg("tab");
+    if (tab && !strcmp(tab,"hf"))
+        d.page = WX_HF;
+    else if (tab && !strcmp(tab,"vu"))
+        d.page = WX_VU;
+    d.previous = d.page;
     d.fetch = fetch;
     d.wx = wx;
     wx_set_translator(words);
@@ -192,11 +200,15 @@ void wx_panel_make(lv_obj_t *detail, int top, struct hf_fetch *fetch, struct wx_
     color(d.box, BG);
     lv_obj_add_flag(d.box, LV_OBJ_FLAG_CLICKABLE);
     d.canvas = wx_scene_new(d.box);
-    lv_obj_t *tray = ui_box(d.box, x[0], TABY, x[3] - x[0], 35);
-    color(tray, 0x07192F);
-    lv_obj_set_style_radius(tray, 18, 0);
+    p2_box(d.box,0,0,480,45,F_TOP,0);
+    p2_box(d.box,0,44,480,1,F_EDGE,0);
+    lv_obj_t *tray = ui_box(d.box, x[0], TABY, x[3] - x[0], 37);
+    color(tray,F_TILE);
+    lv_obj_set_style_radius(tray, 8, 0);
     for (int i = 0; i < 3; i++) {
-        d.tab[i] = button(d.box, x[i], TABY, x[i+1] - x[i], 35, i, select_page);
+        d.tab[i] = button(d.box, x[i], TABY, x[i+1] - x[i], 37, i, select_page);
+        lv_obj_set_style_radius(d.tab[i],8,0);
+        d.line[i]=p2_box(d.tab[i],24,33,x[i+1]-x[i]-48,3,F_ACC,1);
         d.title[i] = label(d.tab[i], BIG, "", 12);
         d.icon[i] = wx_icon(d.tab[i], i == 2 ? 7 : 6, 7, WX_SUN + i, INK);
     }
@@ -262,7 +274,8 @@ static void header(const char *grid, int fix)
 {
     static const uint16_t pages[] = { STR_WX_OVERVIEW, STR_WX_HF_TAB, STR_WX_VU_TAB };
     for (int i = 0; i < 3; i++) {
-        uint32_t ink = i == d.page ? NAVY : INK;
+        uint32_t ink = i == d.page ? NAVY : FOG;
+        toggle(d.line[i],d.page==i);
         name(d.title[i], txt(pages[i]));
         lv_obj_set_style_text_color(d.title[i], lv_color_hex(ink), 0);
         wx_icon_color(d.icon[i], ink);
@@ -282,10 +295,10 @@ static void header(const char *grid, int fix)
     for (char *p = loc; *p; ++p)
         if (*p >= 'a' && *p <= 'z')
             *p -= 32;
-    mid(274, 8, 63, 33, FOG, 0, MID, "%s", *loc ? loc : d.have_site ? grid : "--");
+    mid(310, 5, 65, 34, FOG, 0, MID, "%s", *loc ? loc : d.have_site ? grid : "--");
     int t = d.now ? ((int)(d.now / 60 % 1440) + 1440 + d.offset/60) % 1440 : 0;
-    mid(339, 8, 53, 33, INK, 0, LARGE, d.now ? "%02d:%02d" : "--:--", t/60, t%60);
-    mid(392, 8, 42, 33, INK, 0, MID, "%s", d.offset ? txt(STR_WX_LOCAL) : "UTC");
+    mid(375, 3, 60, 21, INK, 0, BIG, d.now ? "%02d:%02d" : "--:--", t/60, t%60);
+    mid(375, 24, 60, 16, FOG, 0, SMALL, "%s", d.offset ? txt(STR_WX_LOCAL) : "UTC");
     wx_icon_color(d.refresh, hf_fetch_busy(d.fetch) || wx_fetch_busy(d.wx) ? ICE : INK);
 }
 
@@ -308,7 +321,7 @@ static int width(const char *s, const lv_font_t *font)
 
 static void main_value(const char *n, const char *unit)
 {
-    const lv_font_t *font = width(n, XL) <= 176 ? XL : &ui_font_freq_36;
+    const lv_font_t *font = width(n, XL) <= 176 ? XL : &p2_f36;
     left(14, 52, width(n, font) + 4, 57, INK, 0, font, "%s", n);
     left(21 + width(n, font), 55, 62, 49, INK, 0, LARGE, "%s", unit);
 }

@@ -3937,8 +3937,8 @@ enum str_id {
     STR_SSTV_ALBUM_BMP,
     STR_SSTV_ALBUM_HELP,
     STR_SSTV_ALBUM_BAD,
-    STR_SSTV_MODE_PREV,
-    STR_SSTV_MODE_NEXT,
+    STR_SSTV_MODE_SELECT,
+    STR_SSTV_MODE_SWIPE,
     STR_SSTV_MODE_COUNT,
     STR_SSTV_MODE_INFO,
     STR_SSTV_CONFIRM_LONG,
@@ -6559,7 +6559,7 @@ enum str_id {
 #define STR_QSO_NOTLOGGED_EN "Not logged"
 #define STR_QSO_BUSY_EN "Stop sending first"
 #define STR_OTHERS_FUSION_HELP_EN "Boot options"
-#define STR_OTHERS_FUSION_TITLE_EN "IC-705 Fusion P1   /   SD development build"
+#define STR_OTHERS_FUSION_TITLE_EN "IC-705 Fusion P2   /   SD development build"
 #define STR_OTHERS_FUSION_OFF_EN "With the standard ShackBox hook, turn the radio off.\nUnplug USB and DC. Start on the battery."
 #define STR_OTHERS_FUSION_STOCK_EN "Icom    Hold POWER for at least 0.5 s at startup.\nOr remove the card while the power is off."
 #define STR_OTHERS_FUSION_SD_EN "Fusion    Insert the card while off. Tap POWER."
@@ -6897,7 +6897,7 @@ enum str_id {
 #define STR_SSTV_SEND_EN "SEND"
 #define STR_SSTV_SEND_NOW_EN "SEND\nagain: go"
 #define STR_SSTV_STOP_EN "STOP"
-#define STR_SSTV_TX_PICK_EN "SEND: %s, %d s. MULTI: the mode; SEND again sends; EXIT: no"
+#define STR_SSTV_TX_PICK_EN "%s   %d s    Tap SEND to transmit, EXIT to cancel"
 #define STR_SSTV_TX_SENDING_EN "SSTV TX: %s, sending, about %d s left (SEND: stop)"
 #define STR_SSTV_TX_SENT_EN "SSTV TX: sent"
 #define STR_SSTV_TX_STOPPED_EN "SSTV TX: stopped"
@@ -7925,12 +7925,12 @@ enum str_id {
 #define STR_SSTV_PHONE_LOCAL_EN "Radio  %s"
 #define STR_SSTV_PHONE_PEER_EN "Phone  %s"
 #define STR_SSTV_PHONE_TRUST_EN "Local network only. No automatic transmission."
-#define STR_SSTV_ALBUM_JPEG_EN "Phone  %d/%d"
+#define STR_SSTV_ALBUM_JPEG_EN "Photos  %d/%d"
 #define STR_SSTV_ALBUM_BMP_EN "Received  %d/%d"
 #define STR_SSTV_ALBUM_HELP_EN "MULTI or tap to browse. SEND selects a mode."
 #define STR_SSTV_ALBUM_BAD_EN "Cannot read this picture"
-#define STR_SSTV_MODE_PREV_EN "< Mode"
-#define STR_SSTV_MODE_NEXT_EN "Mode >"
+#define STR_SSTV_MODE_SELECT_EN "Select mode"
+#define STR_SSTV_MODE_SWIPE_EN "Swipe · 28 modes"
 #define STR_SSTV_MODE_COUNT_EN "Mode %d/%d"
 #define STR_SSTV_MODE_INFO_EN "%dx%d   %d s"
 #define STR_SSTV_CONFIRM_LONG_EN "Long frame. Confirm %s, %d s. EXIT cancels."
@@ -7953,7 +7953,7 @@ enum str_id {
 #define STR_WX_VU_METEO_EN "2 m and 70 cm can also use local refractivity estimates."
 #define STR_WX_VU_LIMIT_EN "Weather can suggest ducting. It does not confirm a path."
 #define STR_SSTV_GAL_OPEN_EN "Gallery"
-#define STR_SSTV_GAL_PHONE_EN "Phone %d"
+#define STR_SSTV_GAL_PHONE_EN "Photos %d"
 #define STR_SSTV_GAL_RX_EN "RX %d"
 #define STR_SSTV_GAL_VIEW_EN "View"
 #define STR_SSTV_GAL_USE_EN "Use"
@@ -11915,8 +11915,8 @@ static const char *const lang_key_names[STR_N] = {
     "SSTV_ALBUM_BMP",
     "SSTV_ALBUM_HELP",
     "SSTV_ALBUM_BAD",
-    "SSTV_MODE_PREV",
-    "SSTV_MODE_NEXT",
+    "SSTV_MODE_SELECT",
+    "SSTV_MODE_SWIPE",
     "SSTV_MODE_COUNT",
     "SSTV_MODE_INFO",
     "SSTV_CONFIRM_LONG",

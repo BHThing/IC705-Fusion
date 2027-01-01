@@ -2222,7 +2222,7 @@ const char lang_en_pool[] =
     "Log full: this one not kept" "\0"
     "Stop sending first" "\0"
     "Boot options" "\0"
-    "IC-705 Fusion P1   /   SD development build" "\0"
+    "IC-705 Fusion P2   /   SD development build" "\0"
     "With the standard ShackBox hook, turn the radio off.\nUnplug USB and DC. Start on the battery." "\0"
     "Icom    Hold POWER for at least 0.5 s at startup.\nOr remove the card while the power is off." "\0"
     "Fusion    Insert the card while off. Tap POWER." "\0"
@@ -3057,7 +3057,7 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0xd8ec77ed, 0xf00e509c, 0xceadaea7, 0x9dcbc70e, 0x26d0a178, 0xfcf6a9e4, 0x2211b0dc, 0x9e9f4a65,
     0x8ab6571a, 0xfb2b6244, 0x7c43b82b, 0x278ecbaa, 0x0ee3a920, 0xad21a192, 0x6d576f35, 0x25902bb1,
     0xf6e4ee7b, 0x2bf1de71, 0xe40d294d, 0x493dbb52, 0xed7797f6, 0x370f94d7, 0xed058ddb, 0x696e7ec8,
-    0xa9c993fd, 0x5da5b9dd, 0x55d39d1d, 0x0186d077, 0x9cf7384f, 0x25497cb9, 0x1818d28a, 0xb3dc3609,
+    0xa9c993fd, 0x5da5b9dd, 0x55d39d1d, 0x66dcf50a, 0x75f05988, 0x25497cb9, 0x1818d28a, 0xb3dc3609,
     0x752f33cf, 0x3aa9058f, 0xd2afae89, 0x485d9258, 0xeed69c06, 0x8c05adfe, 0xc92d66ee, 0x1f3a376e,
     0x0f9d38c8, 0x739bd626, 0x5483db34, 0xe6ab0bfd, 0xa12e1023, 0x1460bcb1, 0x938e9ced, 0x67f98b64,
     0x3801e2fb, 0x9c823eda, 0x852b933b, 0x66ef23b5, 0x30bfcd05, 0x52988d52, 0x0cd9dc5e, 0x13e81d3e,

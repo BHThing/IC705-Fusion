@@ -85,6 +85,22 @@ uint8_t sim_launch[LAUNCH_SIZE] __attribute__((aligned(4)));
 void remote_task_run_app(const char *file)
 {
     printf("app %s asked\n", file);
+    if (getenv("FUSION_TRACE")) {
+        /* Observe the actual serialized hand-over, not the launching UI.
+         * Do not dump credentials or arbitrary launch arguments. */
+        struct launch_in in;
+        struct handover h;
+        if (handover_peek(&sim_handover,&h) &&
+            launch_in_get(LAUNCH_IN(sim_launch),handover_seq(&h),&in) == LAUNCH_OK) {
+            const char *keys[] = {"mode","tab","view"};
+            printf("handover %s %u %u back=%u tx=%u",file,h.hz,h.mode,h.page,h.tx);
+            for (int i=0;i<3;i++) {
+                const char *s = launch_in_arg(&in,keys[i]);
+                if (s) printf(" %s=%s",keys[i],s);
+            }
+            putchar(10);
+        }
+    }
 }
 
 /* the receive audio from a file (script line "audio FILE"): 16-bit
@@ -344,7 +360,7 @@ int sim_common(int argc, char **argv)
         return 0;
     }
     if (same_text(argv[0], "ui") && argc == 5 && same_text(argv[1], "touch") &&
-        (same_text(argv[2], "down") || same_text(argv[2], "up"))) {     /* a finger that stays: a picture meanwhile */
+        (same_text(argv[2], "down") || same_text(argv[2], "move") || same_text(argv[2], "up"))) {
         char b[40];
 
         snprintf(b, sizeof b, "touch %s %s %s", argv[2], argv[3], argv[4]);

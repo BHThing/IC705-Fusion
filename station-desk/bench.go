@@ -73,7 +73,7 @@ func (b *Bench) start(r *Radio, p *Package, req StartRequest) error {
 	if b.problem != "" && b.file != nil {
 		return errors.New("上轮报告尚未保存，请导出后重试保存")
 	}
-	x.startP1 = r.P1
+	x.startP2 = r.P2
 	x.startSetup = r.Setup
 	b.file = x
 	b.live = true
@@ -268,7 +268,7 @@ func (b *Bench) periodic() {
 func (b *Bench) consoleFault(e error) {
 	b.each(func(x *Run) {
 		x.test("P01", "fail", e.Error())
-		x.issue("error", "CONSOLE", "P1 诊断口", "P1 诊断应答不可用", e.Error(), "核对配对端口、应用版本和是否其他软件占用，再重新连接", nil)
+		x.issue("error", "CONSOLE", "P2 诊断口", "P2 诊断应答不可用", e.Error(), "核对配对端口、应用版本和是否其他软件占用，再重新连接", nil)
 	})
 }
 func (b *Bench) control(c ControlRequest, x Check) {
@@ -345,7 +345,7 @@ func (a *station) simulation(which string) error {
 		_ = a.sample(false)
 	case "console-log":
 		if r.console == nil {
-			if e := r.startConsole(OpenP1{Session: r.Session, Confirm: true}, true); e != nil {
+			if e := r.startConsole(OpenP2{Session: r.Session, Confirm: true}, true); e != nil {
 				return e
 			}
 		}
@@ -353,7 +353,7 @@ func (a *station) simulation(which string) error {
 		return a.sample(true)
 	case "dsp":
 		if r.console == nil {
-			if e := r.startConsole(OpenP1{Session: r.Session, Confirm: true}, true); e != nil {
+			if e := r.startConsole(OpenP2{Session: r.Session, Confirm: true}, true); e != nil {
 				return e
 			}
 		}

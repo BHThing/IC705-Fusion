@@ -122,11 +122,11 @@ try:
         shot('settings')
         saved=download('accept','stock-settings.json')
         assert json.loads(saved.read_text())['Settings']['Safe']==3
-        act('p1');accept()
-        expect(pg.locator('#p1Panel')).to_contain_text('有应答')
+        act('p2');accept()
+        expect(pg.locator('#p2Panel')).to_contain_text('有应答')
         act('probe');ready()
         act('label');ready()
-        expect(pg.locator('#p1Panel')).to_contain_text('发布标题 P1')
+        expect(pg.locator('#p2Panel')).to_contain_text('发布标题 P2')
         act('screen-dialog');ready()
         act('grab-screen');ready()
         expect(pg.locator('#legend1')).to_contain_text('测试图案')
@@ -151,8 +151,8 @@ try:
         expect(pg.locator('#caseRows [data-id="A04"]')).to_contain_text('通过')
         record('PASS passive panel challenge and consent-gated 1 kHz round trip')
         act('end');accept()
-        record('PASS core checks, receive controls, frame export, P1 diagnostics, baseline')
-        act('start');pg.fill('#runTitle','开发版回归验证');pg.fill('#runTag','P1.1');accept()
+        record('PASS core checks, receive controls, frame export, P2 diagnostics, baseline')
+        act('start');pg.fill('#runTitle','开发版回归验证');pg.fill('#runTag','P2.1');accept()
         act('screen-dialog');ready()
         act('sample-visual');ready()
         pg.fill('#visLabel','演练色条与定位矩形')
@@ -231,15 +231,15 @@ try:
         record('PASS stock project sidecar, simulated staging, confirmation gate and undo')
         nav('package');set_file('#bundleInput',sd)
         pg.fill('#fileSearch','SSTV');pg.fill('#appVersion','1.6-lab')
-        pg.fill('#metaVersion','P1.2');pg.fill('#metaNotes','本地元数据验证')
+        pg.fill('#metaVersion','P2.2');pg.fill('#metaNotes','本地元数据验证')
         act('edit');ready()
         expect(pg.locator('#pkgHeader')).to_contain_text('不同 2 项')
         copy=download('export-package','test-fusion.zip')
         with zipfile.ZipFile(copy) as z:
             assert z.testzip() is None
-            assert z.read('IC705-Fusion-P1-SD/IC-705/APPS/SSTV.BIN')[88:95]==b'1.6-lab'
+            assert z.read('IC705-Fusion-P2-SD/IC-705/APPS/SSTV.BIN')[88:95]==b'1.6-lab'
         set_file('#bundleInput',copy)
-        assert pg.input_value('#metaVersion')=='P1.2'
+        assert pg.input_value('#metaVersion')=='P2.2'
         assert pg.input_value('#appVersion')=='1.6-lab'
         shot('editor')
         nav('sd')
@@ -251,23 +251,23 @@ try:
         expect(pg.locator('#cardInfo')).to_contain_text('48 / 48')
         receipt=json.loads(download('save-receipt').read_text())
         assert receipt['Demo'] and receipt['Verified']==48
-        act('post-flash');pg.fill('#observed','Fusion P1')
+        act('post-flash');pg.fill('#observed','Fusion P2')
         boot=json.loads(download('accept').read_text())
-        assert boot['ObservedVersion']=='Fusion P1'
+        assert boot['ObservedVersion']=='Fusion P2'
         confirm_card('stock')
         expect(pg.locator('#switchBoot')).to_contain_text('已停用')
         confirm_card('resume')
         expect(pg.locator('#switchBoot')).to_contain_text('已启用')
         confirm_card('restore')
         expect(pg.locator('#cardInfo')).to_contain_text('0 / 48')
-        record('PASS actual P1 package edit/export/reimport, 48-file simulated install, stock/resume and old-file restore')
+        record('PASS actual P2 package edit/export/reimport, 48-file simulated install, stock/resume and old-file restore')
         nav('monitor')
         act('settings');ready()
         expect(pg.locator('.setting-list tbody tr')).to_have_count(22)
         shot('settings')
         saved=download('accept','stock-settings.json')
         assert json.loads(saved.read_text())['Settings']['Safe']==3
-        act('p1');accept()
+        act('p2');accept()
         act('test');ready()
         pg.wait_for_timeout(3500);shot('monitor')
         for w,h in [(1280,720),(1024,768),(820,900),(412,890)]:

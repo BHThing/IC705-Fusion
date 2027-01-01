@@ -12,6 +12,8 @@
 
 lv_obj_t *ui_freq_create(lv_obj_t *parent, int x, int y);
 void ui_freq_set(lv_obj_t *f, uint32_t hz);
+/* Optional paired numeric faces, with independently coloured radix points. */
+void ui_freq_face(lv_obj_t *o,const lv_font_t *big,const lv_font_t *small,uint32_t accent);
 /* the tuning step, 10 Hz .. 1 MHz; 0 (or under 10 Hz) hides the mark */
 void ui_freq_set_step(lv_obj_t *f, uint32_t step_hz);
 /* how far the MHz digits reach from the left edge, in pixels (a touch

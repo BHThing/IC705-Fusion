@@ -14,7 +14,7 @@ wait 3000
 shot sat_2_sky_up.png
 
 # TRACK on: the receive frequency follows the downlink plus Doppler
-ui touch 442 70
+ui touch 438 21
 wait 3000
 shot sat_3_track.png
 utc 2026-12-16 14:51:00

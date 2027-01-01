@@ -8,6 +8,7 @@
 #include "lib.h"
 #include "menu_ui.h"
 #include "popup.h"
+#include "p2.h"
 #include "radio.h"
 #include "settings.h"
 #include "sleep.h"
@@ -125,10 +126,10 @@ static void on_light(lv_event_t *e)
     if (k == K_AUTO) {
         display_backlight = DISPLAY_AUTO;
     } else {
-        if (pct < 0)                    /* from AUTO: from where it is, to the step */
-            pct = (display_pct(lcd_backlight_level()) + STEP / 2) / STEP * STEP;
-        else
-            pct += k == K_UP ? STEP : -STEP;
+        /* A tap on + must never dim the LCD when leaving auto mode. */
+        if (pct < 0)
+            pct = display_pct(lcd_backlight_level());
+        pct = k == K_UP ? (pct / STEP + 1) * STEP : pct > 0 ? (pct - 1) / STEP * STEP : -STEP;
         if (display_backlight >= 0 && (pct < 0 || pct > 100)) {
             menu_ui_note(pct > 100 ? tr(STR_DISP_BACKLIGHT_AT_100) : tr(STR_DISP_BACKLIGHT_AT_0));
             return;
@@ -641,6 +642,113 @@ static void label(int y, const char *name, uint32_t colour)
     lv_obj_set_pos(ui_text(d.root, &ui_font_semi_14, colour, name), LBL_X, y + 6);
 }
 
+/* The extension menu has a finger-sized front page. The full SET
+ * page, screen saver, theme editor and Morse controls remain available. */
+static struct {
+    int quick;
+    lv_obj_t *level,*bar,*auto_box,*thumb,*lng[2],*palette[2],*mode,*when;
+    int light,pct,lang,theme;
+} q;
+void display_ui_quick(int on){q.quick=!!on;}
+int display_ui_is_quick(void){return q.quick;}
+
+static void quick_action(lv_event_t *e)
+{
+    int which=P2_ID(e);
+    switch(which){
+    case 0:
+        q.quick=0;
+        rebuild();
+        break;
+    case 1:
+    case 2:{
+        int at=which==1?UI_THEME_CLASSIC:UI_THEME_CONTRAST;
+        ui_theme_use(&ui_themes[at]);
+        set_theme(at,0);
+        restyle();
+        break;
+    }
+    case 3:
+        display_backlight=display_backlight<0?display_pct(lcd_backlight_level()):DISPLAY_AUTO;
+        save();
+        break;
+    case 4:
+        menu_ui_close();
+        break;
+    }
+}
+
+static void quick_choice(lv_obj_t *o,int selected)
+{
+    p2_fill(o,selected?F_DEEP:F_TILE,8);
+    p2_edge(o,selected?F_ACC:F_TILE);
+    lv_obj_set_style_text_color(lv_obj_get_child(o,0),ui_c(selected?F_ACC:F_TXT),0);
+}
+
+static void quick_refresh(void)
+{
+    int pct=display_backlight<0?display_pct(lcd_backlight_level()):display_backlight;
+    struct settings s;
+    settings_get(&s);
+    int lng=lang_card_chosen(s.lang_card);
+    if(lng!=q.lang){
+        quick_choice(q.lng[0],!lng);
+        quick_choice(q.lng[1],lng);
+        q.lang=lng;
+        lv_label_set_text(q.when,lng!=p2_zh()?P2("重启后切换语言","Restart to change language"):"");
+    }
+    if(q.theme!=s.theme){
+        quick_choice(q.palette[0],s.theme==UI_THEME_CLASSIC);
+        quick_choice(q.palette[1],s.theme==UI_THEME_CONTRAST);
+        q.theme=s.theme;
+    }
+    if(q.light!=display_backlight||pct!=q.pct){
+        char t[12];
+        int automatic=display_backlight<0;
+        q.light=display_backlight;q.pct=pct;
+        lv_snprintf(t,sizeof t,"%d%%",pct);
+        lv_label_set_text(q.level,t);
+        lv_obj_set_width(q.bar,(pct*119+50)/100);
+        p2_fill(q.auto_box,automatic?F_ACC:F_EDGE,16);
+        lv_obj_set_x(q.thumb,automatic?33:4);
+        lv_label_set_text(q.mode,automatic?P2("开","On"):P2("关","Off"));
+    }
+}
+
+static void quick_build(lv_obj_t *root)
+{
+    lv_obj_t *head=p2_box(root,0,0,480,44,F_TOP,0);
+    p2_box(head,0,43,480,1,F_EDGE,0);
+    p2_icon(p2_button(head,0,0,47,43,F_TOP,0,0,0,on_return,0),&p2_ic_back,0,0,F_TXT);
+    lv_obj_align(p2_label(head,P2("显示与语言","Display & language"),18,F_TXT,0,0),LV_ALIGN_LEFT_MID,52,0);
+    p2_button(head,307,3,77,37,F_BTN,P2("更多","More"),16,F_TXT,quick_action,0);
+    p2_button(head,390,3,83,37,F_DEEP,P2("主屏","Home"),16,F_ACC,quick_action,4);
+    const lv_image_dsc_t *const icon[]={&p2_ic_lang,&p2_ic_contrast,&p2_ic_sun};
+    const char *names[]={P2("界面语言","Language"),P2("显示模式","Theme"),P2("屏幕亮度","Brightness")};
+    for(int i=0;i<3;i++){
+        p2_icon(root,icon[i],-216,73+i*52-136,F_ACC);
+        lv_obj_align(p2_label(root,names[i],16,F_TXT,0,0),LV_ALIGN_TOP_LEFT,45,62+i*52);
+    }
+    q.lng[1]=p2_button(root,148,51,160,44,F_TILE,"简体中文",16,F_TXT,on_lang,1);
+    q.lng[0]=p2_button(root,313,51,160,44,F_TILE,"English",16,F_TXT,on_lang,0);
+    q.palette[0]=p2_button(root,148,103,160,44,F_TILE,P2("深色","Dark"),16,F_TXT,quick_action,1);
+    q.palette[1]=p2_button(root,313,103,160,44,F_TILE,P2("户外高对比","High contrast"),16,F_TXT,quick_action,2);
+    p2_button(root,148,155,48,44,F_BTN,"-",22,F_TXT,on_light,K_DOWN);
+    lv_obj_t *scale=p2_box(root,208,173,119,8,F_EDGE,4);
+    q.bar=p2_box(scale,0,0,1,8,F_ACC,4);
+    q.level=p2_label(root,"",16,F_TXT,133,41);
+    p2_button(root,425,155,48,44,F_BTN,"+",22,F_TXT,on_light,K_UP);
+    lv_obj_t *row=p2_button(root,8,207,465,55,F_TILE,0,0,0,quick_action,3);
+    p2_icon(row,&p2_ic_sense,-216,0,F_ACC);
+    lv_obj_align(p2_label(row,P2("自动亮度","Auto light"),16,F_TXT,0,0),LV_ALIGN_LEFT_MID,37,0);
+    q.auto_box=p2_box(row,394,11,62,33,F_EDGE,16);
+    q.thumb=p2_box(q.auto_box,4,4,25,25,F_TXT,13);
+    q.mode=p2_label(row,"",14,F_SUB,136,0);
+    q.when=p2_label(row,"",14,F_WARM,-2,0);
+    q.lang=q.theme=q.light=q.pct=-2;
+    quick_refresh();
+}
+
 void display_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 {
     int y = top + 6;
@@ -655,6 +763,7 @@ void display_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     d.pwm_shown = d.sensor_shown = ~0u;
     d.theme = 0;
     rebuilding = 0;
+    if(q.quick && !ed){ quick_build(root); return; }
     if (ed) {
         build_editor(root, top);
         return;
@@ -746,6 +855,7 @@ void display_ui_update(void)
 
     if (!d.root)
         return;
+    if(q.quick && !ed){ quick_refresh(); return; }
     if (ed) {
         editor_update();
         return;
@@ -807,6 +917,7 @@ void display_ui_update(void)
 
 void display_ui_closed(void)
 {
+    if(!rebuilding)q.quick=0;
     d.root = 0;
     d.kbd_panel = d.kbd_ta = 0;         /* (deleted with the page) */
     d.theme = 0;

@@ -47,6 +47,8 @@
                                    silence */
 
 struct ysf_stats ysf_stats;
+ysf_picture_cb ysf_picture_tap;
+static int observe;
 
 /* AMBE+2's silence, as DMR sends it (MMDVM's) */
 static const uint8_t SILENCE[9] = { 0xB9, 0xE8, 0x81, 0x52, 0x61, 0x73, 0x00, 0x2A, 0x6B };
@@ -139,7 +141,7 @@ static void on_fich(void)
     const ysf_fich_t *f = &yrx.fich;
     int vd = f->dt == YSF_DT_VD1 || f->dt == YSF_DT_VD2;
 
-    taken = 0;
+    taken = observe = 0;
     ysf_stats.fichs++;
     if (!yrx.fich_ok)
         ysf_stats.fich_bad++;
@@ -160,6 +162,7 @@ static void on_fich(void)
     if (!active && !yrx.fich_ok)        /* late entry only on a FICH that decoded */
         return;
     call_begin();
+    observe = yrx.fich_ok && f->fi == YSF_FI_CC && f->dt == YSF_DT_DFR;
     taken = vd;                         /* VW (IMBE) and data: not played */
 }
 
@@ -178,6 +181,10 @@ static void on_dibit(void *ctx, int d)
         voice(yrx.voice_j);
         break;
     case YSF_RX_FRAME:
+        if (observe && ysf_picture_tap && yrx.dch_n==2)
+            ysf_picture_tap(yrx.fich.fn,yrx.fich.ft,yrx.fich.sc,
+                            yrx.dch_ok[0] && yrx.dch_ok[1],yrx.dch);
+        observe=0;
         if (yrx.voices == 5)            /* the last voice segment: in with the end */
             voice(4);
         call_signs();

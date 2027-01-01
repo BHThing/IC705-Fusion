@@ -5,15 +5,18 @@
 #include "dig_cfg.h"
 #include "heap_room.h"
 #include "kit_page.h"
+#include "kit_launch.h"
 #include "kit_photo.h"
 #include "popup.h"
 #include "kit_radio.h"
 #include "gen_tx_text.h"
 #include "sstv_rx.h"
 #include "sstv_album.h"
+#include "sstv_picker.h"
 #include "sstv_tx.h"
 #include "sstv_ui.h"
 #include "theme.h"
+#include "p2.h"
 #include "lang.h"
 #include "kit_qso.h"
 
@@ -28,12 +31,15 @@
 #define STATUS_Y   224
 #define LEVEL_DB10 600                  /* the bar: -60 dB empty, 0 full */
 #define CONFIRM_MS 3000
+#define PICK_MS    30000
 
 static struct {
     lv_obj_t *root, *freq, *mode, *image, *empty, *state, *vis, *line, *level, *bar, *bar_fill;
     lv_obj_t *name, *note, *status, *save_text, *auto_text, *view_text, *send_text;
-    lv_obj_t *phone_key, *album_key, *panel, *address, *message, *allow, *cancel, *progress;
+    lv_obj_t *phone_key, *album_key, *mode_key, *panel, *address, *message, *allow, *cancel, *progress;
+    struct sstv_picker picker;
     int transfer, long_ok, drop_source;
+    int entry; /* delayed until the first SD scan completes */
     uint32_t tx_seq, tx_hz;
     TickType_t pick_at;
     char requested[13];
@@ -45,8 +51,7 @@ static struct {
     int mode_shown, fill_shown;
     int viewing, sel;                   /* the saved pictures shown; which (0 the newest) */
     TickType_t drop_at;                 /* VIEW pressed once on an unsaved picture */
-    /* SEND (sstv_tx.h): pressed once, the mode picked by MULTI; pressed
-       again, the picture sent; while sending, STOP */
+    /* SEND opens preparation. The mode list and MULTI never start TX. */
     int picking, choice, send_shown, alternate;
     TickType_t sent_at;
 } v;
@@ -78,8 +83,17 @@ static int confirming(void)
 
 static int count(void) { return v.viewing == 2 ? v.s.njpg : v.s.n; }
 
+static void close_modes(void)
+{
+    if (v.picker.active) {
+        sstv_picker_hide(&v.picker);
+        kit_qso_set_busy(sstv_tx_on_air);
+    }
+}
+
 static void unpick(void)
 {
+    close_modes();
     v.picking = v.long_ok = 0;
     sstv_tx_confirm(-1);
 }
@@ -109,7 +123,41 @@ static void leave_view(void)
 
 static int busy(void)
 {
-    return v.transfer || sstv_album_active() || sstv_tx_on_air();
+    return v.transfer || v.picker.active || sstv_album_active() || sstv_tx_on_air();
+}
+
+/* Interaction extends the idle deadline, but cannot revive an expired
+ * choice before the next page update. Never carry a long-frame approval
+ * into or out of a picker, not even if the same row is tapped again. */
+static void mode_activity(void)
+{
+    TickType_t now = xTaskGetTickCount();
+    if (now - v.pick_at < pdMS_TO_TICKS(PICK_MS))
+        v.pick_at = now;
+}
+
+static void mode_finish(int index)
+{
+    if (!v.picker.active)
+        return;
+    close_modes();
+    if (index >= 0 && index < SSTV_TX_MODES && index != v.choice) {
+        v.choice = index;
+        v.alternate = 0;
+    }
+    mode_activity();
+}
+
+static void on_modes(lv_event_t *e)
+{
+    (void)e;
+    if (!v.picking || busy())
+        return;
+    v.long_ok = 0;
+    sstv_tx_confirm(-1);
+    mode_activity();
+    sstv_picker_show(&v.picker, v.choice, v.alternate);
+    kit_qso_set_busy(busy);
 }
 
 static void on_save(lv_event_t *e)
@@ -236,10 +284,7 @@ static void on_view(lv_event_t *e)
 static void on_album(lv_event_t *e)
 {
     (void)e;
-    if (v.picking)
-        sstv_ui_dial(1);
-    else
-        browse(SSTV_ALBUM_PHONE, 0);
+    browse(SSTV_ALBUM_PHONE, 0);
 }
 
 static void cancel_transfer(lv_event_t *e)
@@ -270,11 +315,7 @@ static void on_accept(lv_event_t *e)
 static void on_phone(lv_event_t *e)
 {
     (void)e;
-    if (v.picking) {
-        sstv_ui_dial(-1);
-        return;
-    }
-    if (busy())
+    if (v.picking || busy())
         return;
     sstv_rx_status(&v.s);
     if (!v.s.open || v.s.no_mem || v.s.state == SSTV_S_RX || v.s.busy) {
@@ -326,7 +367,7 @@ static void on_send(lv_event_t *e)
         sstv_tx_stop();
         return;
     }
-    if (v.transfer)
+    if (v.transfer || v.picker.active || sstv_album_active())
         return;
     sstv_rx_status(&v.s);
     if (!v.s.has || v.s.busy || v.s.state == SSTV_S_RX ||
@@ -354,7 +395,7 @@ static void on_send(lv_event_t *e)
     }
     struct kit_rx rx = rx_now();
     if (v.tx_seq != v.s.seq || v.tx_hz != rx.hz || !sstv_tx_mode_ok(rx.mode) ||
-        xTaskGetTickCount() - v.pick_at >= pdMS_TO_TICKS(30000)) {
+        xTaskGetTickCount() - v.pick_at >= pdMS_TO_TICKS(PICK_MS)) {
         unpick();
         kit_note(tr(STR_SSTV_TX_CHANGED));
         return;
@@ -410,7 +451,17 @@ static void send_key(void)
     if (k == v.send_shown)
         return;
     v.send_shown = k;
-    lv_obj_set_style_text_font(v.send_text, k == 1 || k == 3 ? &ui_font_bold_16 : &ui_font_semi_12, 0);
+    p2_fill(lv_obj_get_parent(v.send_text), k==3||k==4?0x462526:k==1||k==2?0x503819:F_BTN,7);
+    if (v.picking) {
+        lv_obj_add_flag(lv_obj_get_parent(v.phone_key), LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(lv_obj_get_parent(v.album_key), LV_OBJ_FLAG_HIDDEN);
+        lv_obj_remove_flag(v.mode_key, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_add_flag(v.mode_key, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_remove_flag(lv_obj_get_parent(v.phone_key), LV_OBJ_FLAG_HIDDEN);
+        lv_obj_remove_flag(lv_obj_get_parent(v.album_key), LV_OBJ_FLAG_HIDDEN);
+    }
+    lv_obj_set_style_text_font(v.send_text, k == 1 || k == 3 ? &p2_f16 : &ui_font_semi_12, 0);
     if (k >= 10) {
         char label[22];
         lv_snprintf(label, sizeof label, "TOT\n%d min", k - 10);
@@ -434,7 +485,7 @@ static lv_obj_t *key(int y, int h, lv_event_cb_t cb)
 {
     lv_obj_t *k = ui_box(v.root, KEYS_X, y, KEY_W, h);
 
-    ui_tile_style(k, cb ? UI_TILE_NORMAL : UI_TILE_OFF);
+    p2_fill(k,cb?F_BTN:F_TILE,7);
     if (cb) {
         lv_obj_set_style_bg_color(k, ui_c(UI_PRESSED), LV_STATE_PRESSED);
         lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
@@ -463,11 +514,11 @@ static void on_log(lv_event_t *e)
 static lv_obj_t *button(lv_obj_t *parent, int x, int y, int w, int h, lv_event_cb_t cb, const char *text)
 {
     lv_obj_t *box = ui_box(parent, x, y, w, h);
-    ui_tile_style(box, UI_TILE_NORMAL);
+    p2_fill(box,F_DEEP,7);
     lv_obj_add_flag(box, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_style_bg_color(box, ui_c(UI_PRESSED), LV_STATE_PRESSED);
     lv_obj_add_event_cb(box, cb, LV_EVENT_CLICKED, 0);
-    lv_obj_t *label = ui_text(box, &ui_font_semi_14, UI_CYAN, text);
+    lv_obj_t *label = ui_text(box, &p2_f14, UI_CYAN, text);
     lv_obj_center(label);
     return label;
 }
@@ -476,12 +527,16 @@ static void build_phone(lv_obj_t *root)
 {
     lv_obj_t *p = v.panel = ui_box(root, 0, 0, LV_HOR_RES, LV_VER_RES - KIT_PAGE_TOP);
     lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_HIDDEN);
-    ui_panel_style(p, 0, UI_PANEL, UI_PANEL, UI_EDGE);
-    lv_obj_t *l = ui_text(p, &ui_font_bold_18, UI_CYAN, "ST-4001A / ST-4001I");
-    lv_obj_align(l, LV_ALIGN_TOP_MID, 0, 12);
-    v.address = ui_text(p, &ui_font_bold_18, UI_FG, "");
-    lv_obj_align(v.address, LV_ALIGN_TOP_MID, 0, 43);
-    v.message = ui_text(p, &ui_font_semi_14, UI_FG, "");
+    p2_fill(p,F_BG,0);
+    p2_box(p,0,0,480,38,F_TOP,0);
+    p2_box(p,0,37,480,1,F_EDGE,0);
+    p2_box(p,15,45,450,103,F_TILE,10);
+    p2_icon(p2_box(p,7,0,44,37,F_TOP,0),&p2_ic_phone,0,0,F_ACC);
+    lv_obj_t *l = ui_text(p, &p2_f18, UI_CYAN, "ST-4001A / ST-4001I");
+    lv_obj_align(l, LV_ALIGN_TOP_MID, 0, 7);
+    v.address = ui_text(p, &p2_f22, F_TXT, "");
+    lv_obj_align(v.address, LV_ALIGN_TOP_MID, 0, 49);
+    v.message = ui_text(p, &p2_f14, UI_FG, "");
     lv_obj_set_width(v.message, 415);
     lv_label_set_long_mode(v.message, LV_LABEL_LONG_WRAP);
     lv_obj_set_style_text_align(v.message, LV_TEXT_ALIGN_CENTER, 0);
@@ -492,8 +547,12 @@ static void build_phone(lv_obj_t *root)
     ui_panel_style(v.progress, 2, UI_CYAN, UI_CYAN, UI_CYAN);
     l = ui_text(p, &ui_font_semi_12, UI_DIM, tr(STR_SSTV_PHONE_TRUST));
     lv_obj_align(l, LV_ALIGN_TOP_MID, 0, 153);
-    v.cancel = button(p, 60, 184, 164, 40, cancel_transfer, tr(STR_SSTV_PHONE_CANCEL));
-    v.allow = button(p, 256, 184, 164, 40, on_accept, tr(STR_SSTV_PHONE_ACCEPT));
+    v.cancel = button(p, 17, 183, 205, 48, cancel_transfer, tr(STR_SSTV_PHONE_CANCEL));
+    v.allow = button(p, 232, 183, 230, 48, on_accept, tr(STR_SSTV_PHONE_ACCEPT));
+    p2_fill(lv_obj_get_parent(v.cancel),F_BTN,8);
+    lv_obj_set_style_text_color(v.cancel,ui_c(F_TXT),0);
+    p2_fill(lv_obj_get_parent(v.allow),F_ACC,8);
+    lv_obj_set_style_text_color(v.allow,ui_c(F_INK),0);
     lv_obj_add_flag(lv_obj_get_parent(v.allow), LV_OBJ_FLAG_HIDDEN);
 }
 
@@ -582,11 +641,11 @@ void sstv_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     v.mode_shown = v.fill_shown = -1;
     v.seq = 0xFFFFFFFFu;
     /* the frequency on the title's line, left of the page's name (as CW's) */
-    v.freq = text_at(&ui_font_bold_16, UI_FG, 8, 2);
-    v.mode = text_at(&ui_font_bold_16, UI_GREEN, 92, 2);
+    v.freq = text_at(&p2_f16, UI_FG, 8, 2);
+    v.mode = text_at(&p2_f16, UI_GREEN, 92, 2);
     frame = ui_box(root, PIC_X - 2, PIC_Y - 2, PIC_W + 4, PIC_H + 4);
-    ui_panel_style(frame, 0, UI_PANEL, UI_PANEL, UI_EDGE);
-    v.empty = ui_text(frame, &ui_font_semi_14, UI_DIM, "");
+    p2_fill(frame,F_TILE,7);p2_edge(frame,F_EDGE);
+    v.empty = ui_text(frame, &p2_f14, UI_DIM, "");
     lv_obj_set_width(v.empty, PIC_W - 16);    /* a long note wraps inside the frame */
     lv_label_set_long_mode(v.empty, LV_LABEL_LONG_WRAP);
     lv_obj_set_style_text_align(v.empty, LV_TEXT_ALIGN_CENTER, 0);
@@ -595,10 +654,10 @@ void sstv_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_obj_set_pos(v.image, PIC_X, PIC_Y);
     lv_obj_add_flag(v.image, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(v.image, on_picture, LV_EVENT_CLICKED, 0);
-    v.state = text_at(&ui_font_bold_18, UI_DIM, INFO_X, 24);
-    v.vis = text_at(&ui_font_semi_14, UI_FG, INFO_X, 48);
-    v.line = text_at(&ui_font_semi_14, UI_FG, INFO_X, 66);
-    v.level = text_at(&ui_font_semi_14, UI_FG, INFO_X, 84);
+    v.state = text_at(&p2_f18, UI_DIM, INFO_X, 24);
+    v.vis = text_at(&p2_f14, UI_FG, INFO_X, 48);
+    v.line = text_at(&p2_f14, UI_FG, INFO_X, 66);
+    v.level = text_at(&p2_f14, UI_FG, INFO_X, 84);
     v.bar = ui_box(root, INFO_X, 103, INFO_W, 8);
     lv_obj_set_style_bg_opa(v.bar, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(v.bar, ui_c(UI_EDGE_DIM), 0);
@@ -607,53 +666,64 @@ void sstv_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_obj_set_style_bg_opa(v.bar_fill, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(v.bar_fill, ui_c(UI_GREEN), 0);
     lv_obj_set_style_radius(v.bar_fill, 2, 0);
-    v.name = text_at(&ui_font_semi_14, UI_CYAN, INFO_X, 116);
+    v.name = text_at(&p2_f14, UI_CYAN, INFO_X, 116);
     v.note = text_at(&ui_font_semi_12, UI_DIM, INFO_X, 136);
     lv_label_set_long_mode(v.note, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(v.note, INFO_W);
     lv_obj_set_height(v.note, 20);
     v.phone_key = button(root, INFO_X, 158, INFO_W, 29, on_phone, tr(STR_SSTV_PHONE));
     v.album_key = button(root, INFO_X, 190, INFO_W, 29, on_album, "");
+    v.mode_key = ui_box(root, INFO_X, 158, INFO_W, 61);
+    p2_fill(v.mode_key,F_ACC,8);
+    lv_obj_add_flag(v.mode_key, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_style_bg_color(v.mode_key, ui_c(UI_PRESSED), LV_STATE_PRESSED);
+    lv_obj_add_event_cb(v.mode_key, on_modes, LV_EVENT_CLICKED, 0);
+    lv_obj_align(ui_text(v.mode_key, &p2_f16, F_INK, tr(STR_SSTV_MODE_SELECT)), LV_ALIGN_CENTER, -9, 0);
+    lv_obj_align(ui_text(v.mode_key, &p2_f14, F_INK, "▼"), LV_ALIGN_RIGHT_MID, -13, 0);
     v.status = text_at(&ui_font_semi_12, UI_DIM, 8, STATUS_Y);
     lv_label_set_long_mode(v.status, LV_LABEL_LONG_DOT);
     lv_obj_set_width(v.status, KEYS_X - 12);
 
     k = key(24, 32, on_save);
-    v.save_text = ui_text(k, &ui_font_bold_16, UI_FG, tr(STR_SSTV_SAVE));
+    v.save_text = ui_text(k, &p2_f16, UI_FG, tr(STR_SSTV_SAVE));
     lv_obj_center(v.save_text);
     k = key(60, 36, on_auto);
     l = ui_text(k, &ui_font_semi_12, UI_DIM, tr(STR_SSTV_AUTO_SAVE));
     lv_obj_align(l, LV_ALIGN_TOP_MID, 0, 1);
-    v.auto_text = ui_text(k, &ui_font_bold_16, UI_FG, "");
+    v.auto_text = ui_text(k, &p2_f16, UI_FG, "");
     lv_obj_align(v.auto_text, LV_ALIGN_BOTTOM_MID, 0, -1);
     k = key(100, 30, on_clear);
-    lv_obj_center(ui_text(k, &ui_font_bold_16, UI_FG, tr(STR_SSTV_CLEAR)));
+    lv_obj_center(ui_text(k, &p2_f16, UI_FG, tr(STR_SSTV_CLEAR)));
     k = key(134, 32, on_view);
-    v.view_text = ui_text(k, &ui_font_bold_16, UI_FG, tr(STR_SSTV_VIEW));
+    v.view_text = ui_text(k, &p2_f16, UI_FG, tr(STR_SSTV_VIEW));
     lv_obj_center(v.view_text);
     k = key(172, 32, on_send);          /* SEND: explicit local confirmation only */
     v.send_text = ui_text(k, &ui_font_semi_12, UI_FAINT, "");
     lv_obj_set_style_text_align(v.send_text, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_center(v.send_text);
     v.send_shown = -1;
-    ui_return_icon(key(208, UI_POPUP_RETURN_H, on_return));
+    p2_icon(key(208, UI_POPUP_RETURN_H, on_return),&p2_ic_back,0,0,F_TXT);
     /* LOG on the title bar's right, clear of the SAVE/SEND keys below */
     k = ui_box(root, LV_HOR_RES - 58, 1, 54, KIT_PAGE_BAR - 2);
-    ui_tile_style(k, UI_TILE_NORMAL);
+    p2_fill(k,F_BTN,5);
     lv_obj_set_style_bg_color(k, ui_c(UI_PRESSED), LV_STATE_PRESSED);
     lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(k, on_log, LV_EVENT_CLICKED, 0);
-    lv_obj_center(ui_text(k, &ui_font_bold_16, UI_FG, tr(STR_QSO_LOG)));
+    lv_obj_center(ui_text(k, &p2_f16, UI_FG, tr(STR_QSO_LOG)));
     k = ui_box(root, LV_HOR_RES-137, 1, 75, KIT_PAGE_BAR-2);
-    ui_tile_style(k, UI_TILE_NORMAL);
+    p2_fill(k,F_BTN,5);
     lv_obj_set_style_bg_color(k, ui_c(UI_PRESSED), LV_STATE_PRESSED);
     lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(k, on_gallery, LV_EVENT_CLICKED, 0);
-    lv_obj_center(ui_text(k, &ui_font_semi_14, UI_CYAN, tr(STR_SSTV_GAL_OPEN)));
+    lv_obj_center(ui_text(k, &p2_f14, UI_CYAN, tr(STR_SSTV_GAL_OPEN)));
     build_phone(page);
     sstv_album_build(page, album_finish);
+    sstv_picker_build(&v.picker, page, mode_finish, mode_activity);
     kit_qso_set_busy(sstv_tx_on_air);   /* never over the stop key, also before it is on the air */
 
+    const char *arg = kit_launch_arg("view");
+    v.entry = !arg ? 0 : !strcmp(arg,"phone") ? 1 :
+        (!strcmp(arg,"album") || !strcmp(arg,"send")) ? 2 : 0;
     sstv_rx_on(1);                      /* the task the first time; decoding while open */
     sstv_rx_ask(SSTV_J_LOOK, 0);
 }
@@ -738,6 +808,14 @@ void sstv_ui_update(void)
     if (!v.root)
         return;
     sstv_rx_status(&v.s);
+    /* Deep links share the ordinary controls and guards. In particular
+     * "send" opens the picture picker. It never arms the modulator. */
+    if (v.entry && v.s.on && v.s.open && v.s.looked && !v.s.busy) {
+        int entry = v.entry;
+        v.entry = 0;
+        if (entry == 1) on_phone(0);
+        else on_gallery(0);
+    }
     if (v.transfer) {
         phone_status();
         return;
@@ -757,7 +835,7 @@ void sstv_ui_update(void)
         v.tx_hz != rx_now().hz || !sstv_tx_mode_ok(rx_now().mode) || v.s.busy)) {
         unpick();
         kit_note(tr(STR_SSTV_TX_CHANGED));
-    } else if (v.picking && xTaskGetTickCount() - v.pick_at >= pdMS_TO_TICKS(30000)) {
+    } else if (v.picking && xTaskGetTickCount() - v.pick_at >= pdMS_TO_TICKS(PICK_MS)) {
         unpick();
         kit_note(tr(STR_SSTV_TX_EXPIRED));
     }
@@ -842,9 +920,8 @@ void sstv_ui_update(void)
     set_text(v.auto_text, sstv_rx_auto_on() ? tr(STR_SSTV_ON) : tr(STR_SSTV_OFF));
     set_colour(v.auto_text, sstv_rx_auto_on() ? UI_CYAN : UI_DIM);
     set_text(v.view_text, v.viewing == 1 ? tr(STR_SSTV_LIVE) : tr(STR_SSTV_RX_GALLERY));
-    set_text(v.phone_key, v.picking ? tr(STR_SSTV_MODE_PREV) : tr(STR_SSTV_PHONE));
     lv_snprintf(t, sizeof t, tr(STR_SSTV_GALLERY), v.s.njpg);
-    set_text(v.album_key, v.picking ? tr(STR_SSTV_MODE_NEXT) : v.viewing == 2 ? tr(STR_SSTV_LIVE) : t);
+    set_text(v.album_key, v.viewing == 2 ? tr(STR_SSTV_LIVE) : t);
     set_colour(v.view_text, !v.picking && (v.viewing == 1 || (v.s.open && st != SSTV_S_RX)) ? UI_FG : UI_DIM);
 
     problem = radio_problem();
@@ -893,6 +970,11 @@ void sstv_ui_dial(int steps)
         sstv_album_turn(steps);
         return;
     }
+    if (v.root && v.picker.active) {
+        if (steps)
+            sstv_picker_turn(&v.picker, steps);
+        return;
+    }
     if (!v.root || busy() || !steps)
         return;
     if (v.picking) {
@@ -924,6 +1006,10 @@ int sstv_ui_back(void)
         sstv_tx_stop();
         return 1;
     }
+    if (v.root && v.picker.active) {
+        mode_finish(-1);
+        return 1;
+    }
     if (v.root && v.picking) {
         unpick();                  /* nothing sent */
         return 1;
@@ -939,6 +1025,7 @@ void sstv_ui_closed(void)
     sstv_album_close();
     sstv_tx_stop();                     /* no sending with the page gone */
     kit_photo_cancel();
+    v.picker.active = 0;                /* kit_page_close has already deleted the whole tree */
     unpick();
     v.root = 0;
     v.px = 0;

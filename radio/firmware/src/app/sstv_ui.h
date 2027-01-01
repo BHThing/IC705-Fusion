@@ -1,9 +1,7 @@
-/* The SSTV page (sstv_ui.c), for MENU's DIGITAL list. While it is
- * open the radio decodes Martin M1 / M2, Scottie S1 / S2 / DX, Robot 36 /
- * 72 and PD50..PD290 pictures from the receive audio (sstv_rx.h); the
- * formats are not yet checked on a real signal, and the page says so. A
- * PD picture is scaled into the 320-wide picture (PD120: 320 x 248, "Line
- * n of 248"); a Robot picture is 320 x 240.
+/* The SSTV card page (sstv_ui.c) for MENU's DIGITAL list. The receive
+ * decoder identifies the 28 profiles in sstv_profiles.h by VIS. The
+ * operator can also pick stored phone JPGs and received BMPs. Real
+ * phone, touch panel and over-the-air testing is still pending.
  *
  *   14.230.00 USB               SSTV
  *   +----------------------+  RECEIVING                  [  SAVE   ]
@@ -16,18 +14,16 @@
  *                             TX locked (bench check first)
  *   the squelch, the mode, or what is going on
  *
- * SAVE writes the picture to \IC-705\SSTV\SSTVnnnn.BMP (sstv_pic.h has
- * the format); AUTO SAVE does so at each picture's end; CLEAR blanks it
- * and the decoder looks anew. VIEW shows the saved pictures, the newest
- * first (an unsaved picture is dropped: VIEW twice); MULTI or a touch on
- * the picture steps to the next, VIEW (or EXIT) is back to receiving.
- * MULTI does nothing else: the decoder has no slant or tuning knob.
+ * SAVE writes to \SHACKBOX\SSTV\SSTVnnnn.BMP. AUTO SAVE writes a
+ * completed picture. The gallery supports preview, use and deletion.
+ * MULTI or a touch on the picture steps through the selected album.
  * SEND (sstv_tx.h; locked until its bench check, the key says so): the
  * picture on the page, received or VIEWed from the card, sent as SSTV.
- * The first press picks: MULTI turns through the modes (Robot 36 to
- * Martin M1, the status line says which and how long), EXIT drops it;
- * the second sends one picture in USB at the dial (the tones at dial +
- * 1100..2300 Hz); a press while sending (or closing the page) stops it. */
+ * The first press prepares a single picture. SELECT MODE opens a
+ * scrollable list. Scroll by touch or MULTI and tap a row to return.
+ * EXIT cancels the list first, then preparation. A separate SEND is
+ * required in USB, with one more confirmation for a long frame.
+ * A press while sending (or closing the page) stops it. */
 #ifndef SSTV_UI_H
 #define SSTV_UI_H
 
@@ -36,7 +32,7 @@
 void sstv_ui_build(lv_obj_t *root, int top, void (*exit)(void));
 void sstv_ui_update(void);              /* often, while the page is open */
 void sstv_ui_closed(void);              /* the page's @root deleted: decoding stops */
-void sstv_ui_dial(int steps);           /* MULTI turned: the next saved picture, when viewing */
-int sstv_ui_back(void);                 /* EXIT: 1 if it left the saved pictures */
+void sstv_ui_dial(int steps);           /* pictures, mode shortcut or scroll the list */
+int sstv_ui_back(void);                 /* EXIT: 1 when consumed by the page */
 
 #endif

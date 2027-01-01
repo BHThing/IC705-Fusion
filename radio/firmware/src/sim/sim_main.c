@@ -68,6 +68,10 @@
 #include "pic.h"
 #include "radio_region.h"
 #include "radio_ui.h"
+#include "p2.h"
+#include "p2_band.h"
+#include "ysf.h"
+#include "fat.h"
 #include "rec.h"
 #include "replay.h"
 #include "rpt_file.h"
@@ -154,7 +158,7 @@ static void card_ready(void)
     txfreq_load(&s);
     cp_tune_load(&s, 0);
     tx_guard_set_bcl(tx_guard_bcl_of(s.bcl_on));
-    tx_enable_remember(&s);             /* Transmit as left, last, as main.c */
+    if (!getenv("FUSION_BOOT")) tx_enable_remember(&s);  /* cold Fusion boot stays RX */
     dvmode_ui_load(&s);
     /* the FPGA's files as main.c reads them (SET > Function > FPGA): the
      * simulator starts on stock's; script "fpga ours" as if on Open705's */
@@ -170,6 +174,7 @@ static void card_ready(void)
     }
     call_log_load();
     memory_load();
+    p2_bank_init();
     mpad_load();
     dtmf_load();
 }
@@ -252,7 +257,8 @@ static void inputs(void)
     while (ui_inject_get(&e)) {
         if (display_ui_input(&e))
             continue;
-        radio_ui_input(&e);
+        if (!p2_start_input(&e))
+            radio_ui_input(&e);
         if (e.type == INPUT_TOUCH)
             lv_port_touch(e.id != TOUCH_UP, e.x, e.y);
     }
@@ -505,6 +511,64 @@ int sim_command(char *line)
             return -1;
         }
         sim_step();
+        return 0;
+    }
+    if (same_text(argv[0],"p2state") && argc==1) {
+        printf("Fusion boot=%d off=%d TX=%d %u %s FT=%d meters=%d\n",
+               p2_start_active(),p2_start_off(),tx_guard_enabled(),radio.hz,
+               p2_mode_name(radio.mode),ft8_rx_mode(),p2_meters_active());
+        return 0;
+    }
+    if (same_text(argv[0],"p2line") && argc>=5) {
+        extern void sim_ft_line(const struct ft8_line *);
+        struct ft8_line l = {0};
+        l.mode = ft8_rx_mode();
+        l.slot_s = (uint32_t)atoi(argv[1]);
+        l.hz = (uint16_t)atoi(argv[2]);
+        l.snr_db = (int16_t)atoi(argv[3]);
+        l.dial_hz = radio.hz;
+        for(int i=4;i<argc;i++) {
+            size_t used=strlen(l.text);
+            if(used+strlen(argv[i])+2>sizeof l.text)return -1;
+            snprintf(l.text+used,sizeof l.text-used,"%s%s",i==4?"":" ",argv[i]);
+        }
+        sim_ft_line(&l);
+        return 0;
+    }
+    if (same_text(argv[0],"p2air") && argc>=2) {
+        /* Synthetic Data FR after FICH and DCH validation. RAM FAT only. */
+        if (argc==2 && same_text(argv[1],"report")) {
+            struct pic_status ps;
+            pic_status(&ps);
+            printf("C4FM RX %d, bytes %u/%u, saved %u %s, bad %u, err %d\n",
+                   ps.air_on,ps.air_bytes,ps.air_total,ps.air_good,ps.air_name,ps.air_bad,ps.air_error);
+            printf("PICTURE view %d %s %dx%d, %s\n",ps.view,ps.view_name,ps.pic_w,ps.pic_h,ps.note);
+        } else if (argc==6 && ysf_picture_tap && strlen(argv[5])==80) {
+            uint8_t dch[2][20];
+            for(int i=0;i<40;i++) {
+                char hex[3]={argv[5][i*2],argv[5][i*2+1],0};
+                dch[i/20][i%20]=(uint8_t)strtoul(hex,0,16);
+            }
+            ysf_picture_tap(atoi(argv[1]),atoi(argv[2]),atoi(argv[3]),atoi(argv[4]),dch);
+            pic_poll();
+        } else return -1;
+        return 0;
+    }
+    if (same_text(argv[0], "p2bank") && argc >= 2) {
+        if (same_text(argv[1],"save"))p2_bank_flush();
+        else if (same_text(argv[1],"reload"))p2_bank_init();
+        else if (same_text(argv[1],"truncate") && argc==3) {
+            uint32_t dir,word=1234;
+            if(sdp_new_dir(SDP_CONFIG,&dir) ||
+               fat_done(fat_write(dir,argv[2][0]=='A'?SDP_FUSION_REG_A:SDP_FUSION_REG_B,
+                                  (uint8_t*)&word,sizeof word,0x5d9d,0)))return -1;
+        }
+        else if (same_text(argv[1],"get") && argc==4) {
+            struct p2_slot s;
+            int k=atoi(argv[2]),j=atoi(argv[3]);
+            if (p2_bank_get(k,j,&s))printf("register %d/%d = %u %u, active %d\n",k,j,s.hz,s.mode,p2_bank_slot(k));
+            else printf("register %d/%d empty\n",k,j);
+        } else return -1;
         return 0;
     }
     if (same_text(argv[0], "card") && argc == 2) {    /* card gone: no write taken; card back */
@@ -808,6 +872,10 @@ int main(int argc, char **argv)
     radio_ui_create();
     radio_ui_show();
     splash_poll();                      /* as main.c: the start screen over the first frame */
+    if (getenv("FUSION_BOOT")) {
+        tx_guard_set_enabled(0);
+        p2_start_open(!strcmp(getenv("FUSION_BOOT"), "en"));
+    }
     lv_refr_now(0);
     splash_lit();
     /* the other tasks, the radio where it was left */

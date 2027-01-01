@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""IC-705 Fusion P1 业余卫星接收资料准备工具。只在电脑上生成文件。
+"""IC-705 Fusion P2 业余卫星接收资料准备工具。只在电脑上生成文件。
 可选 AMSAT 或 CelesTrak，亦可离线检查本地 TLE 文件。不会访问电台或上传位置。
 """
 from __future__ import annotations
@@ -56,7 +56,7 @@ class Element:
 
 
 def fetch(source):
-    request = Request(URLS[source], headers={"User-Agent": "IC705-Fusion-P1/1.0 (ham satellite data)",
+    request = Request(URLS[source], headers={"User-Agent": "IC705-Fusion-P2/1.0 (ham satellite data)",
                                             "Accept": "text/plain", "Accept-Encoding": "identity"})
     with build_opener(DirectHTTPS).open(request, timeout=20) as res:
         if res.status != 200 or res.geturl() != URLS[source]:
@@ -89,7 +89,7 @@ def sample_path():
 
 
 def channels(raw, selected):
-    """Use sat_list.c's input grammar, limited to the P1 receiver's tuning bands."""
+    """Use sat_list.c's input grammar, limited to the P2 receiver's tuning bands."""
     items = []
     for no, row in enumerate(raw.decode("utf-8-sig").splitlines(), 1):
         row = row.strip()
@@ -225,7 +225,7 @@ def prepare(tle, items, now, source):
     data = []
     used = set()
     report = [
-        "IC-705 Fusion P1　接收资料核对",
+        "IC-705 Fusion P2　接收资料核对",
         f"检查时间　{now:%Y-%m-%d %H:%M:%S} UTC",
         f"星历来源　{source}",
         "仅为接收示例。卫星状态和下行频率需向运营方核对。保持发射关闭。",

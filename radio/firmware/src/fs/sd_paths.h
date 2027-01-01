@@ -9,6 +9,11 @@
 
 #include <stdint.h>
 
+#define SDP_FUSION_REG_A "P2BANDA.BIN"
+#define SDP_FUSION_REG_B "P2BANDB.BIN"
+#define SDP_PIC_YSF_FMT  "YS%06u.JPG"     /* complete, checked C4FM pictures */
+#define SDP_PIC_YSF_TMP  "YS%06u.TMP"     /* renamed only after readback */
+
 #define SDP_OLD_HOME "IC-705"           /* \IC-705: the programs, the settings, what tools put there */
 
 /* "\IC-705" and "\IC-705\NAME", for the screen and the log */

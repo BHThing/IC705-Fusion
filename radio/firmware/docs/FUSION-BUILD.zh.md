@@ -1,14 +1,14 @@
-# Fusion P1 构建和验收
+# Fusion P2 构建和验收
 
-目的为生成一份供**已有相应 ShackBox SD 启动环境**更新的文件夹及 ZIP。全部自动测试使用本机文件、模拟卡、回环接口或模拟器，不连接电台。更新与回退操作见 [使用指南](FUSION-P1.zh.md)。
+目的为生成一份供**已有相应 ShackBox SD 启动环境**更新的文件夹及 ZIP。全部自动测试使用本机文件、模拟卡、回环接口或模拟器，不连接电台。更新与回退操作见 [使用指南](FUSION-P2.zh.md)。
 
 ## 1　获取对应版本的源文件
 
-在 [IC705-Fusion](https://github.com/BHThing/IC705-Fusion) 选择 `p1` 标签，下载源码后进入 `radio/`。如已解压独立固件源码包，直接进入含 `Cargo.toml` 和 `firmware/` 的目录。本文的命令均从这里执行，构建应使用全新的目录。请保留语言表行尾的空格。
+在 [IC705-Fusion](https://github.com/BHThing/IC705-Fusion) 选择 `p2` 标签，下载源码后进入 `radio/`。如已解压独立固件源码包，直接进入含 `Cargo.toml` 和 `firmware/` 的目录。本文的命令均从这里执行，构建应使用全新的目录。请保留语言表行尾的空格。
 
 源码包含 [codec2 1.3.0](https://github.com/drowe67/codec2/tree/78bad410515690eac071865dd564f1cf1c44f8db) 的未修改源码及 LGPL 许可。其他依赖在首次编译时取得。仅面向现有 SD 启动环境，不需要原厂固件或引导安装工具。上游独立工具用到的合成证书测试文件不随包提供，测试脚本保留在 `tools/shackbox-tq8/testdata/`，不影响本固件构建。
 
-发行包 `IC705-Fusion-P1-SD.zip` 的 SHA-256 为 `ba928f845760e6b84f5dec4d7868c7dcad91d9ee62f5197da03cae267319fee6`。压缩包名称和目录名均需与原版一致，文件时间和链接顺序也可能影响比对结果。
+发行包 `IC705-Fusion-P2-SD.zip` 的 SHA-256 为 `cb5dadd2365112241b30c30aa26676c43300ac82b6c0c361e83b85dadb3e33e5`。压缩包名称和目录名均需与原版一致，文件时间和链接顺序也可能影响比对结果。
 
 ## 2　工具和版本
 
@@ -30,17 +30,23 @@
 rustup toolchain install 1.97.0 --profile minimal
 export RUSTUP_TOOLCHAIN=1.97.0
 rustup target add armv7a-none-eabihf
-python3 -m venv ../p1-env
-. ../p1-env/bin/activate
+python3 -m venv ../p2-env
+. ../p2-env/bin/activate
 python3 -m pip install Pillow==13.0.0 fonttools==4.61.1 numpy==2.3.5
 arm-none-eabi-gcc --version
 export FONT=/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc
-export DIST="$PWD/../IC705-Fusion-P1-SD"
+export DIST="$PWD/../IC705-Fusion-P2-SD"
 python3 firmware/tools/build_fusion.py --font "$FONT" -j3 --out "$DIST" --zip
 python3 "$DIST/fusion_sd.py" verify
 ```
 
 脚本依次编译 Rust 静态库、ARM 主程序和 42 个卡上应用、SHARC 程序，再验证语言表、字形和文件头，写入 SHA-256 清单并校验 ZIP。`--stage-only` 仅适于已确认所有目标都是当前版本时重新打包。`BOOT.BIN` 是 SD 卡程序。构建脚本不读取任何 Icom 包，不生成设备更新文件。
+
+### 固定版本与重建对比
+
+本次发布的 `IC705-Fusion-P2-SD.zip` 文件 SHA-256 为 `cb5dadd2365112241b30c30aa26676c43300ac82b6c0c361e83b85dadb3e33e5`。请保持输出目录名为 `IC705-Fusion-P2-SD`，因为目录名也会写入 ZIP。运行 `sha256sum "$DIST.zip"` 可比对压缩包。解压后执行 `python3 "$DIST/fusion_sd.py" verify` 可核验其中的 48 个卡文件。
+
+`firmware/src/gui/p2_lvgl.order` 固定 LVGL v9.2.2 的 311 个 C 源文件的链接顺序。不同文件系统返回的目录顺序可能相反，导致主程序及 ALE、MAP、NWRSAME、WEFAX、XARA 的地址和校验值不同。构建时检查目录中的源码集合。更新 LVGL 后请重新评估清单、内存和界面测试。不同版本的编译器和压缩库也可能影响产物。保留以上版本后，单独清空并重建所有编译产物，在两处独立目录得到的 ZIP 字节相同。
 
 完整构建还会调用 `firmware/tools/test_fusion_arm.py`。它核验 44 个 ARM 文件、实际链接符号、打包前后的载荷与发射标志，确保手机接收服务和单图发射扩展仅在 SSTV 内，并确认 WEATHER 与 PROP 没有发射标志。
 
@@ -51,14 +57,9 @@ python3 "$DIST/fusion_sd.py" verify
 
 共用界面只保留 `ui/lang/en.txt` 和 `ui/lang/zh.txt`。独立应用把自己的中英文提示直接编入程序。`apps.txt` 决定主程序和应用的词条范围。上游历史记录中的其他语言和测试选项不适用于这个版本。内置 English，SD 加载简体中文，保留所有机型地区限制。启动时两遍解析都核验语言名和假名，拒绝旧版其他语言文件。这个检查仅针对界面语言表，用户收到的文字和图片保持原样。
 
-在 `firmware/src` 运行 `make fusion-language` 可重现下表。未精简的同一版完整中文文件为 144,914 字节。构建脚本逐项核对后省去与内置英文完全相同的 300 条，最终 `LANG.TXT` 为 139,642 字节。3,681 条覆盖项配合英文回退，保留 3,981 条词义。中文字体仅包含所需 854 个补充字符，12、14、16、18 像素，2 位灰度，`LANG.FNT` 为 222,008 字节。完整表保存在源码中。
+在 `firmware/src` 运行 `make fusion-language` 可复核。P2 完整中文表 144,914 字节，3,981 个键。去除与英文相同的词条后保留 3,682 项，`LANG.TXT` 为 139,656 字节。卡上 `LANG.FNT` 含 856 个补充字符，12、14、16、18 像素，2 位灰度，222,544 字节。主程序的 2,566 个键需要 55,465 字节正文与索引。
 
-| 完整表测试范围 | 文本精简前 → 后（字节） | 索引精简前 → 后（字节） | 运行时节省 |
-|---|---:|---:|---:|
-| 主程序 2,566 条 | 51,349 → 50,009 | 10,268 → 5,456 | 6,152 字节 |
-| 参考用完整应用词表 3,981 条 | 84,318 → 82,433 | 15,928 → 8,464 | 9,349 字节 |
-
-索引使用每条两个低字节和一个独立高位，整表向上对齐到 4 字节。`0` 回退内置英文，`65536` 仍是有效偏移。两种构建都用实际 C 读取器校验每个键，覆盖 64 KiB 边界和最后一个条目。文本上限从 112 KiB 调至 88 KiB，只按实长分配。表中没有把上限减少量、源码移除量或 42 个应用的节省量相加。比较基准是具有相同图库功能的未精简表。
+Fusion 新控件使用思源黑体 CN，14、16、18、22 像素为界面文字，36 和 54 像素为数字。字形和图标直接编译进程序，开机页不依赖外部图片或网络。生成的 `app/p2_fonts.inc`、`app/p2_icons.inc` 和 `app/p2_icons.h` 随源码提供。修改中文或图标后重新生成需安装 Pillow 和 Python Playwright，并提供 Source Han Sans CN 2.005 的 Medium.otf、Bold.otf。用 `CHROMIUM` 指定可执行文件路径，执行 `python3 firmware/tools/fusion_ui_assets.py --icons --fonts 字体目录`。少数字形回退到原有字库。字体许可见 `firmware/tools/fonts`。
 
 ### 上卡应用如何节省空间
 
@@ -66,20 +67,28 @@ python3 "$DIST/fusion_sd.py" verify
 
 `test_page_language.py --compiler` 除了逐 ID 核对上卡文件，还用目标编译器和原编译参数独立展开宏，检查实际使用的 ID 是否全部保留。`build_fusion.py` 完整编译时自动运行。`--stage-only` 使用已有二进制，不能替代重新编译和核验。要求 GCC 生成的 `.d`、`build/words/*.json` 和 `.elf` 与当前源文件一致。
 
-| 本次 ARM 构建 | 保留词条 | 启用中文的正文及索引 | 相对完整应用词表节省的运行内存 |
-|---|---:|---:|---:|
-| SSTV | 539 | 16,673 字节 | 74,224 字节 |
-| 天气 | 521 | 16,504 字节 | 74,393 字节 |
-| 传播 | 367 | 13,585 字节 | 77,312 字节 |
-| 卫星 | 447 | 14,408 字节 | 76,489 字节 |
-
-以上运行内存按单次运行的程序计算，不含字体、任务栈和页面缓存。完整应用词表的正文及索引为 90,897 字节。所有页面应用保留 342 至 608 条，加载中文时的正文及索引为 13,344 至 23,899 字节。
+ARM 测试会对 32 个页面程序逐项比较词条文本和索引。以本次生成结果为例，SSTV 保留 542 个键、正文和索引占 16,699 字节，天气保留 521 个键、占 16,512 字节。字库、图像缓存和任务栈另外计算。
 
 ALE、CWSKIM、FREEDV、HAMCLOCK、JS8、JT9、MAP、NWRSAME、WEFAX、XARA 共 10 个独立应用由 `apps/kit/kit_legacy.c` 加载小字库。每个程序从 `LANG.FNT` 选择需要的 14 像素字形，固定缓冲区，不占解码器的动态堆。读卡、核对中英文包版本和字形顺序均在读卡任务进行。界面等待约 2.5 秒，超时、文件不全、旧包或载入失败时保留内置英文，当前会话不再切换字体。校验码只识别配套资源，不能验证来源。只使用自己信任、已核验的 SD 更新包。
 
 共用表修改后，在 `firmware/src` 依次运行 `python3 ../tools/lang.py gen` 和 `python3 ../tools/kit_language.py` 并重新构建。独立应用新增提示用 `KT` 或 `KT_WHEN` 声明。若引入字库里没有的字符，生成器会报错。扩展字符集时须同时更新字体、测试向量和小字库存储上限。不要直接手改 `kit_legacy_text.inc`。
 
 ## 3　离线回归
+
+P2 选择页、屏幕切换、实际传递给卡上应用的参数和数字照片的测试见下列命令。先编译下文的界面模拟器。ARM 测试需要 `unicorn==2.1.4`、`pyelftools==0.32` 和与编译输出完全匹配的 `$DIST`。离线校验页测试需要本地 Chromium 和 Python Playwright。离线输入均为合成数据或历史样本。
+
+```sh
+python3 firmware/tools/test_fusion_p2.py --package "$DIST" --out ../p2-ui
+python3 firmware/tools/test_fusion_start_arm.py --sd "$DIST" --ui ../p2-ui --out ../p2-start
+python3 firmware/tools/test_fusion_air_loop.py
+python3 firmware/tools/test_fusion_air.py --shots ../p2-air
+python3 firmware/tools/test_fusion_sd_check.py "$DIST"
+python3 firmware/tools/test_menu_tiles.py
+python3 firmware/tools/test_sd_paths.py
+```
+
+模拟器只用于功能回放。ARM 测试以 ELF 为符号表、以实际 SD 包程序体为执行内容，替代 LCD 输出并注入触摸事件。它只能核对选择页、触摸响应和关机请求，不能验证启动引导、硬件关机或原厂二次开机。
+
 
 先准备主机版静态库。`fusion-check` 包含主机单元测试、协议传输、真实 FAT 镜像、完整音频回环、CSV 报告生成、缓存和 SD 工具测试。它还从 Rust 的模式表重新生成 C 数据并与仓库版本比较，同时核对两套 FFI 头文件。只使用 CPU，运行可能较久。
 
@@ -117,9 +126,10 @@ UI 仿真只在电脑上运行。它用自身的测试卡副本，使用卡上�
 
 ```sh
 make -C firmware/src -f sim/sim.mk -j3 SDL=0 build/sim/shackbox-sim \
-  build/sim/WEATHER-card build/sim/SSTV-sim build/sim/PROP-sim
-python3 firmware/tools/test_fusion_ui.py --package "$DIST" --out ../p1-shots
-python3 firmware/tools/fusion_gallery.py --ui ../p1-shots --out ../p1-preview.html
+  build/sim/WEATHER-card build/sim/WEATHER-sim build/sim/SSTV-sim \
+  build/sim/SAT-sim build/sim/PROP-sim
+python3 firmware/tools/test_fusion_ui.py --package "$DIST" --out ../p2-shots
+python3 firmware/tools/fusion_gallery.py --ui ../p2-shots --out ../p2-preview.html
 make -C firmware/src test
 ```
 
@@ -127,7 +137,7 @@ make -C firmware/src test
 >
 > ```sh
 > make -C firmware/src -f sim/sim.mk -j3 SDL=0 sim
-> python3 firmware/tools/test_fusion_bilingual.py --package "$DIST" --out ../p1-bilingual
+> python3 firmware/tools/test_fusion_bilingual.py --package "$DIST" --out ../p2-bilingual
 > ```
 >
 > `--part menus` 仅需 `shackbox-sim`。从固件导航表顺序取入口，英文和中文分别启动，每页核对页面名、控件边界、文字及截图。这里使用仅有语言资源的临时卡，专门覆盖主程序的应用入口和卡上程序缺失时的提示。`--part apps` 独立验证具有标准页面模拟器的应用，检查打开、布局和 EXIT 交回主程序。这一项不包括没有独立页面模拟器的应用。可重复传入 `--only SSTV`、`--only "SD CARD"` 等精确名称。结果保存在 `results.json` 和对应的截图、脚本与日志里。即使中英画面有像素差，也不能据此推断每个动态状态都已经翻译。
@@ -136,7 +146,18 @@ make -C firmware/src test
 
 倒数第二行把测试画面打包成可离线打开的 HTML。可直接点选天气、HF 和 V/U 页、左下角说明，以及图片网格、放大、多选、模拟删除、SSTV 制式和两个兼容选项。在“传图和相册”中点手机传图，点示例电台 IP 模拟来图，核对地址并接收。可选三张手机图片及两张收图，点发送进入制式选择，换制式时保留同一幅图，点右下角回到原图。在“频段”中可逐一选择 12 个波段，点主屏频率重新打开选择器，再点右下角返回或切到另一波段。预览不启用网络、音频或射频。若另有实际响应的截图，可加 `--online 回放截图目录 --sample 采集目录/sample.txt`。继续添加 `--region om89 另一组截图目录 另一组采集目录/sample.txt` 可放入其他网格。每个附加网格使用不同的字母数字标识，包含 `wx.png`、`hf.png`、`vu.png`、`detail.png`，切换标签会保留网格。
 
-最后一行是上游整套主机回归，部分测试用真实时钟，可能超过一小时。个别上游测试依赖上游代码树或开发环境。在解压版缺少网站或首次安装目录的情况下，可在完整 Git 仓库上应用补丁再做上游回归。
+制式选择页的入口为 `#pick`，直接看弹窗可用 `#mode-list`。在模拟器脚本中，连续的 `ui touch down X Y`、`ui touch move X Y`、`ui touch up X Y` 分别代表按下、移动和松手。动作之间插入 `wait`，让 LVGL 读取手势。回归覆盖首尾边界、横向滑动、停留、点选、取消、重开定位、发射键遮挡、空闲超时和长帧重新确认。
+
+可选的浏览器回归需要 Python Playwright 与 Chromium，仅使用本地 HTML。ARM 回归使用下文的 Unicorn 和 pyelftools 依赖，须有配套的本机构建和 SD 目录。
+
+```sh
+python3 firmware/tools/test_fusion_picker.py ../p2-preview.html
+python3 firmware/tools/test_fusion_picker_arm.py --sd "$DIST" --ui ../p2-shots --out ../p2-picker-arm
+```
+
+第二条命令执行 SD 包内的 `SSTV.BIN`。它通过程序中的 `lv_port_touch` 入口注入模拟触点，用记录函数接收选中序号或取消信号。中英文分别覆盖 28 个列表位置的 5 行，共 280 次点选。66 张画面的弹窗内部按 LCD 的 RGB565 颜色逐像素比较。底层测试画布和电台收发路径不在这个测试内。
+
+上游整套主机回归 `make -C firmware/src test` 的部分测试使用真实时钟，可能超过一小时。个别上游测试依赖上游代码树或开发环境。在解压版缺少网站或首次安装目录的情况下，可在完整 Git 仓库上应用补丁再做上游回归。
 
 还可以在完整上游仓库中，用上游 `site/card` 作旧版卡的样本，做安装、原厂临时启动文件切换、恢复、还原和照片保留演练。这里使用 ZIP 路径和**测试样本**路径，不要传入自己的卡。
 
@@ -167,7 +188,7 @@ python3 firmware/tools/fusion_sat.py --source amsat --out ../sat-ready
 `SAT-sim` 的扩展检查还需 `sgp4==2.25`，仅用于电脑参考计算，不进入电台。安装依赖后可断网运行以下命令。
 
 ```sh
-python3 firmware/tools/test_fusion_sat.py --package "$DIST" --out ../p1-sat
+python3 firmware/tools/test_fusion_sat.py --package "$DIST" --out ../p2-sat
 ```
 
 回放上游 `firmware/sim/card/IC-705/SAT` 中的历史星历和 `app_sat.txt` 脚本。用独立 SGP4 计算 SO-50 位置，再用距离的中心差分估计频移。每种语言核对 15 个时刻的接收机最终频率与星图标记，包含西北方位样本。验收窗为 200 Hz 和 3.5 像素，含 FM 的 100 Hz 取整、模拟时钟和显示采样。额外检查自动、手选、切换、缺少下行配置等情况。只在主机回放，不能用于确认当天轨道或判断卫星是否在工作。
@@ -178,16 +199,20 @@ python3 firmware/tools/test_fusion_sat.py --package "$DIST" --out ../p1-sat
 
 ```sh
 python3 -m pip install unicorn==2.1.4 pyelftools==0.32 Pillow
-python3 firmware/tools/test_target_language.py --sd "$DIST" --out ../p1-arm
-python3 firmware/tools/fusion_reference.py --ui ../p1-shots \
-  --pages ../p1-bilingual --sat ../p1-sat --arm ../p1-arm --out ../p1-bilingual.html
+python3 firmware/tools/test_target_language.py --sd "$DIST" --out ../p2-arm
+python3 firmware/tools/fusion_reference.py --ui ../p2-shots \
+  --pages ../p2-bilingual --sat ../p2-sat --arm ../p2-arm --p2 ../p2-ui --out ../p2-bilingual.html
+python3 firmware/tools/fusion_screens.py --p2 ../p2-ui --boot ../p2-start \
+  --picker ../p2-picker-arm --ui ../p2-shots --sat ../p2-sat --out ../p2-screens.html
 ```
 
 `test_target_language.py` 在 Cortex-A9 指令模拟中运行 ARM 文件中的函数，校验文件头、载荷和链接产物的一致性。检查主程序及 32 个页面程序的中英文、空槽和内存边界。其余 10 个应用使用内存中的碎片化 FAT16/FAT32 扇区运行读卡、按需取字和 LVGL 绘图。对照原字体的码位、尺寸和每个选中字形的像素，逐页确认显示标签的字形与边界。故障用例包括短文件、错版、超时、坏偏移和读扇区失败。`--only SSTV` 可单独复查一个应用，`--skip-damage` 可跳过故障注入。
 
 这个测试不启动整机、调度多任务、写实体卡或驱动射频。使用 ARM 应用的符号和当前数据结构布局；改变板卡、编译器或结构体后需复核测试内的地址和偏移量。出现故障时请保留输出和日志。
 
-完整手册按主题排列 52 组模拟器画面，收录 3,981 条共用词条和 198 条按应用去重的内置提示。可点「查相关词条」或按 `/` 搜索中文、英文及资源名。文件名后加 `#page1` 打开图库，`#CWSKIM-key` 打开呼号键盘。`KIT_` 是手册检索编号，不能写进 `LANG.TXT`。词条中的 `%s`、`%d` 是运行时占位符。不提供 `--arm` 时只生成主机模拟器的 36 组画面。
+`p2-screens.html` 是面向日常操作的 50 组中英画面，开机页和制式列表使用目标程序的 ARM 测试截图。`p2-bilingual.html` 可在同一页同时对照中英文，便于查找入口。
+
+完整手册按主题排列 82 组中英文运行画面，收录 3,981 条共用词条、198 条按应用去重的内置提示和 27 条 P2 快捷路径。带下划线的路径可以点击进入对应画面。可点「查相关词条」或按 `/` 搜索中文、英文及资源名。文件名后加 `#page1` 打开图库，`#mode-list` 打开制式弹窗对照，`#CWSKIM-key` 打开呼号键盘。`KIT_` 是手册检索编号，不能写进 `LANG.TXT`。词条中的 `%s`、`%d` 是运行时占位符。不提供 `--arm` 时只生成主机模拟器的 39 组画面。
 
 ## 4　在线源、真实响应回放
 
@@ -195,8 +220,8 @@ python3 firmware/tools/fusion_reference.py --ui ../p1-shots \
 
 ```sh
 # 以下第一行会访问外部服务。只想用内置样本，请运行 make -C firmware/src fusion-feeds。
-python3 firmware/tools/test_fusion_feeds.py firmware/src/build/fusion/feeds --capture ../p1-response
-python3 firmware/tools/test_fusion_feeds.py firmware/src/build/fusion/feeds --replay ../p1-response --save ../p1-records
+python3 firmware/tools/test_fusion_feeds.py firmware/src/build/fusion/feeds --capture ../p2-response
+python3 firmware/tools/test_fusion_feeds.py firmware/src/build/fusion/feeds --replay ../p2-response --save ../p2-records
 ```
 
 `--save` 需要一个不存在的目录。请求位置为测试网格中心，Open-Meteo 返回的模式网格和小数位数可能不同。附带工具 `fusion_cache.py` 是另一条独立的电脑取数路径，适合电台模块不支持服务端证书链时更新卡内缓存。`HFPROP.BIN` 是全球参考，`VUPROP.BIN` 绑定取数地点，`SVU3` 格式分开记录 WSPR 和 PSK Reporter 时间戳、报告数、远距台对数与独立远距接收台数，`WEATHER.BIN` 的 SBWX v2 记录绑定预报位置。过期、异地、CRC 错误或字段非法时不显示有效评级。离线缓存不会免除数据服务商的频率与授权要求。具体来源、阈值、位置精度和鸣谢见使用指南。
@@ -211,6 +236,7 @@ WSPR 请求让服务器只返回汇总，不下发台站标识。PSK Reporter �
 | `firmware/tools/fusion_sd.py` | 校验卡上载荷并记录原文件、缺失文件和校验值。暂停启动后更新，最后启用新 BOOT。临时原厂切换只改文件名。工具不写设备闪存 |
 | `firmware/src/app/st4001.c`、`apps/kit/kit_photo.c`、`wifi/photo_socket.c` | 帧解析、单连接生命周期、SimpleLink 轮询分离。SSTV 页手动开启，一次只收一张。用户同意后放行数据，不接受远端文件名，不自动发射。使用公开 WIT 的 1024 字节分包，兼容真实长度和参考发送器最后一个短包的特例 |
 | `firmware/src/app/sstv_jpeg.c`、`sstv_rx.c`、`sstv_pic.c` | JPEG 限制和解码、SD 编号和读回、相册和原分辨率像素源。TJpgDec 的 BGR 顺序转换成 RGB565。解码、浏览和发射借用互斥。用户切换图片后使旧确认失效 |
+| `firmware/src/app/sstv_ui.c`、`app/sstv_picker.h`、`apps/sstv/mode_ui.c` | 制式按钮与滚动列表。LVGL 负责垂直滚动、惯性和整行对齐。弹窗只返回行号或取消，发射确认留在操作页。弹窗打开时屏蔽底层按键，滚动不会选中或发射 |
 | `crates/sstv`、`crates/shackbox-ffi` | 模式、收发和工作区。保留上游内部编号，增加 19～28。模式编号、VIS 和列表顺序不同。`cargo run --locked --release -q -p sstv --example radio_modes > firmware/src/app/sstv_profiles.inc` 可重建由短到长的界面表 |
 | `firmware/src/app/sstv_tx.c`、`apps/sstv/sstv_guard.c`、`drivers/tx_guard.c` | 普通短帧与单张长帧分开处理。仅 SSTV 卡应用编入单张许可扩展。按帧时长预算并检查操作者 TOT，不调整用户设置，不撤销总发射、功率、过热、驻波、频率或冷却限制 |
 | `crates/weather`、`crates/shackbox-ffi/src/weather_if.rs` | 世界预报、路径长度、位置绑定和 SBWX v1/v2。美国 NWS 路径保留。`sbx_wx_status` 的 C 结构必须与 Rust 定义同时修改 |
@@ -220,4 +246,4 @@ WSPR 请求让服务器只返回汇总，不下发台站标识。PSK Reporter �
 
 ## 6　实机验收门槛
 
-保留备用卡。先完成原厂启动和只接收状态下的基本操作，再验证手机与无线芯片。分别记录 Android、iOS 版本、App 版本、照片尺寸、接收结果及文件名。在合法的测试条件下用匹配假负载、最低可用功率和独立接收机测试短帧，确认停止、超时、频率锁定和保护逻辑后再考虑长帧。没有射频、热测试或供电证据前，请保持开发版标识。操作表见 [实机记录](FUSION-P1.zh.md#6首次实机验收记录)。
+保留备用卡。先完成原厂启动和只接收状态下的基本操作，再验证手机与无线芯片。分别记录 Android、iOS 版本、App 版本、照片尺寸、接收结果及文件名。在合法的测试条件下用匹配假负载、最低可用功率和独立接收机测试短帧，确认停止、超时、频率锁定和保护逻辑后再考虑长帧。没有射频、热测试或供电证据前，请保持开发版标识。操作表见 [实机记录](FUSION-P2.zh.md#6首次实机验收记录)。

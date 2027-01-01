@@ -66,6 +66,17 @@ def reports(cfg):
 ALBUM = ("back2", "back3", "back-rx", "back-rx2")
 
 
+def first_row(mode):
+    """Five full rows, initially centred on the 1-based selection."""
+    return max(1, min(mode - 2, 24))
+
+
+def mode_tap(current, target):
+    row = target - first_row(current)
+    assert 0 <= row < 5
+    return f"182 {90 + row * 38}"
+
+
 def sstv():
     steps = [STAMP, "wait 2000"]
 
@@ -74,28 +85,39 @@ def sstv():
             steps.append(f"ui touch {touch}")
         steps.extend([f"wait {ms}", f"shot {name}.png", "fit text"])
 
+    def choose(current, target, name, menu=""):
+        steps.extend(["ui touch 330 210", "wait 200"])
+        if menu:
+            snap(menu, ms=50)
+        snap(name, mode_tap(current, target), 220)
+
     snap("main")
     snap("wait", "330 196", 600)
     snap("ask", ms=1300)
     snap("saved", "335 228", 3000)
     snap("pick", "440 210")
     for mode in range(2, 29):
-        snap("mode" + str(mode), "330 228", 220)
+        choose(mode-1, mode, f"mode{mode}", f"picker-{mode-1}")
         if mode == 2:
             snap("r12p", "438 64")
             snap("r12b", "438 64")
             snap("r12-again", "438 64")
-            snap("r12-next", "330 228")
-            snap("r12-reset", "330 196")
+            choose(2, 2, "r12-same", "picker-r12p")
+            choose(2, 3, "r12-next")
+            choose(3, 2, "r12-reset")
         if mode == 16:
             snap("avt3", "438 64")
             snap("avt1", "438 64")
             snap("avt-again", "438 64")
-            snap("avt-next", "330 228")
-            snap("avt-reset", "330 196")
+            choose(16, 16, "avt-same", "picker-avt3")
+            choose(16, 17, "avt-next")
+            choose(17, 16, "avt-reset")
         if mode == 19:
             # PD120 requires one more confirmation. Cancel it by changing modes.
             snap("long", "440 210")
+            snap("picker-long", "330 210")
+            snap("long-cleared", "382 47")
+    choose(28, 28, "last-same", "picker-28")
     steps.append("ui key EXIT")
     steps.append("wait 400")
     snap("back2", "141 134")
@@ -119,12 +141,100 @@ def sstv():
         snap(key + "-view", "244 248" if key == "back-rx" else "141 134", 1100)
         snap(key + "-pick", "440 210")
         for mode in range(2, 29):
-            snap(f"{key}-mode{mode}", "330 228", 220)
+            choose(mode-1, mode, f"{key}-mode{mode}")
             if mode in (2, 16):
                 snap(key + ("-r12p" if mode == 2 else "-avt3"), "438 64")
         steps.append("ui key EXIT")
         snap(key + "-return")
     return "\n".join(steps) + "\n"
+
+
+def swipe(steps, start, end, samples=7, hold=130):
+    """A continuous touch trace through the LVGL input path."""
+    steps.extend([f"ui touch down {start[0]} {start[1]}", "wait 60"])
+    for i in range(1, samples + 1):
+        x, y = (round(a+(b-a)*i/samples) for a, b in zip(start, end))
+        steps.extend([f"ui touch move {x} {y}", "wait 36"])
+    steps.extend([f"wait {hold}", f"ui touch up {end[0]} {end[1]}", "wait 560"])
+
+
+def picker_checks(out, card, jpeg, prefix=""):
+    """Exercise the modal, including gestures which must NOT select or send."""
+    steps = [line for line in sstv().split("shot pick.png")[0].splitlines()
+             if not line.startswith(("shot ", "fit "))]
+
+    def snap(key, command="", ms=210):
+        if command:
+            steps.append("ui " + command)
+        steps.extend([f"wait {ms}", f"shot {prefix}{key}.png", "fit text"])
+
+    snap("picker-start")
+    snap("mode-list", "touch 330 196")
+    # A tap where SEND would be, then drags at the boundary, sideways and
+    # back to the original row. None may dismiss the modal or confirm TX.
+    snap("picker-guard", "touch 440 210")
+    swipe(steps, (175, 85), (175, 236))
+    snap("picker-top")
+    swipe(steps, (90, 165), (373, 165))
+    snap("picker-side")
+    swipe(steps, (145, 147), (145, 155), samples=2)
+    snap("picker-short")
+    swipe(steps, (175, 236), (175, 84))
+    snap("picker-swipe")
+    swipe(steps, (175, 84), (175, 236))
+    snap("picker-reverse")
+    snap("picker-cancel", "touch 380 47")
+    snap("picker-reopen", "touch 330 227")
+    snap("picker-multi", "dial MULTI 4")
+    snap("picker-exit", "key EXIT")
+    snap("picker-again", "touch 330 211")
+    for _ in range(7):
+        swipe(steps, (175, 236), (175, 84), samples=4, hold=1)
+    snap("picker-bottom")
+    swipe(steps, (175, 229), (175, 120))
+    snap("picker-limit")
+    snap("picker-p7", "touch 300 240")
+    snap("picker-locate", "touch 330 210")
+    snap("picker-dial-top", "dial MULTI -27")
+    snap("picker-first", "touch 226 92")
+    snap("picker-timer", "touch 330 210", 24500)
+    swipe(steps, (175, 236), (175, 84))
+    snap("picker-awake", ms=7600)
+    snap("picker-choose", "touch 177 166")
+    snap("picker-center", "touch 330 211")
+    snap("picker-expired", ms=31500)
+    snap("picker-idle", ms=6000)
+    if prefix:
+        # The main photo sequence already captured all Chinese rows. Also
+        # exercise the English fallback with every optional timing.
+        steps.extend(["ui touch 440 210", "wait 250"])
+        for n in range(1, 29):
+            snap(f"picker-{n}", "touch 330 211")
+            if n in (2, 16):
+                steps.extend(["ui key EXIT", "wait 210", "ui touch 438 64", "wait 230"])
+                snap("picker-r12p" if n == 2 else "picker-avt3", "touch 330 211")
+            steps.extend(["ui touch " + mode_tap(n, min(n+1, 28)), "wait 210"])
+        steps.extend(["ui key EXIT", "wait 300"])
+    scene("SSTV-sim", "\n".join(steps) + "\n", out, card, jpeg, lang=not prefix)
+
+    def image_name(k):
+        return prefix + (k if k == "mode-list" else "picker-" + k)
+
+    for names in (("mode-list", "guard", "top", "side", "short", "reverse", "reopen", "again", "timer"),
+                  ("start", "cancel", "exit", "first"), ("swipe", "multi", "awake"), ("bottom", "limit")):
+        for name in names[1:]:
+            same(out, image_name(names[0]), image_name(name), (0, 23, 480, 272))
+    if not prefix:
+        for a, b in (("mode-list", "picker-1"), ("picker-choose", "mode7"),
+                     ("picker-center", "picker-7"), ("picker-p7", "mode28"),
+                     ("picker-locate", "picker-28"), ("picker-idle", "saved")):
+            same(out, a, b, (0, 23, 480, 272))
+    for name in ("p7", "choose", "expired", "idle"):
+        same(out, prefix+"picker-start", prefix+"picker-"+name, (7, 57, 245, 232))
+    for name, row in (("mode-list", 0), ("picker-locate", 4), ("picker-center", 2)):
+        pixel(out, prefix+name, 59, 90 + row*38, (64, 206, 236))
+    for i in range(1, 29):
+        pixel(out, f"{prefix}picker-{i}", 59, 90 + (i-first_row(i))*38, (64, 206, 236))
 
 
 def scene(binary, commands, out, card, jpeg=None, lang=True):
@@ -345,6 +455,11 @@ def run(package, out, tmp):
             assert ImageChops.difference(a.convert("RGB"), b.convert("RGB")).crop((0, 70, 480, 210)).getbbox()
 
     scene("SSTV-sim", sstv(), out, card, jpeg)
+    for prefix in ("", "en-"):
+        picker_checks(out, card, jpeg, prefix)
+    for a, b in (("mode19", "long-cleared"), ("mode28", "last-same"),
+                 ("avt3", "avt-same"), ("r12p", "r12-same"), ("picker-long", "picker-19")):
+        same(out, a, b, (0, 47, 480, 268))
     same(out, "saved", "album", (8, 58, 244, 233))
     for name, colour in zip(ALBUM,
                             ((0, 128, 0), (255, 0, 0), (255, 255, 0), (0, 0, 255))):
@@ -387,23 +502,23 @@ def run(package, out, tmp):
     for i, row in enumerate(((GREEN, AMBER, AMBER), (GREEN, GREEN, AMBER),
                              (AMBER, RED, RED), (GREEN, GREEN, AMBER))):
         for j, colour in enumerate(row):
-            x, y = (75+110*j, 99+52*i)
+            x, y = (51+98*j, 101+53*i)
             pixel(out, "grid", x, y, colour)
             pixel(out, "expired", x, y, GREY)
     for name, colour in (("hfkey", GREEN), ("uhfkey", AMBER), ("away", GREY)):
-        pixel(out, name, 111, 268, colour)
+        pixel(out, name, 34, 100, colour)
     # Click each of the 12 actual amateur-band buttons. Check its
     # home-screen key, then reopen the selector with that band active.
     steps = [STAMP+"wait 3600", "ui touch 135 75", "wait 600"]
     for i in range(12):
-        x, y = 75+110*(i%3), 80+52*(i//3)
+        x, y = 51+98*(i%3), 80+53*(i//3)
         steps += [f"ui touch {x} {y}", "wait 1300", f"shot band{i}.png", "fit text",
                   "ui touch 135 75", "wait 600", f"shot menu{i}.png", "fit text"]
     scene("shackbox-sim", "\n".join(steps)+"\n", out, card)
     for i, colour in enumerate((GREEN, AMBER, AMBER, GREEN, GREEN, AMBER,
                                 AMBER, RED, RED, GREEN, GREEN, AMBER)):
-        pixel(out, f"band{i}", 111, 268, colour)
-        pixel(out, f"menu{i}", 75+110*(i%3), 99+52*(i//3), colour)
+        pixel(out, f"band{i}", 34, 100, colour)
+        pixel(out, f"menu{i}", 51+98*(i%3), 101+53*(i//3), colour)
     # Same two distant 70 cm station pairs, heard by one receiver first,
     # then by two. Check both the band pop-up and the home-screen colour
     # after selecting it.
@@ -417,8 +532,8 @@ def run(package, out, tmp):
         commands = (SCRIPTS/"fusion_radio.txt").read_text().split("pos 41")[0]
         commands = commands.replace("shot ", "shot "+stem+"-")
         scene("shackbox-sim", commands, out, card)
-        pixel(out, stem+"-grid", 295, 255, colour)
-        pixel(out, stem+"-uhfkey", 111, 268, colour)
+        pixel(out, stem+"-grid", 247, 260, colour)
+        pixel(out, stem+"-uhfkey", 34, 100, colour)
     vuprop.write_bytes(original)
     for scene_name, code, utc in (("snow", 73, 3), ("rain", 63, 3), ("fog", 45, 3),
                                    ("cloud", 3, 3), ("night", 0, 15)):
@@ -438,7 +553,7 @@ def run(package, out, tmp):
     for tag in ("zh", "en"):
         for code in (53, 81, 95, 96, 97, 99):
             same(out, "wx63-"+tag, f"wx{code}-{tag}", (221, 60, 279, 94))
-    print("fusion_ui: language, stock help, gallery, deletion, colours, 28 profiles, time-out, navigation, bands and expiry passed")
+    print("fusion_ui: language, stock help, gallery, deletion, colours, 28 profiles, modal swipe, cancel, time-out, navigation, bands and expiry passed")
 
 
 def main():

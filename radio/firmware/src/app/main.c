@@ -47,6 +47,8 @@
 #include "refcal.h"
 #include "radio_region.h"
 #include "radio_ui.h"
+#include "p2.h"
+#include "p2_band.h"
 #include "remote.h"
 #include "remote_task.h"
 #include "scope_rx.h"
@@ -157,7 +159,7 @@
 #include "apps.h"
 #include "utc_clock.h"
 
-#define APP_NAME "Fusion P1 / ShackBox (FreeRTOS " tskKERNEL_VERSION_NUMBER ", LVGL 9.2.2)"
+#define APP_NAME "Fusion P2 / ShackBox (FreeRTOS " tskKERNEL_VERSION_NUMBER ", LVGL 9.2.2)"
 const char app_name[] = APP_NAME;      /* SET > Others (others_ui.h) */
 
 #define C_BG     0x10141C
@@ -192,6 +194,7 @@ static lv_obj_t *label(lv_obj_t *parent, int x, int y, const lv_font_t *font, ui
  * gui task); 1 asks power_task for the POWER key's power-off */
 static uint32_t apo_last;
 static volatile int apo_off;
+static volatile int boot_english;
 /* the battery nearly empty (batt_low.h): 1 asks power_task for the same
  * power-off, before the chip browns out */
 static volatile int batt_off;
@@ -219,6 +222,8 @@ static void show_input(lv_obj_t *key, lv_obj_t *dials)
                 tx_guard_operator();    /* a hand on the radio (tx_guard.h): not the console's */
         } else if (!ui_inject_get(&e)) {
             break;
+        } else if (p2_start_active()) {
+            continue; /* Boot choice belongs to the physical panel. */
         }
         if (!first_said) {              /* what ended the start-up greeting, if it did (startup_cw.h) */
             first_said = 1;
@@ -231,6 +236,11 @@ static void show_input(lv_obj_t *key, lv_obj_t *dials)
         startup_cw_input(&e);           /* the start-up greeting: not, or no more (startup_cw.h) */
         if (display_ui_input(&e))       /* it only woke the screen saver */
             continue;
+        if (p2_start_input(&e)) {
+            if (e.type == INPUT_TOUCH && !e.from_start)
+                lv_port_touch(e.id != TOUCH_UP, e.x, e.y);
+            continue;
+        }
         radio_ui_input(&e);
         switch (e.type) {
         case INPUT_KEY:
@@ -330,6 +340,9 @@ static void gui_task(void *arg)
         }
     }
 
+    if (!apps_back(0)) {
+        p2_start_open(boot_english);
+    }
     {
         uint32_t t = ticks();
 
@@ -443,7 +456,8 @@ static void gui_task(void *arg)
             }
             radio_sub_apply();          /* the sub-CPU's part of tuning */
             radio_region_poll(now_ms());    /* E or J, once the sub-CPU has reported (radio_region.h) */
-            setup_ui_poll(now_ms());    /* the first-run setup wizard, once, when the radio is up (setup_ui.h) */
+            if (!p2_start_active())
+                setup_ui_poll(now_ms());    /* the first-run setup wizard, once, when the radio is up (setup_ui.h) */
             switch (ui_request) {
             case UI_REQ_MAIN:   radio_ui_show(); break;
             case UI_REQ_DEBUG:  lv_screen_load(debug_scr); break;
@@ -470,7 +484,7 @@ static void gui_task(void *arg)
                 if (tx_guard_note(t, sizeof t))
                     menu_ui_note(t);
             }
-            if (card_boot_note && radio_ui_shown()) {   /* a fake or failing SD card, once (card_boot.h) */
+            if (card_boot_note && !p2_start_active() && radio_ui_shown()) {   /* a fake or failing SD card, once (card_boot.h) */
                 radio_ui_toast(card_boot_note);
                 card_boot_note = 0;
             }
@@ -591,6 +605,7 @@ void app_switch_off(void)
     if (!remote_busy() && !upd_working()) {     /* not with the card mid-write */
         settings_save();
         wifi_file_poll();               /* a Wi-Fi change not yet on the card */
+        if (!p2_start_active())p2_bank_flush();
         memory_flush();                 /* a memory channel just written */
         mpad_flush();                   /* ... or a memo */
         dtmf_flush();                   /* ... or a DTMF channel */
@@ -617,6 +632,7 @@ void app_leaving(void)
     hotspot_off_wait(1000);             /* the reflector told: unlinked */
     wifi_leave_wait(3000);
     wifi_file_poll();
+    p2_bank_flush();
     memory_flush();
     mpad_flush();
     dtmf_flush();
@@ -645,7 +661,7 @@ static void power_task(void *arg)
             held = xTaskGetTickCount();
         else if (xTaskGetTickCount() - held >= pdMS_TO_TICKS(1000))
             app_switch_off();
-        if (apo_off)                    /* SET > Function > Auto Power OFF: as the key */
+        if (apo_off || p2_start_off())  /* Fusion confirmation or SET > Function > Auto Power OFF: as the key */
             app_switch_off();
         if (batt_off)                   /* the battery nearly empty (batt_low.h): the same */
             app_switch_off();
@@ -837,6 +853,14 @@ static void card_ready(void)
     int restarting;
 
     settings_get(&s);                   /* SET > Bluetooth Set, as saved (bt_ui.c) */
+    if ((s.starts == 1 && !s.lang_card) || (!apps_back(0) && s.tx_enable)) {
+        if (s.starts == 1 && !s.lang_card)
+            s.lang_card = LANG_SAVED_CARD;  /* Fresh Fusion card. English remains available. */
+        /* Do not let an old card silently restore TX after returning from
+         * an app in this session. A deliberate new enable is unaffected. */
+        if (!apps_back(0)) s.tx_enable = 0;
+        settings_set(&s);
+    }
     memcpy(bt_prefer, s.bt_addr, sizeof bt_prefer);
     radio_audio_out = s.bt_out <= 3 ? s.bt_out : 0;
     if (s.bt_off)
@@ -883,12 +907,16 @@ static void card_ready(void)
            an old version back while Transmit is ON (upd_run.c). The
            settings again: the menu may have changed them meanwhile */
         settings_get(&s);
-        tx_enable_remember(&s);
+        /* Cold-start selector is receive-only. Never restore an old PTT
+         * permission just because a settings file says so. */
+        if (apps_back(0))
+            tx_enable_remember(&s);
         if (tx_guard_enabled())
             LOGW("Transmit ON, as the operator left it (SET > Function)");
     }
     sdp_move();                         /* \IC-705's MEMORY.CSV and the like, once, into \SHACKBOX\CONFIG */
     hf_card_load();                     /* the WX app's UTC-stamped propagation reports */
+    boot_english = !lang_card_chosen(s.lang_card);
     splash_load();                      /* SPLASH.BMP: the gui task shows it (splash.h) */
     {
         int rebuild = lang_card_load_if(lang_card_chosen(s.lang_card));    /* LANG.TXT if chosen (lang_card.h) */
@@ -903,6 +931,7 @@ static void card_ready(void)
     call_log_load();
     wifi_file_load();
     memory_load();
+    p2_bank_init();
     mpad_load();
     dtmf_load();                        /* MENU > DTMF (dtmf.h) */
 }

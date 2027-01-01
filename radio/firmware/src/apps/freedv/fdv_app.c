@@ -13,6 +13,8 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "app_kit.h"
+#include "kit_launch.h"
+#include <string.h>
 #include "kit_station.h"
 #include "dials.h"
 #include "dsp.h"
@@ -231,8 +233,19 @@ static int input(const struct input_event *e)
 /* ----------------------------------------------------------- the radio */
 
 /* the dsp task, once the radio runs: into FreeDV where ShackBox left it */
+/* The kit calls start before the card settings are restored. Reapply the
+ * requested modem after settings reload, before radio_set opens codec2. */
+static void apply_launch_mode(void)
+{
+    const char *selected=kit_launch_arg("mode");
+    if (selected)
+        for (int i=0;i<RADIO_FDV_MODES;i++)
+            if (!strcmp(selected,radio_fdv_name(i)))
+                radio_set_fdv_mode(i);
+}
 static void radio_up(void)
 {
+    apply_launch_mode();
     if (radio_mode_ok(RADIO_FDV, radio.hz))
         radio_set(radio.hz, RADIO_FDV);
     else
@@ -292,6 +305,7 @@ static const struct remote_command commands[] = {
 static void start(void)
 {
     radio_fdv_here = 1;                 /* the modem is here: RADIO_FDV may be chosen */
+    apply_launch_mode();
     fdv_run_start();
 }
 

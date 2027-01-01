@@ -1,6 +1,6 @@
 package main
 
-// Only the documented Fusion P1 SD app metadata is writable. Icom update
+// Only the documented Fusion P2 SD app metadata is writable. Icom update
 // images are opaque, and must match a local reference before SD staging.
 import (
 	"archive/zip"
@@ -32,13 +32,13 @@ const (
 	appDir     = cardDir + "/APPS/"
 	holdFile   = cardDir + "/FUSION.HLD"
 	offFile    = cardDir + "/FUSBOOT.OFF"
-	p1Format   = "IC705-FUSION-SD-1"
-	p1Index    = "FUSION-SHA256.json"
+	p2Format   = "IC705-FUSION-SD-1"
+	p2Index    = "FUSION-SHA256.json"
 	sidecar    = "STATION.json"
 	maxUpload  = 96 << 20
 	maxFile    = 16 << 20
 	tagPattern = `^[A-Za-z0-9][A-Za-z0-9._+-]{0,14}$`
-	origTitle  = "OTHERS_FUSION_TITLE=IC-705 Fusion P1   /   SD 卡开发版"
+	origTitle  = "OTHERS_FUSION_TITLE=IC-705 Fusion P2   /   SD 卡开发版"
 )
 
 var (
@@ -59,13 +59,13 @@ type fusionIndex struct {
 //go:embed reference/FUSION-SHA256.json
 var indexJSON []byte
 
-//go:embed reference/P1-EXTRAS.json
+//go:embed reference/P2-EXTRAS.json
 var extrasJSON []byte
 var base fusionIndex
 var extras Table
 
 func init() {
-	if json.Unmarshal(indexJSON, &base) != nil || base.Format != p1Format || len(base.Files) != 48 || json.Unmarshal(extrasJSON, &extras) != nil || len(extras) != 11 {
+	if json.Unmarshal(indexJSON, &base) != nil || base.Format != p2Format || len(base.Files) != 48 || json.Unmarshal(extrasJSON, &extras) != nil || len(extras) != 16 {
 		panic("reference data")
 	}
 }
@@ -146,16 +146,16 @@ func getTitle(b []byte) string {
 	return string(m[0][1])
 }
 func withTitle(b []byte, tag string) []byte {
-	return titleRE.ReplaceAllLiteral(b, []byte(strings.Replace(origTitle, " P1 ", " "+tag+" ", 1)))
+	return titleRE.ReplaceAllLiteral(b, []byte(strings.Replace(origTitle, " P2 ", " "+tag+" ", 1)))
 }
-func verifyP1(rel string, data []byte) error {
+func verifyP2(rel string, data []byte) error {
 	if len(data) == 0 || len(data) > maxFile || base.Files[rel] == "" {
-		return fmt.Errorf("不在 P1 文件清单内或长度有误 · %s", rel)
+		return fmt.Errorf("不在 P2 文件清单内或长度有误 · %s", rel)
 	}
 	if err := imageCheck(rel, data); err != nil {
 		return err
 	}
-	// Normalize only the two user-editable fields, then pin every byte to P1.
+	// Normalize only the two user-editable fields, then pin every byte to P2.
 	normalized := data
 	switch {
 	case isApp(rel):
@@ -166,12 +166,12 @@ func verifyP1(rel string, data []byte) error {
 		writeTag(normalized, "0.1")
 	case rel == langFile:
 		if getTitle(data) == "" {
-			return errors.New("找不到唯一的 P1 版本标题")
+			return errors.New("找不到唯一的 P2 版本标题")
 		}
-		normalized = withTitle(data, "P1")
+		normalized = withTitle(data, "P2")
 	}
 	if sum(normalized) != base.Files[rel] {
-		return fmt.Errorf("超出 P1 允许的元数据变动 · %s", rel)
+		return fmt.Errorf("超出 P2 允许的元数据变动 · %s", rel)
 	}
 	return nil
 }
@@ -295,7 +295,7 @@ func (p *Package) edit(r EditRequest) (*Package, error) {
 	}
 	if p.View.Kind == "fusion" {
 		cp.data[langFile] = withTitle(p.data[langFile], r.Meta.Version)
-		if err := verifyP1(langFile, cp.data[langFile]); err != nil {
+		if err := verifyP2(langFile, cp.data[langFile]); err != nil {
 			return nil, err
 		}
 	}
@@ -308,7 +308,7 @@ func (p *Package) edit(r EditRequest) (*Package, error) {
 		}
 		b := bytes.Clone(p.data[rel])
 		writeTag(b, t)
-		if err := verifyP1(rel, b); err != nil {
+		if err := verifyP2(rel, b); err != nil {
 			return nil, err
 		}
 		cp.data[rel] = b
@@ -326,7 +326,7 @@ func (p *Package) output() ([]byte, string, error) {
 	var b bytes.Buffer
 	w := zip.NewWriter(&b)
 	put := func(name string, d []byte) error {
-		h := &zip.FileHeader{Name: "IC705-Fusion-P1-SD/" + name, Method: zip.Deflate}
+		h := &zip.FileHeader{Name: "IC705-Fusion-P2-SD/" + name, Method: zip.Deflate}
 		h.SetModTime(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
 		h.SetMode(0644)
 		f, err := w.CreateHeader(h)
@@ -336,7 +336,7 @@ func (p *Package) output() ([]byte, string, error) {
 		_, err = f.Write(d)
 		return err
 	}
-	for _, files := range []fileSet{p.data, p.docs, {p1Index: pretty(fusionIndex{p1Format, hashes(p.data)}), sidecar: pretty(p.project())}} {
+	for _, files := range []fileSet{p.data, p.docs, {p2Index: pretty(fusionIndex{p2Format, hashes(p.data)}), sidecar: pretty(p.project())}} {
 		for _, k := range keys(files) {
 			if err := put(k, files[k]); err != nil {
 				return nil, "", err
@@ -427,9 +427,9 @@ func openZIP(raw []byte, nested bool) (*Package, error) {
 	total := 0
 	for name := range all {
 		switch {
-		case !nested && path.Base(name) == "IC705-Fusion-P1-SD.zip":
+		case !nested && path.Base(name) == "IC705-Fusion-P2-SD.zip":
 			inner = name
-		case path.Base(name) == p1Index:
+		case path.Base(name) == p2Index:
 			idx = name
 		case strings.HasSuffix(strings.ToLower(name), ".dat"):
 			dat = name
@@ -439,7 +439,7 @@ func openZIP(raw []byte, nested bool) (*Package, error) {
 		total++
 	}
 	if total != 1 {
-		return nil, errors.New("需有且仅有一个 IC-705 DAT、Fusion P1 SD 清单或完整包中的 P1 SD 子包")
+		return nil, errors.New("需有且仅有一个 IC-705 DAT、Fusion P2 SD 清单或完整包中的 P2 SD 子包")
 	}
 	if inner != "" {
 		b, e := unzipOne(all[inner], 48<<20)
@@ -455,16 +455,16 @@ func openZIP(raw []byte, nested bool) (*Package, error) {
 		}
 		return readDAT(path.Base(dat), b)
 	}
-	prefix := strings.TrimSuffix(idx, p1Index)
+	prefix := strings.TrimSuffix(idx, p2Index)
 	b, err := unzipOne(all[idx], 32768)
 	if err != nil {
 		return nil, err
 	}
 	var manifest fusionIndex
-	if strictJSON(b, &manifest) != nil || manifest.Format != p1Format || len(manifest.Files) != len(base.Files) {
-		return nil, errors.New("不匹配 Fusion P1 SD 发行清单")
+	if strictJSON(b, &manifest) != nil || manifest.Format != p2Format || len(manifest.Files) != len(base.Files) {
+		return nil, errors.New("不匹配 Fusion P2 SD 发行清单")
 	}
-	p := &Package{View: PackageView{Kind: "fusion", Firmware: "Fusion P1", Verified: true, StageAllowed: true, Reference: "P1 基线、文件清单、程序头和 CRC 一致"}, data: fileSet{}, docs: fileSet{}}
+	p := &Package{View: PackageView{Kind: "fusion", Firmware: "Fusion P2", Verified: true, StageAllowed: true, Reference: "P2 基线、文件清单、程序头和 CRC 一致"}, data: fileSet{}, docs: fileSet{}}
 	n := 0
 	for _, rel := range keys(base.Files) {
 		d, e := unzipOne(all[prefix+rel], min(maxFile, (42<<20)-n))
@@ -475,7 +475,7 @@ func openZIP(raw []byte, nested bool) (*Package, error) {
 		if sum(d) != manifest.Files[rel] {
 			return nil, fmt.Errorf("发行清单 SHA-256 不符 · %s", rel)
 		}
-		if e = verifyP1(rel, d); e != nil {
+		if e = verifyP2(rel, d); e != nil {
 			return nil, e
 		}
 		p.data[rel] = d
@@ -484,13 +484,13 @@ func openZIP(raw []byte, nested bool) (*Package, error) {
 	for rel, expected := range extras {
 		d, e := unzipOne(all[prefix+rel], 2<<20)
 		if e != nil || sum(d) != expected {
-			return nil, fmt.Errorf("P1 配套文件缺失或发生变化 · %s", rel)
+			return nil, fmt.Errorf("P2 配套文件缺失或发生变化 · %s", rel)
 		}
 		p.docs[rel] = d
 	}
 	project := all[prefix+sidecar]
 	if len(all) != len(p.data)+len(p.docs)+1+boolInt(project != nil) {
-		return nil, errors.New("P1 发行包存在额外文件，请使用原始 SD 包或本软件导出的包")
+		return nil, errors.New("P2 发行包存在额外文件，请使用原始 SD 包或本软件导出的包")
 	}
 	p.View.Meta.Version = getTitle(p.data[langFile])
 	if project != nil {
@@ -522,7 +522,7 @@ func readBundle(name string, data []byte) (*Package, error) {
 	case ".zip":
 		p, err = openZIP(data, false)
 	default:
-		return nil, errors.New("仅支持 Icom .dat、官方 ZIP、Fusion P1 SD ZIP 或 P1 完整 ZIP")
+		return nil, errors.New("仅支持 Icom .dat、官方 ZIP、Fusion P2 SD ZIP 或 P2 完整 ZIP")
 	}
 	if err != nil {
 		return nil, err

@@ -18,6 +18,7 @@ typedef struct {
 typedef struct JDEC JDEC;
 struct JDEC {
     uint16_t width, height;
+    uint8_t ncomp,msx,msy;
     size_t (*infunc)(JDEC *, uint8_t *, size_t);
     void *device;
 };

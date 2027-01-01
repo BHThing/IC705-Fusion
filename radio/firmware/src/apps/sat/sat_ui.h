@@ -9,6 +9,8 @@
  * turns TRACK off. */
 #ifndef SAT_UI_H
 #define SAT_UI_H
+int sat_ui_back(void);
+void sat_ui_turn(int steps);
 
 #include "lvgl.h"
 

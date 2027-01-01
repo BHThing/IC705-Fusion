@@ -22,10 +22,10 @@ func demoStation(t *testing.T) *station {
 func findIssue(r *Run, code string) bool {
 	return slices.ContainsFunc(r.Issues, func(z Finding) bool { return z.Code == code })
 }
-func TestP1ReadOnly(t *testing.T) {
-	c := &p1Console{mock: true}
+func TestP2ReadOnly(t *testing.T) {
+	c := &p2Console{mock: true}
 	raw := c.mockReply(false)
-	p, e := parseInfo(raw, P1Status{})
+	p, e := parseInfo(raw, P2Status{})
 	must(t, e)
 	if p.Total != 1600000 || p.Free != 902160 || p.Minimum != 765432 || p.Frames != 432 || p.WorstMS != 23 || p.FlushMS != 2 || p.NG != 0 || p.Requests != 30 || p.Resets != 1 || p.Dropped != 0 || p.Address != "A4" || p.CardLog != "已启用" {
 		t.Fatal(p)
@@ -53,36 +53,36 @@ func TestP1ReadOnly(t *testing.T) {
 	if _, e = parseRX("rxcheck: 1 polls in ~800 ms, 0 answered, 1 with no reply; 0 status words\nthe DSP is answering", p); e == nil {
 		t.Fatal("invalid success")
 	}
-	if _, e = parseInfo(strings.ReplaceAll(raw, "P1", "P2"), p); e == nil {
+	if _, e = parseInfo(strings.ReplaceAll(raw, "P2", "P1"), p); e == nil {
 		t.Fatal("unknown firmware")
 	}
 	a := demoStation(t)
-	allow := OpenP1{Session: a.radio.Session, Confirm: true}
+	allow := OpenP2{Session: a.radio.Session, Confirm: true}
 	if a.radio.startConsole(allow, false) == nil {
-		t.Fatal("not P1 hardware")
+		t.Fatal("not P2 hardware")
 	}
 	must(t, a.radio.startConsole(allow, true))
 	a.radio.endConsole()
-	if a.radio.console != nil || a.radio.P1 != nil {
+	if a.radio.console != nil || a.radio.P2 != nil {
 		t.Fatal("console left connected")
 	}
 }
 func TestAnomalyRules(t *testing.T) {
 	r := &Run{Cases: templates()}
-	p := P1Status{Time: "1", DSPTime: "1", DSP: "无应答", Audio: "ON, streaming", Total: 1000, Free: 15, Frames: 100, CardLog: "写入已停止"}
-	r.observeP1(p)
+	p := P2Status{Time: "1", DSPTime: "1", DSP: "无应答", Audio: "ON, streaming", Total: 1000, Free: 15, Frames: 100, CardLog: "写入已停止"}
+	r.observeP2(p)
 	p.Time = "2"
 	p.Dropped = 5
 	p.Resets = 2
 	p.NG++
-	r.observeP1(p)
+	r.observeP2(p)
 	p.Time = "3"
-	r.observeP1(p)
+	r.observeP2(p)
 	p.Time = "4"
-	r.observeP1(p)
+	r.observeP2(p)
 	p.Time = "5"
 	p.Frames = 1
-	r.observeP1(p)
+	r.observeP2(p)
 	for _, code := range []string{"HEAP", "DSP", "AUDIO", "UI-STALL", "RESET", "CARD", "USB-RESET", "NG"} {
 		if !findIssue(r, code) {
 			t.Fatal(code)
@@ -111,12 +111,12 @@ func TestAutomaticVerification(t *testing.T) {
 	if ref.item("C06").Status != "pass" || ref.item("C01").Status != "pass" || b.problem != "" {
 		t.Fatal("baseline", b.problem)
 	}
-	must(t, b.start(r, demoDAT(), StartRequest{Title: "<script>alert(1)</script>", Session: r.Session, Version: "P1.2", Seconds: 30}))
+	must(t, b.start(r, demoDAT(), StartRequest{Title: "<script>alert(1)</script>", Session: r.Session, Version: "P2.2", Seconds: 30}))
 	x := b.file
 	must(t, a.sample(true))
 	must(t, a.simulation("mismatch"))
 	must(t, a.simulation("dsp"))
-	if !findIssue(x, "A01") || !findIssue(x, "DSP") || x.P1 == nil {
+	if !findIssue(x, "A01") || !findIssue(x, "DSP") || x.P2 == nil {
 		t.Fatal("undetected faults", x.Issues)
 	}
 	must(t, a.simulation("bcd"))

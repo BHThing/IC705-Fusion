@@ -1,4 +1,4 @@
-# Fusion P1. Use a disposable card with Chinese LANG.TXT and LANG.FNT.
+# Fusion P2. Use a disposable card with Chinese LANG.TXT and LANG.FNT.
 # See tools/test_fusion_ui.py for synthetic demo cache generation.
 utc 2026-12-28 03:12:00
 pos 40 116

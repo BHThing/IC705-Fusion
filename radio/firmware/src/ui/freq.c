@@ -16,6 +16,8 @@
 
 struct freq {
     lv_obj_t *main, *hz, *bar;
+    lv_obj_t *khz,*dot1,*dot2;
+    const lv_font_t *big,*small;
     uint32_t hz_shown, step;
     int digit_w, dot_w, small_digit_w, small_dot_w;
     int top, small_top;                 /* the digits' tops, the step mark over them */
@@ -64,7 +66,7 @@ static void place_bar(struct freq *f)
     /* over the middle of the digit as drawn ("1" and "4" are not in the
      * middle of their cells), MARK_GAP above its top (the small digits'
      * top for the Hz ones) */
-    x += ui_freq_digit_middle(k <= 3 ? BIG : SMALL, '0' + digit[k]);
+    x += ui_freq_digit_middle(k <= 3 ? f->big : f->small, '0' + digit[k]);
     lv_obj_set_pos(f->bar, x - MARK_W / 2, (k <= 3 ? f->top : f->small_top) - MARK_H - MARK_GAP);
     lv_obj_remove_flag(f->bar, LV_OBJ_FLAG_HIDDEN);
 }
@@ -79,7 +81,7 @@ static void draw_mark(lv_event_t *e)
      * a triangle this small as a dot) */
     lv_obj_get_coords(o, &a);
     lv_draw_rect_dsc_init(&d);
-    d.bg_color = ui_c(UI_FG);           /* the digits' colour */
+    d.bg_color = lv_obj_get_style_text_color(o,0);
     for (int y = 0; y < MARK_H; y++) {
         r.x1 = a.x1 + y;
         r.x2 = a.x1 + MARK_W - 1 - y;
@@ -92,6 +94,7 @@ lv_obj_t *ui_freq_mark_create(lv_obj_t *parent)
 {
     lv_obj_t *m = ui_box(parent, 0, 0, MARK_W, MARK_H);
 
+    lv_obj_set_style_text_color(m,ui_c(UI_FG),0);
     lv_obj_add_event_cb(m, draw_mark, LV_EVENT_DRAW_MAIN_END, 0);
     return m;
 }
@@ -120,6 +123,7 @@ lv_obj_t *ui_freq_create(lv_obj_t *parent, int x, int y)
     lv_obj_t *o;
     int w;
 
+    f->big=BIG; f->small=SMALL;
     f->digit_w = lv_font_get_glyph_width(BIG, '0', 0);
     f->dot_w = lv_font_get_glyph_width(BIG, '.', 0);
     f->small_digit_w = lv_font_get_glyph_width(SMALL, '0', 0);
@@ -144,6 +148,35 @@ lv_obj_t *ui_freq_create(lv_obj_t *parent, int x, int y)
     return o;
 }
 
+void ui_freq_face(lv_obj_t *o,const lv_font_t *big,const lv_font_t *small,uint32_t accent)
+{
+    struct freq *f=lv_obj_get_user_data(o);
+    uint32_t original=f->hz_shown;
+    if(f->khz)return;
+    f->big=big;f->small=small;
+    f->digit_w=lv_font_get_glyph_width(big,'0',0);
+    f->dot_w=lv_font_get_glyph_width(big,'.',0);
+    f->small_digit_w=lv_font_get_glyph_width(small,'0',0);
+    f->small_dot_w=lv_font_get_glyph_width(small,'.',0);
+    int ht=HEAD+ascent(big)-ascent(small);
+    int right=6*f->digit_w+f->dot_w;
+    lv_obj_set_size(o,right+f->small_dot_w+3*f->small_digit_w,HEAD+big->line_height);
+    lv_obj_set_style_text_font(f->main,big,0);
+    lv_obj_set_style_text_font(f->hz,small,0);
+    lv_obj_set_style_text_color(f->bar,ui_c(accent),0);
+    f->khz=ui_text(o,big,UI_FG,"");
+    f->dot1=ui_text(o,big,accent,".");
+    f->dot2=ui_text(o,small,accent,".");
+    lv_obj_set_pos(f->khz,3*f->digit_w+f->dot_w,HEAD);
+    lv_obj_set_pos(f->dot1,3*f->digit_w,HEAD);
+    lv_obj_set_pos(f->dot2,right,ht);
+    lv_obj_set_pos(f->hz,right+f->small_dot_w,ht);
+    f->top=HEAD+ui_freq_digit_top(big);
+    f->small_top=ht+ui_freq_digit_top(small);
+    f->hz_shown=0xffffffff;
+    ui_freq_set(o,original);
+}
+
 void ui_freq_set(lv_obj_t *o, uint32_t hz)
 {
     struct freq *f = lv_obj_get_user_data(o);
@@ -154,6 +187,18 @@ void ui_freq_set(lv_obj_t *o, uint32_t hz)
     if (hz == f->hz_shown)
         return;
     f->hz_shown = hz;
+    if (f->khz) {
+        lv_snprintf(text,sizeof text,"%u",mhz);
+        lv_label_set_text(f->main,text);
+        lv_obj_set_x(f->main,blank*f->digit_w);
+        lv_snprintf(text,sizeof text,"%03u",khz);
+        lv_label_set_text(f->khz,text);
+        if(f->step==1||rest%10)lv_snprintf(text,sizeof text,"%03u",rest);
+        else lv_snprintf(text,sizeof text,"%02u",rest/10);
+        lv_label_set_text(f->hz,text);
+        place_bar(f);
+        return;
+    }
     lv_snprintf(text, sizeof text, "%u.%03u", mhz, khz);
     lv_label_set_text(f->main, text);
     lv_obj_set_x(f->main, blank * f->digit_w);
@@ -169,7 +214,11 @@ void ui_freq_set_step(lv_obj_t *o, uint32_t step)
     if (step == f->step)
         return;
     f->step = step;
-    place_bar(f);
+    if(f->khz) {
+        uint32_t hz=f->hz_shown;
+        f->hz_shown=0xffffffff;
+        ui_freq_set(o,hz);
+    } else place_bar(f);
 }
 
 int ui_freq_mhz_width(lv_obj_t *o)

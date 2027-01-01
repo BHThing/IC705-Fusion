@@ -4,6 +4,7 @@
 #include "task.h"
 #include "app_go.h"
 #include "apps.h"
+#include "launch.h"
 #include "dig_ui.h"
 #include "lang.h"
 #include "lib.h"
@@ -23,6 +24,7 @@ static struct {
     void (*exit)(void);
     const struct app_tile *t;
     int asked, from;
+    struct launch_in args;
 } u;
 
 static void on_return(lv_event_t *e)
@@ -39,9 +41,9 @@ static void go(void)
     if (u.asked)
         return;
     /* where the radio is going, if a preset has just tuned it */
-    if (apps_start(u.t->file, radio_want_hz ? radio_want_hz : radio.hz,
+    if (apps_start_with(u.t->file, radio_want_hz ? radio_want_hz : radio.hz,
                    radio_want_mode >= 0 ? radio_want_mode : radio.mode, u.from,
-                   utc_clock_unix()))
+                   utc_clock_unix(), &u.args))
         return;                         /* busy: the last START still going */
     u.asked = 1;
     lv_snprintf(t, sizeof t, tr(STR_APPS_STARTING), tr_id(u.t->title));
@@ -69,13 +71,18 @@ static lv_obj_t *key(int y, int h, lv_event_cb_t cb, const char *name)
     return k;
 }
 
-void app_go_build(lv_obj_t *root, int top, void (*exit)(void), const struct app_tile *a, int via)
+void app_go_build(lv_obj_t *root, int top, void (*exit)(void), const struct app_tile *a, int via, const char *arg)
 {
     memset(&u, 0, sizeof u);
     u.root = root;
     u.exit = exit;
     u.t = a;
-    u.from = app_tile_from(a->page, via);
+    u.from = via < 0 ? 0 : app_tile_from(a->page, via);    /* 0 is home in a handover */
+    launch_in_init(&u.args);
+    if (arg && launch_in_add_arg(&u.args,arg) < 0) {
+        menu_ui_note("Invalid app option");
+        return;
+    }
     u.state = ui_text(root, &ui_font_semi_14, UI_AMBER, "");
     lv_obj_set_pos(u.state, TEXT_X, top + 6);
     lv_obj_set_width(u.state, TEXT_W);

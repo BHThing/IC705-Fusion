@@ -101,9 +101,9 @@ func (log *LogSummary) addFile(name string, b []byte) error {
 	if e := reader.Err(); e != nil {
 		return errors.New("日志行过长或读取失败")
 	}
-	log.Message = "仅按 P1 时间戳和 E/W 级别归类，保留至多 100 条线索。时间是设备启动后的秒数，历史日志不能直接归因于本轮固件。"
+	log.Message = "仅按 P2 时间戳和 E/W 级别归类，保留至多 100 条线索。时间是设备启动后的秒数，历史日志不能直接归因于本轮固件。"
 	if log.Records == 0 {
-		log.Message = "未识别到 P1 格式的日志行，不能判断有无错误。"
+		log.Message = "未识别到 P2 格式的日志行，不能判断有无错误。"
 	}
 	return nil
 }
@@ -140,9 +140,9 @@ func (s *Storage) scanLogs(volume string) (LogSummary, error) {
 
 // Only lines emitted after the initial banner/diagnostic backlog are
 // considered live. The radio supplies its own uptime, not a UTC timestamp.
-func collectP1(l *LogSummary, raw string) {
+func collectP2(l *LogSummary, raw string) {
 	_ = l.addFile("LOG.TXT", []byte(strings.ReplaceAll(raw, "\r", "\n")))
 	for i := range l.Findings {
-		l.Findings[i].File = "P1 USB"
+		l.Findings[i].File = "P2 USB"
 	}
 }

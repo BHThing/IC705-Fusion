@@ -216,13 +216,13 @@ func TestInitialContactIssue(t *testing.T) {
 func TestNewRunNeedsCurrentData(t *testing.T) {
 	a := demoStation(t)
 	r := a.radio
-	must(t, r.startConsole(OpenP1{Confirm: true, Session: r.Session, ReadLabel: true}, true))
+	must(t, r.startConsole(OpenP2{Confirm: true, Session: r.Session, ReadLabel: true}, true))
 	s := r.line.wire.(*simulator)
 	s.tx = true
 	must(t, a.bench.start(r, nil, StartRequest{Title: "TX", Version: "1.40", Session: r.Session}))
 	must(t, a.sample(true))
 	x := a.bench.file
-	if x.item("P01").Status != "pending" || x.item("C08").Status != "pending" || x.P1 != nil || x.Setup != nil {
+	if x.item("P01").Status != "pending" || x.item("C08").Status != "pending" || x.P2 != nil || x.Setup != nil {
 		t.Fatal("reused old readings")
 	}
 	s.tx = false

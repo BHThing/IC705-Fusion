@@ -24,7 +24,7 @@ func TestBoundedTransfers(t *testing.T) {
 	tail := fmt.Sprintf("crc %08x\r\nic705> ", crc32.ChecksumIEEE(data))
 	valid := []byte("get LANG.TXT\r\n" + line + string(data) + tail)
 	w := &tinyWire{Reader: bytes.NewReader(valid)}
-	con := &p1Console{wire: w}
+	con := &p2Console{wire: w}
 	got, e := con.transfer(releaseText)
 	must(t, e)
 	if !bytes.Equal(got, data) || string(w.tx) != "get LANG.TXT\r" {
@@ -163,8 +163,8 @@ func TestChangedPixels(t *testing.T) {
 		t.Fatal("changed capture")
 	}
 }
-func TestP1LabelResult(t *testing.T) {
-	p := P1Status{Label: "P1", LabelAt: nowUTC(), LabelSHA: base.Files[langFile]}
+func TestP2LabelResult(t *testing.T) {
+	p := P2Status{Label: "P2", LabelAt: nowUTC(), LabelSHA: base.Files[langFile]}
 	x := Run{Cases: templates(), ExpectedLabelSHA: p.LabelSHA}
 	x.checkLabel(p)
 	if x.item("P05").Status != "pass" || len(x.Issues) != 0 {
@@ -172,14 +172,14 @@ func TestP1LabelResult(t *testing.T) {
 	}
 	x.ExpectedLabelSHA = sum([]byte("v2"))
 	x.checkLabel(p)
-	if x.item("P05").Status != "warn" || x.Issues[0].Code != "P1-PACKAGE" {
+	if x.item("P05").Status != "warn" || x.Issues[0].Code != "P2-PACKAGE" {
 		t.Fatal(x.Issues)
 	}
 	r := newRadio(true)
 	must(t, r.connect(Connection{Safe: true, Address: "A4", Baud: 19200}))
 	defer r.stop()
-	must(t, r.startConsole(OpenP1{Confirm: true, Session: r.Session, ReadLabel: true}, true))
-	if r.P1.Label != "P1" {
+	must(t, r.startConsole(OpenP2{Confirm: true, Session: r.Session, ReadLabel: true}, true))
+	if r.P2.Label != "P2" {
 		t.Fatal("missing simulated label")
 	}
 	if r.readyForProduct("stale") == nil {

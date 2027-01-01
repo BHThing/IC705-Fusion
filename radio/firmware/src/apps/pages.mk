@@ -39,7 +39,7 @@ DSC_STACK := dsc_task apps/dsc/dsc_rx.c:STACK 2048
 FOX_PAGE := apps/fox/fox_app.c apps/fox/fox_ui.c apps/fox/fox_card.c apps/fox/fox_log.c \
             app/aprs_view.c app/maiden.c app/recfile.c
 
-SAT_PAGE := apps/sat/sat_app.c apps/sat/sat_ui.c apps/sat/sat_trk.c apps/sat/sat_list.c apps/sat/sat_look.c \
+SAT_PAGE := app/p2_widgets.c apps/sat/sat_app.c apps/sat/sat_ui.c apps/sat/sat_trk.c apps/sat/sat_list.c apps/sat/sat_look.c \
             apps/sat/sat_math.c apps/sat/sat_sgp4.c apps/sat/sat_sky.c apps/sat/sat_tune.c app/maiden.c app/civil.c
 SAT_STACK := sat_task apps/sat/sat_trk.c:STACK 2048
 
@@ -87,7 +87,7 @@ PACKET_DISC := pkt_rx_start,pkt_rx_samples
 # (wifi_roots.c: the root certificates a checked link names, SET > WLAN Set)
 KIT_WIFI_SRC := apps/kit/kit_wifi.c wifi/nwp.c wifi/wifi.c wifi/wifi_roots.c $(SL_FILES)
 PROP_REF := app/hf_card.c app/hf_ref.c app/vu_ref.c app/maiden.c app/sun.c
-WEATHER_PAGE := $(PROP_REF) apps/weather/hf_fetch.c apps/weather/hf_xml.c apps/weather/vu_data.c apps/weather/vu_psk.c \
+WEATHER_PAGE := app/p2_widgets.c $(PROP_REF) apps/weather/hf_fetch.c apps/weather/hf_xml.c apps/weather/vu_data.c apps/weather/vu_psk.c \
                 apps/weather/wx_scene.c apps/weather/wx_panel.c apps/winlink/wl_http.c apps/winlink/wl_cfg.c \
                 apps/weather/weather_app.c apps/weather/wx.c apps/weather/wx_fetch.c apps/weather/wx_ui.c app/cfg_file.c \
                 app/track_log.c app/dig_ui.c wifi/tcp_stream.c $(KIT_WIFI_SRC)
@@ -138,7 +138,8 @@ HELL_STACK := hell_task app/hell_rx.c:STACK 2048
 # Only SSTV.BIN has the one-frame manual extension. BOOT and all other images
 # use the unextended guard, including the stock 120 second SSTV bound.
 SSTV_REPLACE := drivers/tx_guard.c
-SSTV_PAGE := apps/sstv/sstv_guard.c apps/sstv/sstv_app.c apps/sstv/album_ui.c apps/kit/kit_tx.c app/sstv_ui.c app/sstv_rx.c app/sstv_pic.c \
+SSTV_PAGE := app/p2_widgets.c apps/sstv/sstv_guard.c apps/sstv/sstv_app.c apps/sstv/album_ui.c apps/sstv/mode_ui.c \
+             apps/kit/kit_tx.c app/sstv_ui.c app/sstv_rx.c app/sstv_pic.c \
              app/sstv_tx.c app/dig_cfg.c app/pota.c app/dig_cfg2.c app/recfile.c \
              app/st4001.c app/sstv_jpeg.c apps/kit/kit_photo.c wifi/photo_socket.c $(KIT_WIFI_SRC)
 SSTV_TXLIB := sbx_sstv_tx_start,sbx_sstv_tx_read_freq

@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
 """Build a self-contained, host-only Chinese/English guide from simulator captures."""
 import argparse
-import base64
-import io
 import json
 from pathlib import Path
 import re
 
-from PIL import Image
+from fusion_gallery import pack_png as png_uri
 
 import lang
 import kit_language
@@ -32,17 +30,23 @@ SCENES = [
     ("相册", "手机传图入口", "SSTV", "menu", "app_SSTV",
      "打开 SSTV 的「手机传图」后再用 ST-4001A/I 传送。先核对发件设备和接收提示。官方手机端兼容性待实机验证。"),
     ("相册", "图库首页", "Gallery", "ui", "page1",
-     "点左上角的「手机」或「收图」切换来源。每页 8 张。先点缩略图，再点「查看」或再点一次缩略图。"),
+     "点左上角的「照片」或「收图」切换来源。每页 8 张。先点缩略图，再点「查看」或再点一次缩略图。"),
     ("相册", "图库翻页", "Next page", "ui", "page2",
      "顶部的左右箭头切换页面。旋转 MULTI 也可以跨页选图。角标和下方序号用于核对当前选中的文件。"),
     ("相册", "大图与选用", "Picture detail", "ui", "zoom9",
      "左右箭头换图。「选用」把图片送回 SSTV 预览，仍须选制式并单独确认发射。"),
+    ("相册", "选择制式", "Select mode", "ui", "picker-start",
+     "选好图片，点「发送」进入准备页，再点蓝色的「选择制式」打开列表。图像和文件名保持不变。"),
+    ("相册", "滑动选择制式", "Swipe, then tap", "ui", "mode-list",
+     "上下滑动浏览全部 28 种制式，每行显示序号、名称、分辨率和时长。点选一行回到原图。点「取消」或按 EXIT 保留原选择。"),
+    ("相册", "核对发射限时", "Check TX timeout", "ui", "picker-p7",
+     "第 28 种 Pasokon P7 约需 408 秒，含余量至少需要 7 分钟的 TOT。限时不足时不能发射。选中制式不会发射。"),
     ("相册", "多选图片", "Select several", "ui", "all8",
      "点「多选」后按缩略图勾选，或点「选本页」。绿色边框和叉号标识待删项。一次最多处理当前页的 8 张。"),
     ("相册", "确认删除", "Confirm deletion", "ui", "all8ask",
      "逐项核对缩略图、文件名和目录。左侧确认会从 SD 卡永久删除，右侧取消或按 EXIT 保留。等待 15 秒也会取消。"),
     ("相册", "D-STAR 图片", "D-STAR picture", "menu", "PICTURE",
-     "这个页面用于 D-STAR 图片数据。需要把手机照片作为 SSTV 信号发送时，请进入 SSTV → 手机传图。"),
+     "D-STAR 页记录原始数据。手机照片请用「扩展 → 手机传图」接收，再从相册选用并准备 SSTV。"),
     ("传播", "天气预报", "Weather", "weather", "wx",
      "温度、风、湿度和气压位于上方，下方按小时显示气温与降水概率。底栏核对来源与缓存时间。这里是固定示例。"),
     ("传播", "短波昼夜", "HF outlook", "weather", "hf",
@@ -138,12 +142,66 @@ def standalone_entries():
 
 
 def pack_png(path):
-    with Image.open(path) as src:
-        if src.size != (480, 272):
-            raise ValueError(f"{path}: expected a 480×272 simulator capture")
-        buf = io.BytesIO()
-        src.save(buf, format="PNG", compress_level=8)
-        return base64.b64encode(buf.getvalue()).decode("ascii")
+    return png_uri(path).split(",", 1)[1]
+
+
+# Searchable routes for P2 controls. Kept off the radio and out of LANG.TXT.
+P2_ROUTES = [
+    ("起步", "boot", "开机系统选择", "Choose system", "从 SD 冷启动", "SD cold start",
+     "轻点 POWER 从卡启动。进入选择页后，点左侧 Fusion P2 继续。右上角可切换本页语言。"),
+    ("起步", "stock", "回到原厂的确认页", "Start Icom 1.40", "启动页 → 原厂 1.40", "Choose system → Icom 1.40",
+     "选择原厂后先确认关机。待屏幕完全熄灭，再按住 POWER 至少半秒开机。1.40 是这台电台的已知原厂版本。"),
+    ("起步", "home", "首页频谱", "Home", "启动页 → Fusion P2", "Choose system → Fusion P2",
+     "左上角选择制式。点主频率进入波段寄存器，右侧查看 VFO 与步进。底部是频谱功能键。"),
+    ("起步", "menu1", "MENU 第一页", "MENU 1", "按 MENU → 1", "MENU → 1",
+     "常用功能保留分页操作，从这里进入主屏仪表。"),
+    ("起步", "menu2", "MENU 第二页", "MENU 2", "按 MENU → 2", "MENU → 2",
+     "点击图片打开传图方式选择。进入页面本身不会发射。"),
+    ("起步", "more", "MENU 扩展", "More", "按 MENU → 扩展", "MENU → More",
+     "天气和传播合用一个按键。相册、手机传图、卫星、地图和显示均可直接进入。"),
+    ("起步", "display", "显示与语言", "Display & language", "扩展 → 显示", "More → Display",
+     "可选简体中文和 English。保存语言后正常关机重启。更多设置保留原详细选项。"),
+    ("起步", "contrast-home", "户外模式首页", "High contrast", "显示 → 户外高对比 → 主屏", "Display → High contrast → Home",
+     "高对比配色强化频谱曲线和数字读数。实际亮度还受液晶屏及环境光影响。"),
+    ("选频", "meters", "多功能仪表", "Meter", "菜单 1 → 仪表", "MENU 1 → Meter",
+     "MENU 第 1 页选择仪表。主频率保持可见，测量值随状态刷新。短横线表示暂无数据，TEMP raw 是原始读数。"),
+    ("选频", "bands", "波段寄存器", "Band register", "主屏 → 点频率或波段", "Home → Frequency or band",
+     "点主频率打开。绿色、黄色、红色表示良好、一般、较差，灰色表示缺少数据或不适用。通用下方可直达传播信息。"),
+    ("选频", "slots", "同波段的三个寄存器", "Three registers", "波段寄存器 → 长按波段", "Band register → Hold band",
+     "长按波段打开寄存器列表。数据在正常关机或切换应用时保存在 SD 卡。"),
+    ("选频", "input", "直接输入频率", "Direct entry", "波段寄存器 → F-INP", "Band register → F-INP",
+     "点击波段寄存器右上角 F-INP。先核对数值与单位，再确认应用。"),
+    ("选频", "reject", "越界输入保护", "Out of range", "F-INP → ENT", "F-INP → ENT",
+     "输入不在可用范围时显示提醒。返回后继续使用原有接收频率。"),
+    ("模式", "mode", "MODE 快捷选择", "MODE", "主屏 → 左上角模式", "Home → Mode",
+     "点主屏左上角模式。右上角直达 FT8/FT4，第二行 DV 展开数字语音。"),
+    ("模式", "dv", "数字语音", "Digital voice", "模式 → DV", "MODE → DV",
+     "数字模式集中选择。可用的收发能力取决于具体模式、硬件和当前设置。"),
+    ("模式", "nxdn", "NXDN 两种速率", "NXDN variants", "模式 → DV → NXDN", "MODE → DV → NXDN",
+     "NXDN 按键再展开 48 和 96。"),
+    ("模式", "freedv", "FreeDV 三种制式", "FreeDV variants", "模式 → DV → FreeDV", "MODE → DV → FreeDV",
+     "按下 FreeDV 后选择 700D、700E 或 1600。"),
+    ("模式", "ft8", "FT8 接收列表", "FT8 receive", "模式 → FT8/FT4 → FT8", "MODE → FT8/FT4 → FT8",
+     "顶部直接切换 FT8、FT4、JT65。图中为模拟报文，进入页面不会开启自动通联。"),
+    ("模式", "ft4", "FT4 接收列表", "FT4 receive", "模式 → FT8/FT4 → FT4", "MODE → FT8/FT4 → FT4",
+     "FT4 周期为 7.5 秒。切换模式会停止当前通联，首次测试请保持发射关闭。"),
+    ("模式", "digital-group1", "数字模式目录", "Digital", "扩展 → 数字模式", "More → Digital",
+     "扩展菜单中的数字模式共七页，显示内置、已安装或未安装状态。底部可跳转图片、相册和手机传图。"),
+    ("图传", "picture", "图片方式自动匹配", "Picture mode", "菜单 2 → 图片", "MENU 2 → Picture",
+     "MENU 第 2 页点图片。根据当前模式预选 SSTV、D-STAR 或 C4FM，也可以手动改选。"),
+    ("图传", "phone", "ST-4001A/I 接收确认", "Phone", "扩展 → 手机传图", "More → Phone",
+     "核对手机地址和文件大小后接收。图中为本地模拟请求，实际手机和电台互通待验证。"),
+    ("图传", "photos", "手机照片", "Album", "扩展 → 相册", "More → Album",
+     "从相册查看、选用、翻页或删除。测试照片使用色块和彩条。"),
+    ("图传", "dstar-rx", "D-STAR 接收记录", "D-STAR receive", "图片 → D-STAR → 收图", "Picture → D-STAR → Receive",
+     "保留接收原始数据供检查。尚不能从这些记录重建完整图片。"),
+    ("图传", "c4fm-rx", "C4FM 接收", "C4FM receive", "图片 → C4FM → 收图", "Picture → C4FM → Receive",
+     "实验支持部分 YSF Data FR 图片。只保存完整、校验通过且可解码的基线 JPEG，最大 64 KiB。"),
+    ("图传", "c4fm-prep", "C4FM 发图准备", "Prepare picture", "图片 → C4FM → 发图准备", "Picture → C4FM → Prepare",
+     "可本地选图预览。数字图片发射保持锁定，尚未验证空中兼容性。"),
+    ("图传", "sstv-source", "SSTV 选图准备", "Select image", "相册 → 选用 → 选择制式", "Album → Use → Select mode",
+     "在相册中选用图片后进入预览。发送有独立确认及发射限制。画面为本地测试状态。"),
+]
 
 
 def build(args):
@@ -155,8 +213,16 @@ def build(args):
     entries = [[key, parsed.entries[key], text] for key, text in english.items()]
     entries.extend(standalone_entries())
     screens = []
-    for group, title, caption, where, key, hint in SCENES + (STANDALONE if args.arm else []):
+    scenes = []
+    if args.p2:
+        for group, key, zh, en, z_route, e_route, hint in P2_ROUTES:
+            ident = "P2_" + key.replace("-", "_").upper()
+            entries.append([ident, zh + "　·　" + z_route, en + "  ·  " + e_route])
+            scenes.append((group, zh, en, "p2", key, z_route + "。 " + hint))
+    for group, title, caption, where, key, hint in scenes + SCENES + (STANDALONE if args.arm else []):
         def file(code):
+            if where == "p2":
+                return args.p2 / (("en-" if code == "en" else "") + key + ".png")
             if where == "arm":
                 return args.arm / code / (key + ".png")
             if where == "weather":
@@ -167,8 +233,12 @@ def build(args):
         codes = [pack_png(file(code)) for code in ("zh", "en")]
         if codes[0] == codes[1]:
             raise ValueError(f"{key}: identical captures for both languages")
+        if where == "p2":
+            key = "P2_" + key.replace("-", "_").upper()
         screens.append([group, title, caption, key, hint, *codes])
     data = json.dumps([screens, entries], ensure_ascii=False, separators=(",", ":"))
+    if len({s[3] for s in screens}) != len(screens):
+        raise ValueError("duplicate screen identifier")
     if re.search(r"[\u3040-\u30ff]", data):
         raise ValueError("unexpected kana in the two-language text tables")
     args.out.parent.mkdir(parents=True, exist_ok=True)
@@ -180,7 +250,7 @@ HTML = r'''<!doctype html>
 <html lang="zh-Hans"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
-<title>IC-705 Fusion P1 · 中英操作对照</title>
+<title>IC-705 Fusion P2 · 中英操作对照</title>
 <style>
 :root{color-scheme:light;--ink:#132e3b;--muted:#526978;--line:#cbd9dd;--wash:#eaf1f2;--teal:#026861;--white:#fff}
 *{box-sizing:border-box}body{font:16px/1.6 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;background:#f4f7f7;color:var(--ink);margin:0}
@@ -193,6 +263,8 @@ nav{background:#08202c;padding:5px;border-radius:10px;gap:3px}
 button,input,select{font:inherit;color:inherit;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:white;min-height:44px}
 button,select{cursor:pointer}button:enabled:hover{border-color:var(--teal);color:var(--teal);background:#effaf8}
 button:disabled{opacity:.42;cursor:default}
+.route{border:0;background:transparent;padding:4px 0;text-align:left;color:#04615a;min-height:40px;
+  max-width:100%;overflow-wrap:anywhere;text-decoration:underline;text-underline-offset:4px}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #e08b26;outline-offset:3px}
 nav button{background:transparent;color:#d2e3e8;border:0;border-radius:6px;min-height:40px;padding:7px 17px}
 nav button[aria-pressed=true]{color:#102e3d;background:#a0eee0;font-weight:650}
@@ -227,7 +299,7 @@ td:first-child{font-weight:600}td:nth-child(2){color:var(--muted)}.steps .row{fl
 @media print{body{background:white}header{color:#102e3d;background:white}nav,.tools,.pager,.tags,.steps .row,footer,.skip{display:none!important}tr,figure{break-inside:avoid}.frames{grid-template-columns:1fr 1fr}.steps{border:0}}
 </style></head>
 <body>
-<header><div><div><b>IC-705 &nbsp;/&nbsp; FUSION P1</b><h1>中英操作对照</h1></div>
+<header><div><div><b>IC-705 &nbsp;/&nbsp; FUSION P2</b><h1>中英操作对照</h1></div>
 <nav aria-label="查阅方式"><button id="shots" aria-pressed="true" aria-controls="panels">画面对照</button><button id="terms" aria-pressed="false" aria-controls="lex">双语词表</button></nav>
 </div></header>
 <main>
@@ -253,7 +325,7 @@ td:first-child{font-weight:600}td:nth-child(2){color:var(--muted)}.steps .row{fl
 <output id="page"></output><button id="nextpage" aria-label="下一页词条">下一页</button></div></div>
 <table aria-label="中英文与固件资源名"><thead><tr><th>简体中文</th><th lang="en">English</th><th>资源名</th></tr></thead><tbody id="rows"></tbody></table>
 <p class="muted" id="empty" hidden>没有找到对应词条。可尝试较短的关键词，或选择「全部词条」。</p>
-<p class="muted">%s、%d 等占位符运行时会替换为呼号、数值或其他文本。KIT_ 开头的是独立应用的内置提示，编号仅用于检索。其余词条来自共用词表。表内没有外部数据和用户输入。</p>
+<p class="muted">%s、%d 等占位符运行时会替换为呼号、数值或其他文本。KIT_ 开头的是独立应用的提示，P2_ 开头的是快捷路径，编号仅用于检索。其余词条来自共用词表。表内没有外部数据和用户输入。</p>
 </section>
 </main>
 <footer class="between"><span>离线查阅 · 不需要安装到电台</span><span><kbd>←</kbd> <kbd>→</kbd> 翻页　<kbd>/</kbd> 搜词　<kbd>Esc</kbd> 回到画面</span></footer>
@@ -265,7 +337,7 @@ const [scenes,entries]=JSON.parse(byId('data').textContent);
 const fmt=x=>x.toLocaleString('en-US');
 const same=entries.filter(item=>item[1]===item[2]).length;
 byId('heading').textContent=fmt(scenes.length)+' 组电台画面，来自同一开发版的中文和英文模拟器。按主题切换，或用箭头依次查看。';
-byId('legend').textContent=fmt(entries.length)+' 条固件语言资源中有 '+fmt(same)+' 条两种语言通用。多个关键词用空格分隔。';
+byId('legend').textContent=fmt(entries.length)+' 条词条和操作路径中有 '+fmt(same)+' 条两种语言通用。多个关键词用空格分隔，点击带下划线的 P2 路径可查看操作画面。';
 let current=0,offset=0;
 const size=30;
 const groups=new Map();
@@ -289,6 +361,7 @@ function show(index){
   byId('zh').alt=name+' · 中文界面';byId('en').alt=caption+' · English interface';
   byId('prev').disabled=current===0;byId('next').disabled=current===scenes.length-1;
 }
+entries.sort((a,b)=>Number(b[0].startsWith('P2_'))-Number(a[0].startsWith('P2_')));
 const searchIndex=entries.map(a=>a.join('\n').toLowerCase());
 function write(cell,value,parts){
   if(!parts.length){cell.textContent=value;return}
@@ -315,6 +388,14 @@ function filter(page){
     for(const [i,v] of [zh,en,key].entries()){
       const cell=document.createElement('td');write(cell,v,words);
       if(i===2)cell.className='key';else if(i===1)cell.lang='en';
+      if(i===0&&key.startsWith('P2_')){
+        const pos=scenes.findIndex(s=>s[3]===key);
+        if(pos!==-1){
+          const btn=document.createElement('button');btn.className='route';btn.type='button';
+          btn.title='打开对应的中英文画面';btn.append(...Array.from(cell.childNodes));cell.append(btn);
+          btn.onclick=()=>{show(pos);toggle(false);byId('shots').focus();window.scrollTo(0,0)};
+        }
+      }
       row.append(cell);
     }
     byId('rows').append(row);
@@ -340,10 +421,12 @@ byId('clear').onclick=()=>jump('');
 const topic={
   cn_set_display:'语言','home-stock':'回退',WLAN_SET:'WLAN',TIME_SET:'时间',GPS:'GPS',SD_CARD:'SD',MY_STATION:'呼号',
   PICTURE:'图片',app_PROP:'传播',wx:'天气',hf:'HF',vu:'WSPR',FT8:'FT8',APRS:'APRS',DV_MODE:'DV',DV_MODES:'DV',
-  VOICE_MODES:'语音',RECORD:'录音',app_MORSE:'莫尔斯',all8ask:'删除'
+  VOICE_MODES:'语音',RECORD:'录音',app_MORSE:'莫尔斯',all8ask:'删除',
+  'picker-start':'SSTV_MODE_', 'mode-list':'SSTV_MODE_', 'picker-p7':'SSTV_TX_NEED_TOT'
 };
 byId('searchPage').onclick=()=>{
   const [theme,name,caption,key]=scenes[current];
+  if(key.startsWith('P2_')){jump(key);return}
   if(theme==='独立应用'||theme==='应用操作'){
     const extra={'CWSKIM-key':'ENTRY_', 'CWSKIM-qso':'QSO_', 'CWSKIM-stn':'STN_'};
     jump(extra[key]||'KIT_'+key.split('-')[0]+'_');return;
@@ -366,6 +449,7 @@ const start=scenes.findIndex(s=>s[3]===location.hash.slice(1));show(start<0?0:st
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--p2", type=Path, help="test_fusion_p2.py bilingual captures")
     parser.add_argument("--ui", type=Path, required=True, help="test_fusion_ui.py output")
     parser.add_argument("--pages", type=Path, required=True, help="test_fusion_bilingual.py output")
     parser.add_argument("--sat", type=Path, required=True, help="test_fusion_sat.py output")

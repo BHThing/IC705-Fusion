@@ -35,9 +35,9 @@
 
         // the mode (a touch: the mode popup) and the filter (the filter
         // popup), as large as stock's keys: they are touched often
-        { "type": "chip", "font": "bold_18", "x": 3, "y": 24, "w": 80, "h": 28,
+        { "type": "chip", "id": "mode_chip", "font": "bold_18", "x": 5, "y": 24, "w": 80, "h": 30,
           "look": "key_on", "bind": "key_mode", "tap": "mode" },
-        { "type": "chip", "font": "semi_14", "x": 88, "y": 24, "w": 80, "h": 28,
+        { "type": "chip", "font": "semi_14", "x": 89, "y": 24, "w": 80, "h": 30,
           "look": "key", "id": "filter_chip", "bind": "filter", "tap": "filter" },
 
         // the functions that are on, each in its own place, as stock
@@ -62,20 +62,16 @@
         { "type": "label", "font": "semi_14", "color": "amber", "align": "top_right",
           "x": -6, "y": 29, "bind": "rit" },
 
-        // the VFO and the tuning step, at the right: in one place whether
-        // the scope is enlarged or not
-        { "type": "label", "font": "bold_16", "color": "fg", "align": "top_right",
-          "x": -6, "y": 54, "bind": "vfo" },
-        { "type": "label", "style": "side", "align": "top_right", "x": -6, "y": 70, "bind": "step" },
+        // The native VFO, TS, propagation and scope controls in p2_home.inc
+        // are attached only to this built-in layout.
 
         // the scope at its normal size: the frequency and the meter
         { "type": "panel", "x": 0, "y": 41, "w": 480, "h": 103, "bg": "none", "bind": "scope_normal",
           "children": [
-            { "type": "label", "style": "side", "x": 6, "y": 22, "bind": "band" },
             // 60 px digits, as on the stock screen; a small triangle over
             // them shows the tuning step (the widget keeps 8 px for it
             // over the digits: y 11 puts their top at 19)
-            { "type": "freq", "id": "freq", "align": "top_right", "x": -100, "y": 11, "bind": "freq" },
+            { "type": "freq", "id": "freq", "align": "top_right", "x": -94, "y": 15, "bind": "freq" },
 
             // the meter's scale from the frequency's left end to between its 10 and
             // 1 kHz digits (its tag before it)
@@ -113,18 +109,8 @@
           ] },
 
         // (its frame's foot 2 px over the soft keys)
-        { "type": "scope", "id": "scope", "y": 144, "h": 95, "expd_y": 88 },
+        { "type": "scope", "id": "scope", "y": 144, "h": 86, "expd_y": 88 },
 
-        // MODE and FILTER are the chips at the top: the keys keep their
-        // width (one of five) and sit at the right; the name small over
-        // the value
-        { "type": "softkeys", "y": 241, "slots": 5, "keys": [
-            { "name": "AGC",     "bind": "key_agc",    "tap": "agc" },
-            { "name": "SPAN",    "bind": "key_span",   "tap": "span", "hold": "span_panel" },
-            // stock's EXPD/SET: a touch enlarges the scope or not; held,
-            // both pictures -> the spectrum -> the waterfall
-            // (CENTER / FIX: the chip in the scope's header)
-            { "name": "EXPD/SET", "bind": "key_scope_view", "tap": "scope_expd", "hold": "scope_view" },
-        ] },
+        // Five 37px scope soft keys run from y=233 to 269 (p2_home.inc).
     ],
 }

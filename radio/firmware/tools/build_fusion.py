@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 from pathlib import Path
 import shutil
@@ -30,6 +31,7 @@ LICENSES = {
     "NOTICE.md": FW / "NOTICE.md",
     "THIRD_PARTY_NOTICES.txt": FW / "THIRD_PARTY_NOTICES.txt",
     "OFL-Noto-CJK-SC.txt": TOOLS / "fonts/OFL-Noto-CJK-SC.txt",
+    "OFL-SourceHanSansCN.txt": TOOLS / "fonts/OFL-SourceHanSansCN.txt",
     "LICENSES.md": FW / "docs/LICENSES.md",
     "FREEDV.md": FW / "docs/FREEDV.md",
 }
@@ -60,9 +62,10 @@ def inputs():
         ("WORLD.MAP", FW / "card/WORLD.MAP", True),
     ] + [("APPS/" + name, BUILD / "apps" / name, True) for name, _, _ in APPS]
     items += [("licenses/" + name, path, False) for name, path in LICENSES.items()]
-    items += [(s, TOOLS / s, False) for s in ("fusion_cache.py", "fusion_sd.py")]
-    items += [("README-zh.md", FW / "docs/FUSION-P1.zh.md", False),
-              ("SSTV-28.csv", FW / "docs/FUSION-SSTV-28.csv", False)]
+    items += [(s, TOOLS / s, False) for s in ("fusion_cache.py", "fusion_sd.py", "fusion_sat.py")]
+    items += [("README-zh.md", FW / "docs/FUSION-P2.zh.md", False),
+              ("SSTV-28.csv", FW / "docs/FUSION-SSTV-28.csv", False),
+              ("SATS.TXT", FW / "docs/sat/SATS.TXT", False)]
     problems = release.check(items)
     sd.require(not problems, "\n".join(problems))
     return items
@@ -126,16 +129,23 @@ def stage(where, font):
     sd.require(len(hashes) == len(APPS) + len(sd.CORE), "unexpected card contents")
     sd.write_json(where / sd.INDEX, {"format": sd.KIND, "files": hashes})
     sd.package(where)
+    check = (TOOLS / "fusion_sd_check.html").read_text(encoding="utf-8")
+    ordered = sorted(hashes, key=lambda x:(x.startswith("IC-705/APPS/"), x))
+    table = {k.removeprefix("IC-705/"):[(where/k).stat().st_size,hashes[k]] for k in ordered}
+    sd.require(len(table)==48 and check.count("__P2_CHECK_TABLE__")==1,"SD check template mismatch")
+    (where/"IC705-P2-Check.html").write_text(check.replace("__P2_CHECK_TABLE__",json.dumps(table)),encoding="utf-8")
+    quick = (FW/"docs/FUSION-P2-Quick.zh.txt").read_text(encoding="utf-8")
+    (where/"START-HERE.txt").write_bytes(quick.replace("\n","\r\n").encode("utf-8-sig"))
     print("Verified", len(hashes), "SD files (including", len(APPS), "apps).")
 
 
 def archive(where):
     target = where.with_name(where.name + ".zip")
     with zipfile.ZipFile(target, "x") as z:
-        for p in sorted(where.rglob("*")):
+        for p in sorted(where.rglob("*"),key=lambda x: (x.relative_to(where).as_posix()==sd.BOOT,x)):
             if p.is_file():
                 info = zipfile.ZipInfo(where.name + "/" + p.relative_to(where).as_posix(),
-                                       date_time=release.ZIP_TIME)
+                                       date_time=(2026,12,29,0,0,0))
                 info.create_system = 3
                 info.external_attr = 0o100644 << 16
                 z.writestr(info, p.read_bytes(), compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)

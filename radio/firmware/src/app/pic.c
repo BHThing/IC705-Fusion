@@ -14,7 +14,15 @@
 #include "sd.h"
 #include "watchdog.h"
 #include "../modes/dstar.h"
+#include "../modes/ysf.h"
+#include "p2_air_core.h"
+/* The simulator links LVGL's real decoder. Its JDEC must have the same
+ * size here as in tjpgd.c. Only test_pic uses the stub in tests/host. */
+#if defined(SIM_PRE_H)
+#include "../third_party/lvgl/src/libs/tjpgd/tjpgd.h"
+#else
 #include "src/libs/tjpgd/tjpgd.h"
+#endif
 #include "sd_paths.h"
 
 #define DATE       0x5B87               /* 2025-12-07: without the GPS's date (as rec.c) */
@@ -27,7 +35,7 @@
 #define MAX_FILE   (4u << 20)           /* a capture ends there (some 80 minutes) */
 #define JPG_MAX    (1u << 20)           /* a JPEG shown, at most (stock's are 200 KB) */
 #define JPG_SIDE   2048                 /* ... and its sides */
-#define POOL       4096                 /* TJpgDec's work area (LVGL's size) */
+#define POOL       8192                 /* same as SSTV. Includes JD_FASTDECODE tables */
 #define LBA_N      512                  /* clusters of a JPEG mapped */
 
 #if PIC_REC_MAX < FRAME_REC
@@ -37,7 +45,7 @@
 /* The buffers, from the FreeRTOS heap once at the start (pic_init): the
  * program's image has no room left for them */
 struct names {
-    int n;
+    int n, count[3];
     struct pic_file f[PIC_LIST];
 };
 static struct bufs {
@@ -52,7 +60,7 @@ static volatile int capture_mode = PIC_CAP_FAST;
 
 /* shared with the page: under a critical section */
 static struct pic_status st;
-static int asked;
+static int asked, reread;
 static char asked_name[13];
 static uint16_t *pixels;                /* the remote task's: given out while PIC_V_IMAGE */
 
@@ -91,6 +99,8 @@ void pic_tap(int what, const uint8_t *p, int n)
     pic_ring_put(&ring, what, p, n);
 }
 
+static void pic_ysf_frame(unsigned fn,unsigned ft,unsigned sc,int ok,const uint8_t dch[2][20]);
+
 void pic_init(void)
 {
     pic_data_reset(&data);
@@ -104,6 +114,7 @@ void pic_init(void)
     ring.buf = b->ring;
     st.capture = capture_mode;
     dstar_tap = pic_tap;
+    ysf_picture_tap = pic_ysf_frame;
 }
 
 void pic_set_capture(int mode)
@@ -119,7 +130,8 @@ void pic_set_capture(int mode)
 void pic_ask(int job, const char *name)
 {
     taskENTER_CRITICAL();
-    asked = job;
+    if (job == PIC_LOOK) reread = 1;
+    else asked = job;
     if (name)
         format(asked_name, sizeof asked_name, "%s", name);
     if (job == PIC_VIEW || job == PIC_UNVIEW) {
@@ -212,12 +224,25 @@ static void publish(void)
 
 /* ---- the list */
 
+static unsigned ys_max;
+static int jpg_number(const char *s)
+{
+    if(strlen(s)!=12 || strcmp(s+8,".JPG"))return 0;
+    int x=0;
+    for(int i=2;i<8;i++) {
+        if(s[i]<'0'||s[i]>'9')return 0;
+        x=x*10+s[i]-'0';
+    }
+    return x;
+}
 static int key_of(const struct pic_file *f)
 {
-    return f->jpg ? 0 : pic_raw_number(f->name);
+    return f->jpg ? jpg_number(f->name) : 1000000+pic_raw_number(f->name);
 }
 
-/* the RAW files, newest first, then the JPEGs as the folder has them */
+/* Bound each group independently. A large archive of DV captures must
+ * never hide new YSF pictures or the phone album. SHACKBOX is scanned
+ * first, so ignore subsequent occurrences of the same FAT name. */
 static void each(const char *name, uint32_t size, int is_dir, void *ctx)
 {
     struct names *x = ctx;
@@ -229,17 +254,28 @@ static void each(const char *name, uint32_t size, int is_dir, void *ctx)
     if (no > max_no)
         max_no = no;
     f.jpg = pic_is_jpg(name);
+    if(f.jpg && !strncmp(name,"YS",2)) {
+        unsigned k=(unsigned)jpg_number(name);
+        if(k>ys_max)ys_max=k;
+    }
     if (no < 0 && !f.jpg)
         return;
     format(f.name, sizeof f.name, "%s", name);
     f.bytes = size;
-    for (at = 0; at < x->n && key_of(&x->f[at]) >= key_of(&f); at++)
-        ;
-    if (at >= PIC_LIST)
-        return;
-    if (x->n < PIC_LIST)
-        x->n++;
-    memmove(&x->f[at + 1], &x->f[at], (size_t)(x->n - 1 - at) * sizeof x->f[0]);
+    const int group = !f.jpg ? 0 : !strncmp(name,"YS",2) ? 1 : 2;
+    const int limit = group == 0 ? PIC_RAW_LIST : group == 1 ? PIC_CAMERA_LIST : PIC_PHONE_LIST;
+    const int start = group == 0 ? 0 : group == 1 ? PIC_RAW_LIST : PIC_RAW_LIST + PIC_CAMERA_LIST;
+    int *cnt = &x->count[group];
+    int key = key_of(&f);
+    int end = start + *cnt;
+    for (at = start; at < end; ++at) {
+        if (!strcmp(x->f[at].name, f.name)) return;
+        if (key_of(&x->f[at]) < key) break;
+    }
+    if (at >= start + limit) return;
+    if (*cnt < limit) ++*cnt;
+    size_t tail = (size_t)(start + *cnt - 1 - at);
+    if (tail) memmove(&x->f[at+1], &x->f[at], tail * sizeof f);
     x->f[at] = f;
 }
 
@@ -248,10 +284,17 @@ static void look(void)
     struct names *x = &b->x;
 
     x->n = 0;
+    memset(x->count, 0, sizeof x->count);
     max_no = 0;
+    ys_max=0;
     sdp_each(SDP_PICTURE, each, x);     /* \SHACKBOX\PICTURE, \IC-705\PICTURE: none yet is made at the first capture */
+    x->n = x->count[0];
+    memmove(x->f + x->n, x->f + PIC_RAW_LIST, (size_t)x->count[1] * sizeof x->f[0]);
+    x->n += x->count[1];
+    memmove(x->f + x->n, x->f + PIC_RAW_LIST + PIC_CAMERA_LIST, (size_t)x->count[2] * sizeof x->f[0]);
+    x->n += x->count[2];
     taskENTER_CRITICAL();
-    memcpy(b->list, x->f, sizeof b->list);
+    memcpy(b->list, x->f, (size_t)x->n * sizeof b->list[0]);
     st.n = x->n;
     st.list_seq++;
     st.looked = 1;
@@ -493,6 +536,8 @@ struct jin {
     uint32_t size, pos, spc, n_cl, sec_no;
     uint32_t *lba;
     uint8_t *sec;
+    const uint8_t *memory;
+    uint32_t checked;
 };
 struct jout {
     int w, h, ow, oh;
@@ -505,6 +550,12 @@ static size_t jpg_in(JDEC *d, uint8_t *buf, size_t n)
     struct jin *j = d->device;
     size_t done = 0;
 
+    if (j->memory) {
+        if (n > j->size - j->pos) n = j->size - j->pos;
+        if (buf) memcpy(buf, j->memory + j->pos, n);
+        j->pos += (uint32_t)n;
+        return n;
+    }
     while (done < n && j->pos < j->size) {
         uint32_t s = j->pos / 512, off = j->pos % 512, k = 512 - off, c = s / j->spc;
 
@@ -532,7 +583,14 @@ static int jpg_out(JDEC *d, void *bitmap, JRECT *rect)
 {
     const uint8_t *px = bitmap;
 
-    (void)d;
+    struct jin *j = d->device;
+    if (rect->top > rect->bottom || rect->left > rect->right ||
+        rect->right >= d->width || rect->bottom >= d->height) return 0;
+    if (j->memory) {
+        j->checked += (uint32_t)(1+rect->right-rect->left)*(uint32_t)(1+rect->bottom-rect->top);
+        if (!(++jo.mcus & 255)) watchdog_feed();
+        return 1;
+    }
     if (!(++jo.mcus & 255))
         watchdog_feed();                /* a big picture takes a while */
     for (int y = rect->top; y <= rect->bottom; y++) {
@@ -542,7 +600,7 @@ static int jpg_out(JDEC *d, void *bitmap, JRECT *rect)
             int dx = x * jo.ow / jo.w;
 
             if (dx < jo.ow && dy < jo.oh)
-                pixels[dy * jo.ow + dx] = pic_565(px[0], px[1], px[2]);
+                pixels[dy * jo.ow + dx] = pic_565(px[2], px[1], px[0]);   /* LVGL BGR */
         }
     }
     return 1;
@@ -639,6 +697,7 @@ static void view_jpg(const char *name, uint32_t cluster, uint32_t size)
         view_failed(name, rc == JDR_FMT3 ? "not a baseline JPEG (progressive?)" : "not a JPEG it can read", 0);
         return;
     }
+    if(jd.ncomp==1)jd.msx=jd.msy=1;
     if (jd.width > JPG_SIDE || jd.height > JPG_SIDE || pic_fit(jd.width, jd.height, PIC_VIEW_W, PIC_VIEW_H, &ow, &oh)) {
         vPortFree(work);
         view_failed(name, "over 2048 x 2048", 0);
@@ -689,9 +748,150 @@ static void view(const char *name)
 
 /* ---- the turn */
 
+/* YSF Data FR has one frame every 100 ms. The high-priority modem task
+ * hands whole frames to the card owner. No file IO, allocation, or JPEG
+ * decoding in the demodulator. Drop a partial image on queue overflow.
+ * Only the receive page asks for this, and only the card task owns rx. */
+enum { AIR_Q=32 };
+static struct {
+    struct air_frame q[AIR_Q];
+    unsigned wr,rd,epoch,running,over;
+    struct air_rx rx;
+    uint8_t bytes[AIR_MAX] __attribute__((aligned(4)));
+    TickType_t last;
+} ya;
+static void pic_ysf_frame(unsigned fn,unsigned ft,unsigned sc,int ok,const uint8_t dch[2][20])
+{
+    taskENTER_CRITICAL();
+    if(st.air_on) {
+        if(ya.wr-ya.rd>=AIR_Q)ya.over=1;
+        else {
+            struct air_frame *f=&ya.q[ya.wr++%AIR_Q];
+            f->fn=fn;f->ft=ft;f->ok=!!ok;f->dgid=sc;
+            memcpy(f->bytes,dch,AIR_FRAME);
+        }
+    }
+    taskEXIT_CRITICAL();
+}
+void pic_ysf_enable(int on)
+{
+    taskENTER_CRITICAL();
+    st.air_on=b && on;
+    ++ya.epoch;
+    ya.rd=ya.wr;
+    ya.over=0;
+    st.air_error=0;
+    st.air_bytes=st.air_total=0;
+    taskEXIT_CRITICAL();
+}
+/* The same decoder as the gallery. The card owner is its only user.
+ * A valid packet checksum cannot certify an entropy-coded JPEG scan. */
+static int air_decode(void)
+{
+    struct jin j = { .size = ya.rx.received, .memory = ya.bytes };
+    uint8_t *work;
+    if (!heap_room(POOL) || !(work = pvPortMalloc(POOL))) return E_BUSY;
+    int rc = jd_prepare(&jd, jpg_in, work, POOL, &j);
+    if (rc == JDR_OK) {
+        if (jd.ncomp == 1) jd.msx = jd.msy = 1;
+        jo.mcus = 0;
+        rc = jd_decomp(&jd, jpg_out, 0);
+    }
+    vPortFree(work);
+    return rc == JDR_OK && j.checked && j.checked == (uint32_t)jd.width * jd.height ? 0 : -1;
+}
+/* Never replace an existing user's file, even on a card with duplicate
+ * old/new directory layouts. Read back the temporary file before renaming
+ * it. Leave an uncommitted .TMP alone after a failed write or power loss. */
+static int store_ysf(char *name)
+{
+    uint16_t date,time;
+    uint32_t dir,c,n;
+    char tmp[13];
+    int e;
+    if(!ic705_dir)return E_NOCARD;
+    stamp(&date,&time,0,0);
+    if((e=sdp_write_dir(SDP_PICTURE,date,time,&dir)))return e;
+    look();
+    unsigned trial=0;
+    for(;;) {
+        if(++trial>64||ys_max>=999999)return E_DIRFULL;
+        ++ys_max;
+        format(name,13,SDP_PIC_YSF_FMT,ys_max);
+        format(tmp,sizeof tmp,SDP_PIC_YSF_TMP,ys_max);
+        e=fat_find_in(dir,name,0,&c,&n);
+        if(!e)continue;
+        if(e!=E_NOFILE)return e;
+        e=fat_find_in(dir,tmp,0,&c,&n);
+        if(!e)continue;
+        if(e!=E_NOFILE)return e;
+        break;
+    }
+    unsigned size=ya.rx.received;
+    uint32_t check=crc32(ya.bytes,size);
+    if((e=fat_done(fat_write(dir,tmp,ya.bytes,size,date,time))))return e;
+    if((e=fat_find_in(dir,tmp,0,&c,&n)))return e;
+    if(n!=size||fat_load(c,n,ya.bytes,sizeof ya.bytes)||check!=crc32(ya.bytes,size))return E_UNUSABLE;
+    if((e=fat_rename(dir,tmp,name)))return e;
+    look();
+    return 0;
+}
+static void poll_ysf(void)
+{
+    int on,reset,loss;
+    taskENTER_CRITICAL();
+    on=st.air_on;
+    reset=ya.epoch!=ya.running;
+    ya.running=ya.epoch;
+    loss=ya.over;
+    if(loss){ya.rd=ya.wr;ya.over=0;}
+    taskEXIT_CRITICAL();
+    if(reset||loss)air_init(&ya.rx,ya.bytes);
+    if(!on)return;
+    TickType_t now=xTaskGetTickCount();
+    if((ya.rx.expect||ya.rx.fn) && (TickType_t)(now-ya.last)>pdMS_TO_TICKS(20000)) {
+        loss=1;
+        air_init(&ya.rx,ya.bytes);
+    }
+    int errors=loss,reported=0;
+    char saved[13]={0};
+    for(int i=0;i<8;i++) {
+        struct air_frame one;
+        taskENTER_CRITICAL();
+        int have=st.air_on && ya.epoch==ya.running && ya.rd!=ya.wr;
+        if(have)one=ya.q[ya.rd++%AIR_Q];
+        taskEXIT_CRITICAL();
+        if(!have)break;
+        ya.last=now;
+        int k=air_feed(&ya.rx,&one);
+        if(k==AIR_BAD)errors++;
+        if(k==AIR_COMPLETE) {
+            reported=air_decode();
+            if(!reported)reported=store_ysf(saved);
+            if(reported)saved[0]=0;
+            air_init(&ya.rx,ya.bytes);
+            break;
+        }
+    }
+    taskENTER_CRITICAL();
+    if(ya.running==ya.epoch) {
+        st.air_bytes=ya.rx.received;
+        st.air_total=ya.rx.expect;
+        st.air_bad+=errors+!!reported;
+        if(reported||errors)st.air_error=reported?reported:-1;
+        else if(ya.rx.expect)st.air_error=0;
+        if(saved[0]) {
+            st.air_good++;
+            st.air_error=0;
+            memcpy(st.air_name,saved,13);
+        }
+    }
+    taskEXIT_CRITICAL();
+}
+
 void pic_poll(void)
 {
-    int job;
+    int job, reload;
     char name[13];
 
     if (!b)
@@ -699,6 +899,8 @@ void pic_poll(void)
     in_card = 1;
     taskENTER_CRITICAL();
     job = asked;
+    reload = reread;
+    reread = 0;
     asked = PIC_NONE;
     memcpy(name, asked_name, sizeof name);
     taskEXIT_CRITICAL();
@@ -714,10 +916,9 @@ void pic_poll(void)
         pic_ring_skip(&ring);
     }
     drain(TURN);
+    poll_ysf();
+    if (reload) look();
     switch (job) {
-    case PIC_LOOK:
-        look();
-        break;
     case PIC_VIEW:
         free_view();
         view(name);

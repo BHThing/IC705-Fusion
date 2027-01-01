@@ -94,9 +94,16 @@ RTOS    := rtos/start.S rtos/irq.c rtos/tick.c rtos/hooks.c rtos/locks.c rtos/wa
            $(PORT)/port.c $(PORT)/portASM.S
 # the screen's words: ShackBox's own table, the card apps' texts not in it
 # (ui/lang/apps.txt, tools/lang.py); an app links ui/str_en.c, all of them
+# Preserve the P2 release layout on different filesystems. Readdir order is
+# not stable, so use find only to verify the source set against LVGL v9.2.2.
+P2_LVGL_ORDER := gui/p2_lvgl.order
+P2_LVGL := $(addprefix $(LVGL)/src/,$(shell cat $(P2_LVGL_ORDER)))
+ifneq ($(sort $(P2_LVGL)),$(sort $(shell find $(LVGL)/src -name '*.c' 2>/dev/null)))
+$(error LVGL source set differs from $(LVGL_TAG) in $(P2_LVGL_ORDER))
+endif
 GUI     := gui/lv_port.c gui/tiles.c $(filter-out ui/str_en.c,$(wildcard ui/*.c ui/fonts/*.c)) \
            ui/lang/str_en_base.c ui/layout_default.S \
-           $(shell find $(LVGL)/src -name '*.c' 2>/dev/null)
+           $(P2_LVGL)
 
 BOOT_SRC   := boot/start.S boot/main.c boot/screen.c $(COMMON)
 # the vocoders, in float on the VFP (start.S switches it on; FPU_CFLAGS below)
@@ -251,6 +258,7 @@ APP_SRC += app/usb_tx.c app/usb_tx_ui.c
 APP_SRC += apps/kit/kit_radio.c         # the pages' parts shared with the apps (dig_ui.c)
 $(OUT)/obj/app/dig_ui.o $(OUT)/obj/app/js8_ui.o: CFLAGS += -Iapps/kit
 APP_SRC += app/apps.c app/apps_ui.c app/app_cmd.c
+APP_SRC += $(wildcard app/p2_*.c)
 # the HamClock web page's feed and its card files (hamclock-web; left out of its merge)
 APP_SRC += app/hc_feed.c app/hc_card.c
 $(OUT)/obj/app/dtmf_tx.o: CFLAGS += -Imodes
@@ -281,7 +289,7 @@ app_stacks = python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/apps/$(1).elf gui
      --deep refr_obj=16$(comma)value=33 --call $(subst $(space),$(comma),$(2)) \
      && $(call kit_dsp,$(1)) $(if $(3),&& python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/apps/$(1).elf $(3))
 KIT_SRC  := apps/kit/app_kit.c apps/kit/kit_ui.c apps/kit/kit_launch.c apps/kit/kit_radio.c apps/kit/kit_status.c lib/ui_inject.c app/gen_tx.c app/dsp_files.c app/fpga_choice.c app/fpga_start.c app/radio_region.c \
-            app/tx_enable.c app/cp_kit.c gui/lv_port.c gui/tiles.c $(shell find $(LVGL)/src -name '*.c' 2>/dev/null) \
+            app/tx_enable.c app/cp_kit.c gui/lv_port.c gui/tiles.c $(P2_LVGL) \
             $(filter-out rtos/heap.c,$(RTOS)) $(COMMON)
 # The ten applications drawing their own screens read one font face and
 # carry just their own bilingual prompts. The page kit below has lang_card.
@@ -613,6 +621,8 @@ $(eval $(call image,app/APP.BIN,$(call objs,$(APP_SRC)),$(APP_LINK),$(APP_LOAD),
      python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/app/APP.elf $(STACK_CHECK)$(if $(filter 1,$(FREEDV)),, && \
      python3 ../tools/fdv_absent.py $(NM) $(OUT)/app/APP.elf)))
 $(OUT)/app/APP.BIN: $(OUT)/BOOT.BIN
+# APP and these five apps preserve the linker input order.
+$(OUT)/app/APP.BIN $(addprefix $(OUT)/apps/,ALE.BIN MAP.BIN NWRSAME.BIN WEFAX.BIN XARA.BIN): $(P2_LVGL_ORDER)
 
 # -Os, for room in RAM (the code is in the 6 MB with everything else),
 # where speed does not count: the pages and the menus, LVGL's widgets
@@ -975,6 +985,7 @@ TESTS += tls_roots
 export TEST_SRC_tls_roots := lib/launch.c lib/launch_cp.c -DWIFI_ROOTS_EMBED -Iwifi -Iwifi/port -I$(SIMPLELINK)
 TESTS += propagation_net
 TESTS += st4001
+export TEST_SRC_pic := app/p2_air_core.c
 export TEST_SRC_sstv_rx := app/sstv_pic.c
 export TEST_SRC_st4001 := app/st4001.c apps/kit/kit_photo.c
 export TEST_SRC_propagation_net := apps/weather/hf_fetch.c apps/weather/hf_xml.c apps/weather/vu_data.c apps/weather/vu_psk.c \

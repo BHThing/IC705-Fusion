@@ -11,15 +11,16 @@
 #include "sstv_album.h"
 #include "sstv_rx.h"
 #include "theme.h"
+#include "p2.h"
 
 enum { GRID, PHOTO, ASK, DELETING, PROBLEM };
 enum { PHONE = 1, RECEIVED, PREVIOUS, NEXT, BACK, VIEW, USE, MULTIPLE, DELETE_KEY,
        ALL_VISIBLE, NONE_VISIBLE, PREV_PHOTO, NEXT_PHOTO, CONFIRM, CANCEL, RELOAD, TILE = 32 };
 enum { ARM_MS = 650, EXPIRE_MS = 15000, NOTICE_MS = 2800 };
 #define SMALL (&ui_font_semi_12)
-#define MID (&ui_font_semi_14)
-#define LARGE (&ui_font_bold_16)
-#define TITLE (&ui_font_bold_18)
+#define MID (&p2_f14)
+#define LARGE (&p2_f16)
+#define TITLE (&p2_f18)
 #define RIM 0x25445B
 #define PAPER 0x0B1925
 #define COOL 0x9DEAFF
@@ -269,7 +270,7 @@ static void key(int id, int x, int y, int w, int h, uint32_t colour, const char 
     int primary = colour == UI_CYAN;
     uint32_t edge = !id ? UI_EDGE_DIM : danger ? 0x904339 : primary ? UI_CYAN : RIM;
     uint32_t fill = !id ? 0x101D2A : danger ? 0x381C22 : primary ? 0x0A3E50 : 0x132C40;
-    ui_panel_style(b, 5, fill, fill, edge);
+    p2_fill(b,fill,7);p2_edge(b,edge);
     tap(b, id);
     text(b, MID, id ? colour : UI_DIM, 0, 0, w-2, h-2, s);
 }
@@ -331,7 +332,7 @@ static void grid(void)
         uint32_t fg = picked ? UI_GREEN : cur ? COOL : UI_FG;
         uint32_t bg = picked ? 0x0C392E : cur ? 0x073C50 : PAPER;
         lv_obj_t *b = ui_box(a.root, 6+118*(i%4), 38+83*(i/4), 114, 81);
-        ui_panel_style(b, 4, bg, bg, edge);
+        p2_fill(b,bg,7);p2_edge(b,edge);
         tap(b, TILE+i);
         if (i < a.p.ready && (a.p.valid & (1u << i)))
             show_image(b, &a.tile[i], 16, 0, 256);

@@ -10,7 +10,7 @@ wait 1000
 shot hfkey.png
 ui touch 135 75
 wait 350
-ui touch 288 242
+ui touch 250 242
 wait 700
 shot uhfkey.png
 pos 41 117

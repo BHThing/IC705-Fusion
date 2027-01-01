@@ -1,5 +1,5 @@
 # Windows 10 / 11 x64. Self-contained Go module, no downloaded libraries.
-param([string]$SourceSD = "", [string]$FullP1 = "")
+param([string]$SourceSD = "", [string]$FullP2 = "")
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 $env:GOOS = 'windows'
@@ -10,12 +10,12 @@ $env:GOTOOLCHAIN = 'local'
 $env:GOPROXY = 'off'
 $env:GOWORK = 'off'
 $env:STATION_DESK_WINE_PTY = ''
-$env:P1_TEST_RESULT = ''
+$env:P2_TEST_RESULT = ''
 $env:DESK_REPORT_TEST = ''
 $env:SDZIP = ''
 $env:FULLZIP = ''
 if ($SourceSD) { $env:SDZIP = (Resolve-Path -LiteralPath $SourceSD).Path }
-if ($FullP1) { $env:FULLZIP = (Resolve-Path -LiteralPath $FullP1).Path }
+if ($FullP2) { $env:FULLZIP = (Resolve-Path -LiteralPath $FullP2).Path }
 if (-not [Environment]::Is64BitOperatingSystem -or $env:OS -ne 'Windows_NT') {
   throw 'Run this script on Windows x64.'
 }
@@ -31,17 +31,17 @@ if ($LASTEXITCODE -ne 0) { throw 'Windows build failed.' }
 Get-FileHash -LiteralPath 'dist\IC705-Station-Desk.exe' -Algorithm SHA256 | Format-List
 
 if ($SourceSD) {
-  $expected = 'ba928f845760e6b84f5dec4d7868c7dcad91d9ee62f5197da03cae267319fee6'
+  $expected = 'cb5dadd2365112241b30c30aa26676c43300ac82b6c0c361e83b85dadb3e33e5'
   if ((Get-FileHash -LiteralPath $env:SDZIP -Algorithm SHA256).Hash -ne $expected) {
-    throw 'Only the original, unchanged P1 SD ZIP can be bundled.'
+    throw 'Only the original, unchanged P2 SD ZIP can be bundled.'
   }
   New-Item -ItemType Directory -Force -Path 'dist\Fusion' | Out-Null
-  $dest = 'dist\Fusion\IC705-Fusion-P1-SD.zip'
+  $dest = 'dist\Fusion\IC705-Fusion-P2-SD.zip'
   if ((Test-Path -LiteralPath $dest) -and (Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash -ne $expected) {
     throw 'Refusing to overwrite an unrelated file in dist\Fusion.'
   }
   if (-not (Test-Path -LiteralPath $dest)) { Copy-Item -LiteralPath $env:SDZIP -Destination $dest }
   if ((Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash -ne $expected) {
-    throw 'P1 SD ZIP copy failed verification.'
+    throw 'P2 SD ZIP copy failed verification.'
   }
 }

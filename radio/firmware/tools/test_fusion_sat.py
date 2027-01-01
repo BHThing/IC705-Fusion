@@ -136,7 +136,7 @@ def main():
             shutil.copyfile(args.package / "IC-705" / k, base / k)
         seed = f"utc {DATE} 14:30:00\npos {LAT} {LON}\nwait 6000\n"
         leave = "ui key EXIT\nwait 1000\n"
-        start = "ui touch 442 70\nwait 3000\n"
+        start = "ui touch 438 21\nwait 3000\n"
         title = SCRIPT.read_text(encoding="utf-8").replace("\nshot ", "\nfit\nfit text\nshot ")
         for lang in ("zh", "en"):
             root = output / lang
@@ -149,7 +149,15 @@ def main():
             # The TRACK switch toggles receive tuning. Selecting a different
             # satellite must switch it off rather than move to another channel.
             slide = f"utc {DATE} 14:47:00\nwait 3000\n"
-            change = "ui touch 222 87\nwait 1000\n"
+            inspect = ("ui touch 155 23\nwait 300\nfit text\nshot details.png\n"
+                       "ui key EXIT\nwait 300\nfit text\nshot passes.png\n"
+                       "ui touch 233 20\nwait 300\nfit text\nshot page-two.png\n"
+                       "ui touch 233 20\nwait 300\nfit text\nshot page-one.png\n")
+            require(run(sim,card,output,lang,"inspect",seed+slide+inspect+leave)==START,
+                    "browsing details or switching pass pages tuned the receiver")
+            with Image.open(root/"passes.png") as one, Image.open(root/"page-two.png") as two:
+                require(ImageChops.difference(one,two).convert('RGB').crop((185,70,474,216)).getbbox(),"pass page did not change")
+            change = "ui touch 222 123\nwait 1000\n"
             end = "fit\nfit text\nshot changed.png\n" + leave
             after = run(sim, card, output, lang, "change", seed+slide+start+change+
                         f"utc {DATE} 14:55:00\nwait 4000\n"+end)
@@ -161,7 +169,7 @@ def main():
                 hz = run(sim, card, output, lang, label, seed+sample+shot+leave)
                 rows.append(compare(root / (label + ".png"), at(f"14:{m}:06"), hz))
             # Same replay but with an explicit row tap before TRACK.
-            sample = f"utc {DATE} 14:47:00\nwait 2500\nui touch 221 70\nwait 500\n" + start
+            sample = f"utc {DATE} 14:47:00\nwait 2500\nui touch 221 85\nwait 500\n" + start
             manual = run(sim, card, output, lang, "picked", seed+sample+
                          "fit\nfit text\nshot picked.png\n"+leave)
             require(manual == rows[7]["receiver_hz"], "auto and manual SO-50 selection differ")

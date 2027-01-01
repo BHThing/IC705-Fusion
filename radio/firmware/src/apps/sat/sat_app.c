@@ -13,6 +13,8 @@ static const struct kit_page page = {
     .build = sat_ui_build,
     .update = sat_ui_update,
     .closed = sat_ui_closed,
+    .back = sat_ui_back,
+    .multi = sat_ui_turn,
 };
 
 const struct app_def app_def = {

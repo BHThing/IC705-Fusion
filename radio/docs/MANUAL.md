@@ -2087,6 +2087,15 @@ build). **TX** sends a typed line once Transmit is ON (**Transmit: bench only**)
 
 #### SSTV
 
+**Fusion P1.** With a picture ready and USB selected, tap **SEND**, then
+**Select mode**. Swipe up or down to browse all 28 profiles. MULTI also
+scrolls the open list. Tap a row to return to the picture. **Cancel** or
+EXIT keeps the current choice. Selecting never starts transmission. Check
+the image, frequency, frame time and TX timeout before pressing SEND again.
+Long frames require another confirmation. See the [Fusion P1 guide](../firmware/docs/FUSION-P1.zh.md).
+
+**Upstream behavior**
+
 DIGITAL > SSTV: SSTV picture receive in Martin, Scottie, Robot 36/72 and PD.
 **SAVE**, **AUTO SAVE**, **CLEAR**, **VIEW** (the saved pictures, in
 `\SHACKBOX\SSTV\`). The radio in USB, LSB or FM. **SEND** sends the picture shown: USB only, with Transmit ON (**Transmit: bench only**). Status: Martin: **Tested on the radio** (the page;

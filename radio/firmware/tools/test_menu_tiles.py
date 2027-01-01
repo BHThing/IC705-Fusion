@@ -18,8 +18,7 @@ nothing. The checks (the pages and icons audit, 2026-12-24):
     SET and KEYER's CW memories are KEY SET and CW MEM.
   - Tiles that open different pages have different pictures (SSTV and
     PICTURE, WL GW and DV GW, DIGITAL and PRESETS were shared), every
-    picture a tile uses has its own drawing (a case in draw_icon or
-    draw_digi_icon), and every DIGITAL mode has its own case in
+    picture a tile uses has its own drawing or compiled A8 symbol, and every DIGITAL mode has its own case in
     digi_icon, none left to the default.
   - Every app src/Makefile builds (APPS, PAGE_APPS; the template is no
     app of a release) has its place (Bruce, 2026-12-25: "make sure the new
@@ -112,12 +111,11 @@ def check_heard(src):
           "heard_run.c reads the byte through heard_active (a saved ON acts as OFF until wired)")
 
 
-TILE = re.compile(r"\{\s*(STR_\w+),\s*(I_\w+),\s*(A_\w+),\s*(\w+)\s*\}")
+TILE = re.compile(r'TILE\((\w+),"([^"]+)","([^"]+)",\w+,(A_\w+),(\w+)\)|\{\s*0\s*\}')
 
 
 def menu_tiles(menu):
-    """MENU's tiles, page by page: [(name, icon, act, page)], and the CW
-    tile in VOICE's place"""
+    """Use the actual Fusion labels and symbols. Preserve each unoccupied slot."""
     table = block_of(menu, "menu_tiles[MENU_PAGES][10] = {", "};")
     tiles = TILE.findall(table)
     keyer = TILE.findall(block_of(menu, "keyer_tile = ", ";"))
@@ -126,14 +124,25 @@ def menu_tiles(menu):
 
 def check_voice(src):
     menu = nocomment(read(src, "app/menu_ui.c"))
-    tiles, _ = menu_tiles(menu)
-    check(len(tiles) == 30, "30 MENU tiles read (%d)" % len(tiles))
-    voice = [t for t in tiles if t[0] == "STR_MENU_TILE_VOICE"]
+    tiles, keyer = menu_tiles(menu)
+    check(len(tiles) == 30, "30 MENU positions read (%d)" % len(tiles))
+    check([i for i,t in enumerate(tiles) if not t[0]] == [18,24,28,29], "only the four reserved positions are empty")
+    check(keyer == [("keyer", "键控器", "Keyer", "A_KEYSET", "0")], "CW has its own keyer tile")
+    voice = [t for t in tiles if t[2] == "Voice"]
     check(len(voice) == 1, "one VOICE tile")
     if voice:
-        check(voice[0][2:] == ("A_OPEN", "P_VMEM"), "VOICE opens VOICE MEM (A_OPEN P_VMEM), not %r" % (voice[0][2:],))
-    dim = [t[0] for t in tiles if t[2] == "A_NONE"]
-    check(not dim, "no MENU tile left dimmed with nothing behind it: %s" % ", ".join(dim))
+        check(voice[0][3:] == ("A_OPEN", "P_VMEM"), "VOICE opens VOICE MEM")
+    for ic, zh, en, act, page in tiles+keyer:
+        if not ic:
+            continue
+        check(act != "A_NONE" and "case "+act+":" in menu, "%s has an action handler" % en)
+        check(bool(zh and en), "%s is bilingual" % en)
+    for i, lbl, act, pg in [(3,"仪表","A_METER","0"), (15,"图片","A_PICTURE","0"),
+                           (21,"相册","A_ALBUM","P_SSTV"), (22,"手机传图","A_PHONE","P_SSTV"),
+                           (25,"天气/传播","A_FORECAST","P_WEATHER")]:
+        check(len(tiles) > i and tiles[i][1] == lbl and tiles[i][3:] == (act,pg), lbl+" has its assigned cell and target")
+    check(sum(t[3]=="A_FORECAST" for t in tiles)==1, "one combined propagation key")
+    check('!d->symbol || d->act == A_NONE' in menu, "reserved positions create no buttons")
 
 
 def english(src):
@@ -160,7 +169,10 @@ def all_tiles(src):
     nav = nocomment(read(src, "app/menu_nav.c"))
     tiles, keyer = menu_tiles(menu)
     out = []
-    for i, (name, icon, act, page) in enumerate(tiles + keyer):
+    for i, (icon, zh, name, act, page) in enumerate(tiles + keyer):
+        if not icon:
+            continue
+        icon = "p2_ic_" + icon
         where = "MENU %d" % (i // 10 + 1) if i < len(tiles) else "MENU 1 in CW"
         out.append((where, name, icon, page if act == "A_OPEN" else ACT_PAGE.get(act, act)))
     icons = dict(re.findall(r"case\s+(P_\w+):\s*return\s+(I_\w+);",
@@ -201,9 +213,11 @@ def check_icons(src):
             check(True, "")
             seen.setdefault(icon, (where, page, name))
     drawn = set(re.findall(r"case\s+(I_\w+)\s*:", menu))
+    masks = read(src,"app/p2_icons.inc")
+    drawn.update(re.findall(r"const lv_image_dsc_t (p2_ic_\w+) =",masks))
     for icon in sorted(seen):
         if icon != "(default)":
-            check(icon in drawn, "the picture %s has its own drawing (a case in draw_icon/draw_digi_icon)" % icon)
+            check(icon in drawn, "the picture %s has a drawing or an A8 symbol" % icon)
 
 
 VOICE_APPS = ("FREEDV",)                # digital voice: their section is DV's
@@ -241,7 +255,11 @@ def check_apps(src):
         at = [g for g, s in enumerate(sections) if page in s]
         check(len(at) == 1, "%s.BIN's tile (%s) is in one section of DIGITAL's" % (a, page))
         icons = set(t[2] for t in tiles if t[3] == page)
-        check(len(icons) == 1 and "(default)" not in icons, "%s.BIN has a picture of its own (%s)"
+        # DIGITAL and touchscreen menus use separate icon sets. Each namespace
+        # must have a single unique drawing per app. Only the latter is optional.
+        drawn = {i for i in icons if i.startswith("I_")}
+        alpha = {i for i in icons if i.startswith("p2_ic_")}
+        check(len(drawn)==1 and len(alpha)<=1 and drawn|alpha==icons, "%s.BIN has a picture of its own (%s)"
               % (a, ", ".join(sorted(icons)) or "no tile"))
         check(not any(t[2] in icons and t[3] != page for t in tiles), "%s.BIN shares its picture with no other tile" % a)
         if a in VOICE_APPS:

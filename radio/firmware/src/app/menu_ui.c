@@ -87,6 +87,7 @@
 #include "settings.h"
 #include "dstar.h"
 #include "theme.h"
+#include "p2.h"
 #include "timeset.h"
 #include "tz_clock.h"
 #include "utc_clock.h"
@@ -903,40 +904,66 @@ static void on_icon_draw(lv_event_t *e)
     lv_obj_get_coords(o, &a);
     ilayer = lv_event_get_layer(e);
     ix = a.x1 + (lv_area_get_width(&a) - 40) / 2;
-    iy = a.y1 + 10;
-    icol = ui_c(lv_obj_has_flag(o, LV_OBJ_FLAG_USER_1) ? UI_FAINT : UI_CYAN);
+    iy = a.y1 + 5;
+    icol = ui_c(lv_obj_has_flag(o, LV_OBJ_FLAG_USER_1) ? F_SUB : F_ACC);
     draw_icon((enum icon)ic);
 }
 
 enum act { A_NONE, A_SCOPE, A_SET, A_HISTORY, A_GPS, A_MEMORY, A_SCAN, A_FT8, A_METER, A_SWR, A_DIGI, A_MPAD, A_AUDIO, A_RECORD, A_CS, A_DVMEM, A_REPLY, A_DTMF, A_PICTURE, A_HOTSPOT,
-           A_MYST, A_KEYSET, A_OPEN };
+           A_MYST, A_KEYSET, A_OPEN, A_ALBUM, A_PHONE, A_FORECAST };
 
+/* One source for the caption, symbol, action and optional card dependency.
+ * All pages have ten 88 x 80 positions. Empty cells have no touch object. */
 struct tile_def {
-    uint16_t name;                      /* lang.h */
-    enum icon icon;
+    const lv_image_dsc_t *symbol;
+    const char *zh, *en;
+    uint32_t color;
     enum act act;
-    uint8_t page;                       /* A_OPEN: the page it opens (enum page) */
+    uint8_t page;
 };
-
 #define MENU_PAGES 3
+#define TILE(i,z,e,c,a,p) { &p2_ic_##i, z, e, c, a, p }
 static const struct tile_def menu_tiles[MENU_PAGES][10] = {
-    { { STR_MENU_TILE_SCOPE, I_SCOPE, A_SCOPE, 0 }, { STR_MENU_TILE_AUDIO, I_AUDIO, A_AUDIO, 0 }, { STR_MENU_TILE_VOICE, I_VOICE, A_OPEN, P_VMEM },
-      { STR_MENU_TILE_METER, I_METER, A_METER, 0 }, { STR_MENU_TILE_SWR, I_SWR, A_SWR, 0 }, { STR_MENU_TILE_MEMORY, I_MEMORY, A_MEMORY, 0 },
-      { STR_MENU_TILE_SCAN, I_SCAN, A_SCAN, 0 }, { STR_MENU_TILE_MPAD, I_MPAD, A_MPAD, 0 }, { STR_MENU_TILE_RECORD, I_RECORD, A_RECORD, 0 },
-      { STR_MENU_TILE_SET, I_SET, A_SET, 0 } },
-    { { STR_MENU_TILE_DV_MEMORY, I_DVMEM, A_DVMEM, 0 }, { STR_MENU_TILE_CS, I_CS, A_CS, 0 }, { STR_MENU_TILE_CD, I_CD, A_HISTORY, 0 },
-      { STR_MENU_TILE_DV_A_RPLY, I_REPLY, A_REPLY, 0 }, { STR_MENU_TILE_DV_GW, I_GW, A_HOTSPOT, 0 }, { STR_MENU_TILE_PICTURE, I_PICTURE, A_PICTURE, 0 },
-      { STR_MENU_TILE_GPS, I_GPS, A_GPS, 0 }, { STR_MENU_TILE_DTMF, I_DTMF, A_DTMF, 0 }, { STR_MENU_TILE_DIGITAL, I_DIGITAL, A_DIGI, 0 },
-      { STR_MENU_TILE_SET, I_SET, A_SET, 0 } },
-    /* ShackBox's: the DIGITAL modes used most, a touch each (back: here) */
-    { { STR_NAV_DIGI_FT8, I_FT8, A_OPEN, P_FT8 }, { STR_NAV_DIGI_APRS, I_PIN, A_OPEN, P_APRS },
-      { STR_NAV_DIGI_CW, I_CW, A_OPEN, P_CW }, { STR_NAV_DIGI_TILE_KEYER, I_CWMEM, A_OPEN, P_KEYER },
-      { STR_NAV_DIGI_MORSE, I_MORSE, A_OPEN, P_MORSE }, { STR_NAV_DIGI_CLOCK, I_CLOCK, A_OPEN, P_WORLD },
-      { STR_NAV_DIGI_SCOUT, I_LENS, A_OPEN, P_SCOUT }, { STR_NAV_DIGI_POTA, I_TREE, A_OPEN, P_POTA },
-      { STR_NAV_DIGI_SAT, I_SAT, A_OPEN, P_SAT }, { STR_MENU_TILE_SET, I_SET, A_SET, 0 } },
+    {
+        TILE(spectrum,"频谱","Scope",F_ACC,A_SCOPE,0),
+        TILE(audio,"音频","Audio",F_BLUE,A_AUDIO,0),
+        TILE(mic,"语音","Voice",F_MINT,A_OPEN,P_VMEM),
+        TILE(meter,"仪表","Meter",F_WARM,A_METER,0),
+        TILE(swr,"SWR","SWR",0xb4afff,A_SWR,0),
+        TILE(memory,"存储信道","Memory",F_ACC,A_MEMORY,0),
+        TILE(reload,"扫描","Scan",F_MINT,A_SCAN,0),
+        TILE(note,"速记","Memo",F_BLUE,A_MPAD,0),
+        TILE(record,"录音","Record",F_RED,A_RECORD,0),
+        TILE(settings,"设置","Set",F_ACC,A_SET,0)
+    },
+    {
+        TILE(dv,"DV 存储","DV Mem",F_ACC,A_DVMEM,0),
+        TILE(book,"CS","CS",F_BLUE,A_CS,0),
+        TILE(list,"CD","CD",F_MINT,A_HISTORY,0),
+        TILE(reply,"DV 应答","DV Reply",F_WARM,A_REPLY,0),
+        TILE(cloud,"DV 网关","DV GW",0xb4afff,A_HOTSPOT,0),
+        TILE(pic,"图片","Picture",F_ACC,A_PICTURE,0),
+        TILE(gps,"GPS","GPS",F_MINT,A_GPS,0),
+        TILE(keypad,"DTMF","DTMF",F_BLUE,A_DTMF,0),
+        {0},
+        TILE(settings,"设置","Set",F_ACC,A_SET,0)
+    },
+    {
+        TILE(digital,"数字模式","Digital",F_ACC,A_DIGI,0),
+        TILE(album,"相册","Album",F_BLUE,A_ALBUM,P_SSTV),
+        TILE(phone,"手机传图","Phone",F_MINT,A_PHONE,P_SSTV),
+        TILE(sat,"卫星","Satellite",F_WARM,A_OPEN,P_SAT),
+        {0},
+        TILE(weatherRadio,"天气/传播","WX / Prop",F_ACC,A_FORECAST,P_WEATHER),
+        TILE(map,"地图","Map",F_BLUE,A_OPEN,P_MAP),
+        TILE(display,"显示","Display",F_ACC,A_OPEN,P_DISP),
+        {0},
+        {0}
+    },
 };
-/* in CW, in VOICE's place (stock's: CW has no voice memories, KEYER there) */
-static const struct tile_def keyer_tile = { STR_MENU_TILE_KEYER, I_KEYER, A_KEYSET, 0 };
+/* CW replaces VOICE with the keyer. */
+static const struct tile_def keyer_tile = TILE(keyer,"键控器","Keyer",F_MINT,A_KEYSET,0);
+#undef TILE
 
 /* MENU page @m's (0 1 2) tile @i */
 static const struct tile_def *tile_at(int m, int i)
@@ -1018,6 +1045,7 @@ static struct {
     int dv_mode;                        /* DV MODES: the mode whose page is open (DVMODE_*) */
     int digi;                           /* DIGITAL: its tile page shown (menu_digi_tiles) */
     int held;                           /* DIGITAL: a tile held (its status shown), not opened */
+    const char *entry_arg;              /* one launch only, literal passed via launch_in */
     enum page via;                      /* the page a MENU tile opened straight (A_OPEN: its way back) */
     enum page via_from;                 /* ... that tile's MENU page (MENU 3's modes, MENU 1's VOICE) */
     enum page wiz_to;                   /* the page the setup wizard handed over to (its way back: the wizard) */
@@ -1069,20 +1097,32 @@ void menu_ui_close(void)
     close_all();
 }
 
+void menu_ui_launch(enum page p, const char *arg)
+{
+    if (p <= P_NONE || p >= P_N)
+        return;
+    pg.entry_arg = arg;
+    pg.via = p;
+    if(pg.at!=p)pg.via_from = (menu_no(pg.at) >= 0 || pg.at == P_DIGI) ? pg.at : P_NONE;
+    if (p == P_DIGI)
+        pg.digi = 0;
+    want(p);
+}
+
 static void act(const struct tile_def *d, const char *name)
 {
     char t[40];
 
     switch (d->act) {
-    case A_SCOPE: close_all(); break;   /* the scope is on the main screen */
-    case A_SET: pg.sel = pg.top = 0; want(P_SET); break;
+    case A_SCOPE: p2_meters_set(0); close_all(); break;   /* the scope is on the main screen */
+    case A_SET: pg.sel = pg.top = 0; menu_ui_launch(P_SET, 0); break;
     case A_HISTORY: close_all(); call_ui_history_open(); break;
     case A_GPS: want(P_GPS); break;
     case A_MEMORY: want(P_MEM); break;
     case A_SCAN: want(P_SCAN); break;
     case A_FT8: want(P_FT8); break;
-    case A_DIGI: pg.digi = 0; want(P_DIGI); break;
-    case A_METER: want(P_METER); break;
+    case A_DIGI: menu_ui_launch(P_DIGI, 0); break;
+    case A_METER: p2_meters_set(1); close_all(); break;
     case A_SWR: want(P_SWR); break;
     case A_MPAD: want(P_MPAD); break;
     case A_AUDIO: want(P_AUDIO); break;
@@ -1091,11 +1131,15 @@ static void act(const struct tile_def *d, const char *name)
     case A_DVMEM: want(P_DVMEM); break;
     case A_REPLY: want(P_REPLY); break;
     case A_DTMF: want(P_DTMF); break;
-    case A_PICTURE: want(P_PIC); break;
+    case A_PICTURE: p2_show(P2_PICTURE); break;
+    case A_ALBUM: menu_ui_launch(P_SSTV,"view=album"); break;
+    case A_PHONE: menu_ui_launch(P_SSTV,"view=phone"); break;
+    case A_FORECAST: p2_show(P2_FORECAST); break;
     case A_HOTSPOT: want(P_HOTSPOT); break;
     case A_MYST: pg.sel = pg.top = 0; want(P_MYST); break;
     case A_KEYSET: pg.sel = pg.top = 0; want(P_KEYSET); break;
     case A_OPEN:                        /* back to the MENU page it was opened from (menu_nav_back_via) */
+        if(d->page==P_DISP)display_ui_quick(1);
         want((enum page)d->page);
         pg.via = (enum page)d->page;
         pg.via_from = menu_no(pg.at) >= 0 ? pg.at : P_MENU3;
@@ -1112,7 +1156,7 @@ static void on_tile(lv_event_t *e)
     int i = (int)(intptr_t)lv_event_get_user_data(e);
     const struct tile_def *d = tile_at(menu_no(pg.at), i);
 
-    act(d, tr_id(d->name));
+    act(d, P2(d->zh,d->en));
 }
 
 static void on_page_no(lv_event_t *e)
@@ -1131,7 +1175,10 @@ static void on_page_no(lv_event_t *e)
  * row the page was opened from */
 static void go_back(void)
 {
-    enum page to = menu_nav_back_via(pg.at, pg.at == pg.via ? pg.via_from : P_NONE);
+    /* Shortcuts from the radio return there. Distinguish an explicit
+     * home origin from a page reached through a normal menu path. */
+    enum page to = pg.at == pg.via && pg.via_from == P_NONE ? P_NONE :
+                   menu_nav_back_via(pg.at, pg.at == pg.via ? pg.via_from : P_NONE);
     int row = pg.at == P_DVMODE ? pg.dv_mode : pg.at == P_DPMR && to == P_DVM ? DVMODE_N : menu_nav_back_row(pg.at);
 
 
@@ -1396,7 +1443,9 @@ static void build_fd(void)
 static void build_app(const struct app_tile *t)
 {
     pg.root = frame(0, tr_id(t->title));
-    app_go_build(pg.root, BAR_H, go_back, t, pg.via == pg.at ? (int)pg.via_from : P_NONE);
+    int explicit = pg.via == pg.at;
+    int via = !explicit ? P_NONE : pg.via_from ? (int)pg.via_from : -1;
+    app_go_build(pg.root, BAR_H, go_back, t, via, explicit ? pg.entry_arg : 0);
 }
 
 /* MENU > DIGITAL > CONTEST: Field Day and contest logging (never keys) */
@@ -1504,8 +1553,9 @@ static void build_dvmem(void)
 
 static void build_pic(void)
 {
-    pg.root = frame(0, tr(STR_MENU_PICTURE));
-    pic_ui_build(pg.root, BAR_H, go_back);              /* back to MENU page 2, as GPS */
+    pg.root = p2_box(lv_layer_top(),0,0,480,272,F_BG,0);
+    lv_obj_add_flag(pg.root,LV_OBJ_FLAG_CLICKABLE);
+    pic_ui_build(pg.root,pg.entry_arg,go_back);              /* back to MENU page 2, as GPS */
 }
 
 /* MENU > DV GW: the receive-only hotspot; its return: back to MENU's second page */
@@ -1518,8 +1568,9 @@ static void build_hotspot(void)
 static void build_ft8(void)
 {
     stop_scout();
-    pg.root = frame(0, tr(STR_MENU_FT8));
-    ft8_ui_build(pg.root, BAR_H, go_back);    /* back to the DIGITAL list */
+    pg.root = p2_box(lv_layer_top(),0,0,480,272,F_BG,0);
+    lv_obj_add_flag(pg.root,LV_OBJ_FLAG_CLICKABLE);
+    ft8_ui_build(pg.root, 44, go_back);
 }
 
 static void build_bt(void)
@@ -1536,6 +1587,12 @@ static void build_others(void)
 
 static void build_disp(void)
 {
+    if(display_ui_is_quick()){
+        pg.root=p2_box(lv_layer_top(),0,0,480,272,F_BG,0);
+        lv_obj_add_flag(pg.root,LV_OBJ_FLAG_CLICKABLE);
+        display_ui_build(pg.root,0,go_back);
+        return;
+    }
     pg.root = frame(0, tr(STR_MENU_DISPLAY));
     display_ui_build(pg.root, BAR_H, go_back);        /* its return: back to SET */
 }
@@ -1658,70 +1715,36 @@ static void look_for_apps(void)
     apps_look();
 }
 
-enum { TILE_ON, TILE_OFF, TILE_NO_FILE };
-
-/* tile @i of a page of 5 x 2 (MENU's, DIGITAL's): @name under @icon; @off
- * TILE_OFF dimmed, TILE_NO_FILE too and "not installed" on it (its page
- * says what to copy); @cb on a touch */
-static lv_obj_t *page_tile(int i, const char *name, enum icon icon, int off, lv_event_cb_t cb)
-{
-    lv_obj_t *t = key(pg.root, 6 + (i % 5) * 94, BAR_H + 6 + (i / 5) * 88, 88, 82, cb, (void *)(intptr_t)i), *l;
-
-    if (off) {                          /* not there: dim, as stock's DTMF without a mic */
-        ui_tile_style(t, UI_TILE_OFF);
-        lv_obj_add_flag(t, LV_OBJ_FLAG_USER_1);
-    }
-    lv_obj_add_event_cb(t, on_icon_draw, LV_EVENT_DRAW_MAIN_END, (void *)(intptr_t)icon);
-    l = ui_text(t, lv_strlen(name) > 7 ? &ui_font_semi_14 : &ui_font_bold_16, off ? UI_FAINT : UI_FG,
-                name);                  /* "DV A-RPLY" fits */
-    lv_obj_align(l, LV_ALIGN_BOTTOM_MID, 0, off == TILE_NO_FILE ? -18 : -6);
-    if (off == TILE_NO_FILE)
-        lv_obj_align(ui_text(t, &ui_font_semi_14, UI_AMBER, tr(STR_APPS_NOT_INSTALLED_TILE)),
-                     LV_ALIGN_BOTTOM_MID, 0, -2);
-    return t;
-}
-
-/* the page numbers under the tiles, @n of them, @at the one shown, a touch
- * each, 75 px apart, closer when they would not fit (seven: 54), the last
- * by the return key;
- * and the return key */
-static void page_dots(int n, int at)
-{
-    int gap = n > 5 ? 60 : 75;
-
-    if (n > 1 && (n - 1) * gap > 333 - 8)       /* the first one stays on the screen */
-        gap = (333 - 8) / (n - 1);
-
-    for (int p = 0; p < n; p++) {
-        int x = 333 - (n - 1 - p) * gap;
-        lv_obj_t *c = ui_box(pg.root, x, 210, 34, 34), *l;
-        char t[4];
-
-        lv_obj_set_style_radius(c, LV_RADIUS_CIRCLE, 0);
-        lv_obj_set_style_bg_opa(c, LV_OPA_COVER, 0);
-        lv_obj_set_style_bg_color(c, ui_c(p == at ? UI_FG : UI_FAINT), 0);
-        lv_obj_add_flag(c, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_set_ext_click_area(c, gap < 58 ? (gap - 34) / 2 : 12);
-        lv_obj_add_event_cb(c, on_page_no, LV_EVENT_CLICKED, (void *)(intptr_t)p);
-        lv_snprintf(t, sizeof t, "%d", p + 1);
-        l = ui_text(c, &ui_font_bold_18, p == at ? UI_BG0 : UI_DIM, t);
-        lv_obj_center(l);
-    }
-    ui_return_icon(key(pg.root, LV_HOR_RES - 10 - UI_POPUP_RETURN_W, 210, UI_POPUP_RETURN_W,
-                       UI_POPUP_RETURN_H, on_return, 0));
-}
-
 static void build_menu(int m)
 {
-    pg.root = frame(0, tr(STR_MENU_MENU));
+    lv_obj_t *root = pg.root = p2_box(lv_layer_top(),0,0,480,272,F_BG,0);
+    lv_obj_add_flag(root,LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_t *bar = p2_box(root,0,0,480,44,F_TOP,0);
+    p2_box(bar,0,43,480,1,F_EDGE,0);
+    p2_label(bar,"MENU",18,F_TXT,m == 2 ? -24 : -8,0);
+    p2_label(bar,m == 0 ? "1" : m == 1 ? "2" : P2("扩展","More"),18,F_ACC,m == 2 ? 29 : 34,0);
     for (int i = 0; i < 10; i++) {
-        const struct tile_def *d = tile_at(m, i);
-
-        page_tile(i, tr_id(d->name), d->icon, d->act == A_NONE ? TILE_OFF
-                  : d->act == A_OPEN && not_installed((enum page)d->page) ? TILE_NO_FILE : TILE_ON, on_tile);
+        const struct tile_def *d = tile_at(m,i);
+        if (!d->symbol || d->act == A_NONE)
+            continue;
+        int missing = d->page && not_installed((enum page)d->page);
+        lv_obj_t *k = p2_button(root,8 + (i % 5)*94,51 + (i / 5)*86,88,80,
+                                missing ? F_TOP : F_TILE,0,0,0,on_tile,i);
+        const char *label = P2(d->zh,d->en);
+        p2_icon(k,d->symbol,0,missing?-19:-14,
+                missing ? F_SUB : d->color);
+        p2_label(k,label,16,missing?F_SUB:F_TXT,0,missing?5:18);
+        if(missing)
+            p2_label(k,P2("未安装","Missing"),14,F_SUB,0,24);
     }
     look_for_apps();
-    page_dots(MENU_PAGES, m);
+    lv_obj_t *extra = p2_button(root,8,224,104,41,m==2?F_ACC:F_DEEP,0,0,0,on_page_no,2);
+    p2_icon(extra,&p2_ic_grid,-19,0,m==2?F_INK:F_ACC);
+    p2_label(extra,P2("扩展","More"),16,m==2?F_INK:F_ACC,11,0);
+    for (int i=0;i<2;i++)
+        p2_button(root,184+60*i,224,53,41,m==i?F_ACC:F_BTN,i?"2":"1",18,m==i?F_INK:F_TXT,on_page_no,i);
+    lv_obj_t *back = p2_button(root,384,224,87,41,F_BTN,0,0,0,on_return,0);
+    p2_icon(back,&p2_ic_back,0,0,F_TXT);
 }
 
 /* ---- MENU > DIGITAL: its modes as tiles, a page a group (menu_nav.c) */
@@ -1879,28 +1902,62 @@ static void on_digi_press(lv_event_t *e)
     pg.held = 0;
 }
 
+static void digi_shortcut(lv_event_t *e)
+{
+    switch(P2_ID(e)) {
+    case 0: p2_show(P2_PICTURE); break;
+    case 1: menu_ui_launch(P_SSTV,"view=album"); break;
+    case 2: menu_ui_launch(P_SSTV,"view=phone"); break;
+    case 3: close_all(); break;
+    }
+}
+
 static void build_digi(void)
 {
-    char t[48];
-
+    char t[12];
     if (pg.digi < 0 || pg.digi >= MENU_DIGI_PAGES)
         pg.digi = 0;
     pg.held = 0;
-    pg.root = frame(0, tr(STR_MENU_DIGITAL));
-    lv_snprintf(t, sizeof t, "%s  %d/%d", tr_id(menu_digi_groups[pg.digi]), pg.digi + 1, MENU_DIGI_PAGES);
-    lv_label_set_text(pg.page_no, t);
-    for (int i = 0; i < MENU_TILES; i++) {
-        int r = digi_tile_row(i);
-        lv_obj_t *k;
-
-        if (r < 0)
-            continue;                   /* the page's empty places: no tile */
-        k = page_tile(i, digi_tile_name(r), digi_icon(menu_digi_modes[r].page),
-                      not_installed(menu_digi_modes[r].page) ? TILE_NO_FILE : TILE_ON, on_digi_tile);
-        lv_obj_add_event_cb(k, on_digi_press, LV_EVENT_PRESSED, 0);
-        lv_obj_add_event_cb(k, on_digi_hold, LV_EVENT_LONG_PRESSED, (void *)(intptr_t)i);
+    lv_obj_t *root = pg.root = p2_box(lv_layer_top(),0,0,480,272,F_BG,0);
+    lv_obj_add_flag(root,LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_t *bar = p2_box(root,0,0,480,44,F_TOP,0);
+    p2_box(bar,0,43,480,1,F_EDGE,0);
+    p2_icon(p2_button(bar,0,0,45,43,F_TOP,0,0,0,on_return,0),&p2_ic_back,0,0,F_TXT);
+    lv_obj_align(p2_label(bar,P2("数字模式","Digital"),18,F_TXT,0,0),LV_ALIGN_LEFT_MID,50,0);
+    lv_obj_align(p2_label(bar,tr_id(menu_digi_groups[pg.digi]),14,F_SUB,0,0),LV_ALIGN_RIGHT_MID,-142,0);
+    int prev=(pg.digi+MENU_DIGI_PAGES-1)%MENU_DIGI_PAGES, next=(pg.digi+1)%MENU_DIGI_PAGES;
+    p2_button(bar,345,2,40,39,F_BTN,"<",18,F_TXT,on_page_no,prev);
+    p2_button(bar,433,2,41,39,F_BTN,">",18,F_TXT,on_page_no,next);
+    lv_snprintf(t,sizeof t,"%d/%d",pg.digi+1,MENU_DIGI_PAGES);
+    p2_label(bar,t,16,F_TXT,169,0);
+    for(int i=0;i<MENU_TILES;i++){
+        int r=digi_tile_row(i);
+        if(r<0)continue;
+        enum page p=menu_digi_modes[r].page;
+        const struct app_tile *app=app_tile(p);
+        int state=app?apps_there(app_tile_of(app->file)):1;
+        const char *name=p==P_FT8?"FT8/FT4":digi_tile_name(r);
+        int px=lv_text_get_width(name,lv_strlen(name),p2_font(16),0)<=84?16:14;
+        lv_obj_t *k=p2_button(root,8+(i%5)*94,51+(i/5)*86,88,80,state==0?F_TOP:F_TILE,
+                              0,0,0,on_digi_tile,i);
+        if(state==0)lv_obj_add_flag(k,LV_OBJ_FLAG_USER_1);
+        lv_obj_add_event_cb(k,on_icon_draw,LV_EVENT_DRAW_MAIN_END,(void *)(intptr_t)digi_icon(p));
+        lv_obj_add_event_cb(k,on_digi_press,LV_EVENT_PRESSED,0);
+        lv_obj_add_event_cb(k,on_digi_hold,LV_EVENT_LONG_PRESSED,(void *)(intptr_t)i);
+        lv_obj_t *title=p2_label(k,name,px,state==0?F_SUB:F_TXT,0,6);
+        if(lv_text_get_width(name,lv_strlen(name),p2_font(px),0)>84)
+            lv_obj_set_style_text_font(title,&ui_font_semi_12,0);
+        const char *note=!app?P2("内置","Built in"):state<0?P2("检查中","Checking"):
+                         state==0?P2("未安装","Missing"):P2("已安装","Installed");
+        p2_label(k,note,14,state>0?F_MINT:state==0?F_SUB:F_WARM,0,24);
     }
-    page_dots(MENU_DIGI_PAGES, pg.digi);
+    const char *labels[]={P2("图片","Picture"),P2("相册","Album"),P2("手机传图","Phone"),P2("主屏","Home")};
+    const lv_image_dsc_t *const symbols[]={&p2_ic_picSmall,&p2_ic_albumSmall,&p2_ic_phoneSmall,&p2_ic_displaySmall};
+    for(int i=0;i<4;i++){
+        lv_obj_t *k=p2_button(root,8+117*i,224,113,41,i?F_BTN:F_DEEP,0,0,0,digi_shortcut,i);
+        p2_icon(k,symbols[i],-32,0,i?F_TXT:F_ACC);
+        p2_label(k,labels[i],16,i?F_TXT:F_ACC,13,0);
+    }
     look_for_apps();
 }
 
@@ -3443,7 +3500,7 @@ void menu_ui_update(int dv)
         want(pg.at);                    /* a card app's file come or gone: its tile says so */
     if (pg.close || pg.want != P_NONE) {
         ask_close();                    /* a question over the page goes with it */
-        if (pg.root)
+        if (pg.root != NULL)
             lv_obj_delete(pg.root);
         if (pg.at == P_GPS)
             gps_ui_closed();
@@ -3686,6 +3743,7 @@ void menu_ui_update(int dv)
         if (pg.close)
             pg.wiz_to = P_NONE;         /* ... nor the wizard's */
         pg.close = 0;
+        pg.entry_arg = 0;
         pg.want = P_NONE;
     }
     if (IS_LIST(pg.at))

@@ -155,6 +155,7 @@ dmr.c:on_burst: voice_in
 on_symbol: voice_in
 nxdn.c:take: voice_in
 ysf.c:voice: voice_in
+ysf.c:on_dibit: pic_ysf_frame
 p25.c:voice: voice_in
 dstar.c:call_begin: pic_tap
 dstar.c:call_end: pic_tap
@@ -224,8 +225,6 @@ entry.c:show: =ui_entry_watch:1
 entry.c:press: =ui_entry_open:5
 ui_multi_popup_turn: multi_adjust
 ui_span_popup_turn: %cbs
-on_band: %cbs
-on_finp: %cbs
 on_full: %cbs
 on_kp: %cbs
 on_preset: %cbs
@@ -235,7 +234,7 @@ scope.c:on_auto: scope_auto_tapped
 scope.c:on_grid: scope_grid_tapped
 scope.c:on_spot: aid_spot_tapped
 scope.c:on_view: scope_view_tapped
-on_tile: ts_chosen preset_chosen shape_touched filter_chosen mode_chosen func_tapped scope_set_view
+on_tile: ts_chosen preset_chosen shape_touched filter_chosen func_tapped scope_set_view
 level_box.c:on_tap: knob_tapped
 softkeys.c:on_click: =ui_softkeys_create:3 =ui_softkeys_create_right:4
 softkeys.c:on_long: =ui_softkeys_hold:3

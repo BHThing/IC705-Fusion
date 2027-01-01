@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>IC-705 · Fusion P2 | 操作图册</title>
+<style>
+*{box-sizing:border-box}html{background:#0b141f;color:#e9f2f6;font-family:system-ui,"Microsoft YaHei","PingFang SC",sans-serif;font-size:15px;line-height:1.55;--a:#5ce8d1;--l:#2a394b;--m:#99acbd;--s:#111e2c;color-scheme:dark}body,h1,h2,p{margin:0}body{max-width:1180px;margin:auto;padding:0 36px 26px}header,.row,.keys,.switch,.controls,.brand,footer,.pair{display:flex;align-items:center}header,footer,.controls,.row{justify-content:space-between}header{min-height:84px;border-bottom:1px solid var(--l);gap:10px}.brand{gap:14px}.brand svg{color:var(--a);width:38px}h1{font-size:20px;letter-spacing:.03em;line-height:1.25}h1 span{display:inline-block;font-size:13px;font-weight:500;letter-spacing:.08em;color:var(--m);margin-left:10px;padding-left:13px;border-left:1px solid #516274}button{border:1px solid transparent;cursor:pointer;font:inherit;font-weight:500;color:inherit;background:transparent;transition:background .15s, color .15s;min-height:38px;border-radius:7px;line-height:1.35;padding:9px 13px}button:hover{background:#1b3042}button:focus-visible,select:focus-visible{outline:2px solid #ffe280;outline-offset:3px}.switch{padding:3px;background:#070e17;border:1px solid var(--l);border-radius:10px;font-size:13px;color:var(--m)}.switch button{min-height:32px;padding:5px 13px}.switch [aria-pressed=true]{color:#102f35;background:var(--a);font-weight:700}.pair{gap:13px;color:var(--m);font-size:13px}main{display:grid;grid-template-columns: minmax(0,1fr) 252px;gap:40px;margin:27px 0 30px}nav{display:flex;align-items:center;gap:5px;padding-top:20px;flex-wrap:wrap}nav button{color:#bbcad7;font-size:14px}nav [aria-pressed=true]{color:var(--a);background:#14343c}.row{font-size:13px;color:var(--m);margin-bottom:13px}#source{display:flex;align-items:center;gap:9px;letter-spacing:.06em}#source:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--a)}#resolution{font-variant-numeric:tabular-nums}.lcd{background:#020a10;width:100%;border-radius:15px;padding:16px;border:1px solid #344556;box-shadow:0 12px 27px #02070c40,inset 0 1px 0 #ffffff0f;touch-action:pan-y}#screen{display:block;width:100%;height:auto;aspect-ratio:480/272;object-fit:contain;cursor:zoom-in}#screen.native{width:480px;max-width:100%;margin:auto;cursor:zoom-out}.controls{gap:8px;margin:24px 0 10px}.keys{gap:8px}#prev,#next{width:45px;height:42px;padding:0;font:22px/1 system-ui;border:1px solid #365064;color:#d4edea}h2{font-size:23px;font-weight:600;line-height:1.35}#note{color:#b8c8d6;font-size:15px;line-height:1.85;max-width:47em;min-height:3.6em}.list{background:var(--s);border-radius:13px;padding:18px 12px;border:1px solid #233448;align-self:start}aside .row{padding:0 10px;margin-bottom:12px}#counter{font:13px ui-monospace,monospace;color:var(--a)}#items{max-height:min(65vh,635px);overflow:auto;scrollbar-color:#385063 transparent;scrollbar-width:thin}#items button{width:100%;text-align:left;color:#c5d3dd;display:flex;align-items:center;padding:11px 9px;gap:10px;font-size:14px;min-height:45px}#items b{width:21px;color:#71869b;font:13px ui-monospace,monospace}#items [aria-current=true]{background:#193840;color:#edffff}#items [aria-current=true] b{color:var(--a)}#items [aria-current=true]:after{content:"";width:6px;height:6px;border-radius:50%;background:var(--a);margin-left:auto}footer{border-top:1px solid var(--l);font-size:12px;line-height:1.8;gap:18px;color:var(--m);padding:17px 0}footer strong{color:#c8d7e2;font-weight:500}kbd{border:1px solid #3c5264;color:#c0d0e0;border-radius:4px;padding:2px 6px}#jump{display:none}#keyboard{white-space:nowrap}noscript{color:#ffdc81}
+@media(min-width:1350px){body{padding-top:2vh}}@media(max-width:900px){body{padding:0 20px 10px}main{gap:20px;grid-template-columns:minmax(0,1fr) 218px}.lcd{padding:11px}h2{font-size:20px}nav button{padding:8px 10px}header{min-height:70px}#keyboard{display:none}.brand{gap:9px}}
+@media(max-width:750px){body{padding:0 14px 14px}.brand svg,.pair>span,#keyboard,.list{display:none}h1{font-size:17px}h1 span{display:block;padding:0;margin:3px 0 0;border:0;font-size:12px}.switch button{padding:3px 9px}main{display:block;margin:16px 0 19px}nav{flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;padding:14px 0 7px;scrollbar-width:thin;scrollbar-color:#3a5466 transparent}#jump{display:block;width:100%;padding:11px 12px;font:inherit;font-size:14px;color:#dce8f1;background:#142332;border:1px solid #364d5d;border-radius:8px;margin-bottom:15px}.lcd{border-radius:10px;padding:6px}.controls{margin-top:16px}#prev,#next{width:43px}#note{font-size:14px;line-height:1.75}h2{font-size:18px}#resolution,#source{font-size:11px}.row{margin-bottom:10px}footer{margin-top:18px}.keys{gap:5px}}
+</style></head>
+<body>
+<header><div class="brand"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h7l4-9 5 17 6-24 4 16h8M5 31h6m12 0h12m-30 5h30"/></svg><h1>IC-705 · Fusion P2<span>操作图册</span></h1></div>
+<div class="pair"><span>画面语言</span><div class="switch" aria-label="画面语言"><button id="zh" lang="zh-CN">中文</button><button id="en" lang="en">English</button></div></div></header>
+<noscript>离线图册需要启用 JavaScript。请下载后用 Edge 或 Chrome 打开。</noscript>
+<nav id="groups" aria-label="界面分类"></nav>
+<main><section><select id="jump" aria-label="选择画面"></select><div class="row"><span id="source"></span><span id="resolution">480 × 272 PX</span></div>
+<div class="lcd"><img id="screen" alt="" width="480" height="272" title="点按切换原始像素与适应宽度" tabindex="0" role="button"></div>
+<div class="controls"><h2 id="title" aria-live="polite"></h2><div class="keys"><button id="prev" title="上一张" aria-label="上一张">←</button><button id="next" title="下一张" aria-label="下一张">→</button></div></div><p id="note"></p>
+</section>
+<aside class="list"><div class="row"><span id="section"></span><span id="counter"></span></div><div id="items"></div></aside></main>
+<footer><div><strong>开发版运行截图</strong>　共 PAIRCOUNT 组中英文画面。数据来自 ARM 指令模拟、LVGL 模拟器和历史回放。未连接实机，本图册不会发射或写卡。</div><div id="keyboard"><kbd>←</kbd> <kbd>→</kbd> 翻页　·　点图查看原始尺寸</div></footer>
+<script>
+'use strict';
+const [groups,rows]=GALLERYDATA;
+const $=s=>document.getElementById(s);
+const el=(tag,txt,cls='')=>{let e=document.createElement(tag);e.className=cls;e.textContent=txt;return e};
+const num=n=>String(n).padStart(2,'0');
+let group=-1,idx=0,lang=0;
+const groupTabs=groups.map((title,n)=>{
+ const b=el('button',title); b.onclick=()=>show(rows.findIndex(f=>f[0]===n)); $('groups').append(b);return b
+});
+rows.forEach((v,i)=>{const a=el('option',num(i+1)+' / '+rows.length+'　'+v[2]);a.value=i;$('jump').append(a)});
+$('jump').onchange=e=>show(+e.target.value);
+function show(index){
+ idx=(index+rows.length)%rows.length;
+ const [g,k,title,note,source]=rows[idx];
+ if(group!==g){
+  group=g;
+  groupTabs.forEach((b,n)=>b.setAttribute('aria-pressed',String(n===g)));
+  const nav=$('groups'),tab=groupTabs[g];
+  if(nav.scrollWidth>nav.clientWidth)nav.scrollLeft=tab.offsetLeft-nav.offsetLeft+(tab.offsetWidth-nav.clientWidth)/2;
+  $('section').textContent=groups[g];
+  $('items').replaceChildren();
+  rows.forEach((v,i)=>{
+    if(v[0]!==g)return;
+    const b=el('button',v[2]);b.prepend(el('b',num(i+1)));b.dataset.index=i;b.onclick=()=>show(i);$('items').append(b);
+  });
+ }
+ $('jump').value=idx;
+ const list=$('items');
+ for(const b of list.children){
+  const current=+b.dataset.index===idx;
+  b.setAttribute('aria-current',String(current));
+  if(current&&list.scrollHeight>list.clientHeight){
+   const a=b.getBoundingClientRect(),r=list.getBoundingClientRect();
+   if(a.top<r.top)list.scrollTop-=r.top-a.top;
+   if(a.bottom>r.bottom)list.scrollTop+=a.bottom-r.bottom
+  }
+ }
+ $('source').textContent=source;
+ $('title').textContent=title;
+ $('note').textContent=note;
+ $('counter').textContent=num(idx+1)+' / '+num(rows.length);
+ $('screen').alt=title+(lang?' · 英文画面':' · 中文画面'); $('screen').src=rows[idx][5+lang];
+ $('zh').setAttribute('aria-pressed',String(!lang));$('en').setAttribute('aria-pressed',String(!!lang));
+}
+$('zh').onclick=()=>{lang=0;show(idx)};$('en').onclick=()=>{lang=1;show(idx)};
+$('prev').onclick=()=>show(idx-1);$('next').onclick=()=>show(idx+1);
+const lcd=$('screen');let touched=null,swiped=false;
+lcd.onclick=()=>{if(!swiped)lcd.classList.toggle('native');swiped=false};
+lcd.addEventListener('touchstart',e=>{swiped=false;touched=e.touches.length===1?e.touches[0]:null},{passive:true});
+lcd.addEventListener('touchend',e=>{if(!touched)return;const t=e.changedTouches[0];let dx=t.clientX-touched.clientX,dy=t.clientY-touched.clientY;touched=null;
+ if(Math.abs(dx)>50&&Math.abs(dx)>2*Math.abs(dy)){swiped=true;show(idx+(dx>0?-1:1))}},{passive:true});
+window.addEventListener('keydown',e=>{if(e.altKey||e.ctrlKey||e.metaKey||e.target.tagName==='SELECT')return;
+ if(['ArrowRight','ArrowLeft','Home','End'].includes(e.key)){e.preventDefault();show(e.key==='Home'?0:e.key==='End'?rows.length-1:idx+(e.key==='ArrowRight'?1:-1))}
+ if(e.target===lcd&&(e.key==='Enter'||e.key===' ')){e.preventDefault();lcd.click()}});
+show(0);
+</script>
+</body></html>
