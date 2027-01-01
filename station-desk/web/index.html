@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="/station.svg" type="image/svg+xml">
+<title>IC-705 · Station Desk</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<aside id="rail">
+  <div class="brand"><img src="/station.svg" width="38" height="38" alt=""><div><strong>Station Desk</strong><small>IC-705 测试工具</small></div></div>
+  <nav aria-label="软件功能">
+    <div class="navhead">测试</div>
+    <button data-nav="monitor"><i data-icon="monitor"></i><span>实机监测</span></button>
+    <button data-nav="validation"><i data-icon="checklist"></i><span>功能验证</span><em id="recordDot" hidden></em></button>
+    <button data-nav="events"><i data-icon="bug"></i><span>异常与日志</span><b id="issueBadge" hidden></b></button>
+    <button data-nav="reports"><i data-icon="report"></i><span>测试报告</span></button>
+    <div class="navhead">固件</div>
+    <button data-nav="package"><i data-icon="box"></i><span>固件包编辑</span></button>
+    <button data-nav="sd"><i data-icon="sd"></i><span>写卡与恢复</span></button>
+  </nav>
+  <div class="rail-bottom">
+    <div id="environment"><span id="envIcon"></span><strong id="envName">本机环境</strong><span id="envTip">USB · microSD</span><button id="switch" data-act="switch">进入演练</button></div>
+    <button data-nav="help"><i data-icon="help"></i><span>使用指南</span></button>
+    <button data-act="quit"><i data-icon="exit"></i><span>退出软件</span><small id="build"></small></button>
+  </div>
+</aside>
+<main>
+<header id="top">
+  <div class="hstack path"><i data-icon="antenna"></i><strong>IC-705</strong><span class="divider"></span><span id="topStatus" class="muted">正在启动</span><span id="topConnection" class="quiet"></span></div>
+  <div class="hstack"><button id="livePill" data-nav="validation" hidden></button><button id="modePill" data-act="switch"></button></div>
+</header>
+<div id="workspace">
+  <div id="alert" hidden></div><div id="guard" class="gap-bottom" hidden></div>
+  <div class="pagehead">
+    <div><h1 id="pageTitle">实机监测</h1><p id="subtitle"></p></div>
+    <div id="actions" class="actions"></div>
+  </div>
+  <section id="monitor" class="page">
+    <div class="grid monitor-grid">
+      <article id="tuner" class="panel dark"></article>
+      <article class="panel connection">
+        <div class="panelhead"><h2><i data-icon="connect"></i>USB 连接</h2><button class="link thin" data-act="scan" id="scan"><i data-icon="refresh"></i>扫描</button></div>
+        <div id="linkInfo" hidden></div>
+        <div id="linkForm">
+          <label>CI-V 串口<select id="port" aria-label="CI-V 串口"></select></label>
+          <div class="fields"><label>波特率<select id="baud"><option>4800</option><option>9600</option><option selected>19200</option><option>38400</option><option>57600</option><option>115200</option></select></label>
+          <label>电台地址<span class="unit-field"><input id="address" maxlength="2" value="A4" autocomplete="off"><span>HEX</span></span></label></div>
+          <div id="linkTip" class="hint"></div>
+        </div>
+        <div id="linkActions" class="actions spread"></div>
+      </article>
+    </div>
+    <article class="panel">
+      <div class="panelhead"><h2><i data-icon="sliders"></i>接收控制</h2><span class="quiet"><i data-icon="shield"></i>发送前确认，设置后回读</span></div>
+      <div class="control-grid">
+        <div class="control-group"><label>目标频率<span class="unit-field"><input id="freq" type="text" inputmode="decimal" autocomplete="off" placeholder="如 14.074000"><span>MHz</span></span></label><button data-act="setfreq"><i data-icon="fine"></i>设置频率</button></div>
+        <div class="control-group"><label>工作模式<select id="mode"></select></label><label>滤波器<select id="filter"><option value="1">FIL1</option><option value="2">FIL2</option><option value="3">FIL3</option></select></label><button data-act="setmode">切换模式</button></div>
+      </div>
+      <div id="lastControl" hidden></div>
+    </article>
+    <div class="grid two-top">
+      <article class="panel">
+        <div class="panelhead"><h2><i data-icon="checklist"></i>通信自检</h2><span id="testTime" class="quiet"></span></div>
+        <div id="checkRows"></div>
+        <div class="wrap-between line-top"><button class="link" data-act="frames">查看 CI-V 帧<i data-icon="chevron"></i></button><button class="small" data-act="test"><i data-icon="refresh"></i>重新自检</button></div>
+      </article>
+      <article class="panel">
+        <div class="panelhead"><h2><i data-icon="pulse"></i>电台仪表</h2><span id="meterTime" class="quiet"></span></div>
+        <div id="meters"></div>
+      </article>
+    </div>
+    <article class="panel" id="settingsPanel" hidden></article>
+    <article id="p1Panel" class="panel"></article>
+  </section>
+  <section id="validation" class="page" hidden>
+    <div id="runBanner"></div>
+    <div class="grid workgrid">
+      <article class="panel">
+        <div class="panelhead"><h2>验证用例</h2><span class="quiet" id="caseCount"></span></div>
+        <div class="segments" id="caseFilter"></div>
+        <div id="caseRows"></div>
+      </article>
+      <div class="stack">
+        <article class="panel" id="runInfo"></article>
+        <article class="panel" id="panelTest" hidden></article>
+        <article class="panel" id="runEvents"></article>
+        <article class="panel" id="faults" hidden></article>
+      </div>
+    </div>
+  </section>
+  <section id="events" class="page" hidden>
+    <div class="grid workgrid">
+      <article class="panel">
+        <div class="panelhead"><h2>异常记录</h2><div class="segments" id="eventFilter"></div></div>
+        <div id="eventRows"></div>
+      </article>
+      <article class="panel">
+        <div class="panelhead"><h2><i data-icon="terminal"></i>P1 卡日志</h2></div>
+        <p>从读卡器或电脑选择 <b>LOG.TXT</b>、<b>LOG1–3.TXT</b>。仅摘录错误和警告。</p>
+        <button class="full gap-top" data-act="log-file"><i data-icon="folder"></i>打开日志文件</button>
+        <button class="full gap-top" data-act="log-card"><i data-icon="sd"></i>扫描卡内日志</button>
+        <p class="hint gap-top">设备时间从开机开始计时。日志可能含有历史事件，需核对本轮时间。导出前请检查隐私信息。</p>
+      </article>
+    </div>
+    <article class="panel" id="logContents" hidden></article>
+  </section>
+  <section id="reports" class="page" hidden>
+    <article class="panel" id="reportSelectors">
+      <div class="report-choices"><label>查看的测试轮次<select id="reportCurrent"></select></label><label>对比基准<select id="reportBase"></select></label><button data-act="compare"><i data-icon="switch"></i>比较结果</button></div>
+      <p class="hint gap-top" id="reportHome"></p>
+    </article>
+    <div id="reportBody" class="stack"></div>
+  </section>
+  <section id="package" class="page" hidden>
+    <div id="noPackage" class="grid workgrid">
+      <article class="panel drop" id="drop">
+        <div class="box-icon"><i data-icon="box"></i></div>
+        <h2>打开本机固件包</h2>
+        <p>将 ZIP 或 DAT 文件拖到这里<br>单个文件最大 96 MiB</p>
+        <button class="primary" data-act="open-package"><i data-icon="folder"></i>选择文件</button>
+        <button data-act="sample" id="sampleButton" class="link" hidden>载入模拟原厂包</button>
+        <div class="quiet"><i data-icon="lock"></i>仅在你的电脑上处理，原始文件不变</div>
+      </article>
+      <article class="panel supported">
+        <h2>可识别的固件</h2>
+        <div><strong>原厂 IC-705</strong><p>支持 705E140、705J140 和 705E141 的本地参考值。其他版本仅供登记。</p><span class="tag">DAT 只读</span> <span class="tag">项目记录 JSON</span></div>
+        <div><strong>Fusion P1 开发版</strong><p>导入 P1 完整包或 SD 包，可编辑 42 个应用的版本号与中文版本标题。</p><span class="tag good">编辑并另存 SD ZIP</span></div>
+        <button data-nav="help" class="link">查看版本与兼容说明<i data-icon="chevron"></i></button>
+      </article>
+    </div>
+    <div id="loadedPackage" class="stack" hidden>
+      <article class="panel" id="pkgHeader"></article>
+      <div class="grid workgrid pkg-grid">
+        <article class="panel">
+          <div class="panelhead"><h2>内部文件</h2><span class="quiet" id="fileCount"></span></div>
+          <div class="hstack file-tools"><label class="search"><i data-icon="search"></i><input id="fileSearch" type="search" placeholder="搜索 SSTV、APP、LANG…" aria-label="搜索内部文件"></label>
+          <button data-act="batch" id="batch">批量改版本</button></div>
+          <div id="fileRows"></div>
+          <div id="fileDetail" class="line-top"></div>
+        </article>
+        <article class="panel">
+          <div class="panelhead"><h2 id="metaTitle">包信息</h2><span id="dirtyLabel" class="tag" hidden>待应用</span></div>
+          <div class="stack narrow">
+            <label><span id="versionLabel">版本标签</span><input id="metaVersion" maxlength="15" autocomplete="off"></label>
+            <div class="hint" id="metaPreview"></div>
+            <label>作者或测试人员<input id="metaAuthor" maxlength="48" autocomplete="off" placeholder="可选"></label>
+            <label>版本说明<textarea id="metaNotes" rows="4" maxlength="1200" placeholder="简述本轮调整和待验证功能"></textarea></label>
+            <button class="primary full" id="applyEdit" data-act="edit"><i data-icon="check"></i>应用到工作副本</button>
+            <button class="full" id="exportPkg" data-act="export-package"></button>
+            <button class="link" data-act="load-record" id="loadRecord">载入已有项目记录</button>
+            <p class="hint" id="editTip"></p>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+  <section id="sd" class="page" hidden>
+    <div id="cardWarning"></div>
+    <div class="grid workgrid">
+      <div class="stack">
+        <article class="panel">
+          <div class="panelhead"><h2><i data-icon="drive"></i>选择目标卡</h2><button class="link" data-act="card-list"><i data-icon="refresh"></i>重新扫描</button></div>
+          <div id="volumes"></div>
+          <div id="cardInfo"></div>
+        </article>
+        <article class="panel" id="operation"></article>
+        <article class="panel" id="switchBoot"></article>
+      </div>
+      <div class="stack">
+        <article class="panel" id="sdGuide"></article>
+        <article class="panel" id="lastWrite" hidden></article>
+        <article class="panel" id="restoreList"></article>
+      </div>
+    </div>
+  </section>
+  <section id="help" class="page" hidden>
+    <article class="panel guide">
+      <h2>从原厂 1.40 开始</h2>
+      <ol>
+        <li>断开 USB，先安装 Icom 驱动。<a href="https://www.icomjapan.com/support/firmware_driver/4491/" target="_blank" rel="noopener noreferrer">Windows 10 x64 · 1.70</a>　<a href="https://www.icomjapan.com/support/firmware_driver/4768/" target="_blank" rel="noopener noreferrer">Windows 11 x64 · 1.91</a></li>
+        <li>在电台打开 SET → Connectors → USB SEND/Keying，核对 USB SEND、USB Keying (CW) 和 USB Keying (RTTY) 都是 OFF。使用可传数据的 Micro-USB 线，关闭占用端口的软件。</li>
+        <li>在实机监测页启用自动连接。只匹配有明确名称的 CI-V 口。若系统显示通用串口，先在设备管理器核对，再手选 IC-705 Serial Port A (CI-V)。地址通常是 A4h，波特率须与电台匹配。</li>
+        <li>先创建一轮原厂基准测试。操作员版本请以 SET → Others → Information → Version 为准。CI-V ID、包版本和电台运行版本是三个独立字段。</li>
+      </ol>
+      <div class="actions"><button class="primary" data-nav="monitor">连接电台<i data-icon="arrow"></i></button><a href="https://www.icomjapan.com/support/manual/3064/" target="_blank" rel="noopener noreferrer">CI-V 指令参考</a><a href="https://www.icomjapan.com/support/manual/3063/" target="_blank" rel="noopener noreferrer">高级说明书</a></div>
+    </article>
+    <article class="panel guide">
+      <h2>原厂固件更新</h2>
+      <p>仅从 Icom 对应销售地区的官方页面下载。软件按文件长度和社区 SHA-256 参考值筛选。地区需自行确认，软件没有验证厂家数字签名。</p>
+      <p>先保存设置和存储频道，正常关机后取卡。使用读卡器和电台已格式化的卡。电脑端只写入 IC-705 文件夹，不通过 CI-V 直接写入内部闪存。确保供电稳定，升级期间严禁断电。</p>
+      <p>安全弹出卡，关机状态插入电台。打开 MENU → SET → SD Card → Firmware Update，读完注意事项，确认备份，选择匹配的 DAT，核对后按住 YES 约一秒。等自动重启，再检查 Version。若设置被重置，按官方说明使用 Load Setting。</p>
+      <p>本机若已经是 1.40，可以直接建立测试基准。此软件不判定同版重装或降级的可行性。部分序列号不能回退至 1.24 或更低版本。</p>
+      <div class="actions"><a href="https://www.icomjapan.com/support/firmware_driver/4422/" target="_blank" rel="noopener noreferrer">官方 1.40 与升级说明</a><a href="https://www.icomjapan.com/support/firmware_driver/4801/" target="_blank" rel="noopener noreferrer">官方 1.41 与升级说明</a></div>
+    </article>
+    <article class="panel guide">
+      <h2>Fusion P1 与迭代验证</h2>
+      <p>仅更新已有并验证过 ShackBox 冷启动环境的卡。停用 SD 启动只切换启动文件名，依赖原厂启动路径仍然可用。原厂 1.40 电台不能直接把 P1 SD 包当作原厂 DAT 安装。</p>
+      <p>在 P1 启用 SET → Function → CI-V USB。重新连接后使用 MI_02 作为 CI-V 口。独立诊断仅用于确认配对的 MI_00 控制台，连接时需启用该控制台的 DTR。定时只读查询 info 和 rxcheck。可选择读取 get LANG.TXT 核对卡内发布标题。点击抓取时才会发送一次 shot。</p>
+      <p>屏幕比对支持 480 × 272 的原始 PNG 或未压缩 BMP。原厂可在 SET → Function → Screen Capture [POWER] Switch 开启截图，短按电源键后从 IC-705 / Capture 导入。选择静态区域再比较，报告中只记录比对结果和校验值。</p>
+      <p>检测到明确的原厂 A 口时，连接、只读自检及每约 60 秒在接收状态读取 22 项设置。若发现 USB 键控开启，将暂停设置操作并停止自动重连。实际键控配置要在首次接线前自行确认。设备管理器仅显示通用串口时，这组自动查询停用。</p>
+      <p>比较相同接收条件、模式、连接和时长下的结果。定时测试时让电脑保持唤醒并保留窗口。自动项目覆盖协议、状态与运行计数，实物按键、界面、图像解码和射频性能需要人工或外部仪器验证。</p>
+      <p>软件只在本机运行。退出前导出工作副本与演练报告。异常清单可能包含设备信息或日志片段，请审阅后再分享。</p>
+    </article>
+  </section>
+</div>
+</main>
+<input type="file" id="bundleInput" accept=".zip,.dat" hidden>
+<input type="file" id="recordInput" accept=".json" hidden>
+<input type="file" id="logInput" accept=".txt" hidden>
+<dialog id="modal"><div class="dialoghead"><h2 id="dialogTitle"></h2><button data-act="cancel" class="icon" aria-label="关闭"><i data-icon="clear"></i></button></div><div id="dialogBody"></div><div class="dialogfoot" id="dialogFoot"></div></dialog>
+<div id="busy" hidden role="status"><div><div class="spinner"></div><div><strong id="busyTitle"></strong><p id="busyDetail"></p></div></div></div>
+<div id="toast" role="status" hidden></div>
+<div id="fatal" hidden></div>
+</body></html>

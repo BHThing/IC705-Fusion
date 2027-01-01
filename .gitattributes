@@ -1,0 +1,15 @@
+* -text
+*.md text eol=lf
+station-desk/** -text
+radio/** -text
+radio/firmware/src/third_party/codec2/** linguist-vendored
+docs/IC705*.html linguist-generated
+docs/Guide.zh-CN.html linguist-generated
+station-desk/web/aprs26.html linguist-generated
+station-desk/web/map26.html linguist-generated
+*.png binary
+*.syso binary
+*.ttf binary
+*.otf binary
+*.BIN binary
+*.bin binary
