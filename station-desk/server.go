@@ -17,7 +17,7 @@ import (
 	"time"
 )
 
-const version = "1.0.0"
+const version = "1.1.0"
 
 //go:embed web/*
 var assets embed.FS
@@ -162,6 +162,8 @@ func (a *station) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		found, ok := map[string]struct{ File, MIME string }{
 			"/":            {"index.html", "text/html; charset=utf-8"},
 			"/app.js":      {"app.js", "text/javascript; charset=utf-8"},
+			"/setup.js":    {"setup.js", "text/javascript; charset=utf-8"},
+			"/setup.css":   {"setup.css", "text/css; charset=utf-8"},
 			"/style.css":   {"style.css", "text/css; charset=utf-8"},
 			"/icons.svg":   {"icons.svg", "image/svg+xml"},
 			"/station.svg": {"station.svg", "image/svg+xml"},
@@ -225,6 +227,9 @@ func (a *station) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 func (a *station) route(action string, w http.ResponseWriter, r *http.Request) (any, error) {
+	if strings.HasPrefix(action, "setup/") {
+		return a.setupRoute(action, w, r)
+	}
 	if strings.HasPrefix(action, "bench/screen-") {
 		return a.screenRoute(action, w, r)
 	}
@@ -408,7 +413,11 @@ func (a *station) route(action string, w http.ResponseWriter, r *http.Request) (
 			}
 			a.note("核对目标卡与待写文件", 0, 1)
 			a.active = nil
-			p, e := a.data.prepare(req, a.pkg)
+			source, e := a.planPackage(&req)
+			if e != nil {
+				return nil, e
+			}
+			p, e := a.data.prepare(req, source)
 			if e == nil && !p.Noop {
 				a.active = p
 			}
@@ -420,7 +429,15 @@ func (a *station) route(action string, w http.ResponseWriter, r *http.Request) (
 		}
 		plan := a.active
 		a.active = nil
-		res, e := a.data.execute(plan, c, a.pkg, a.note)
+		if plan == nil || c.ID != plan.ID || c.Phrase != plan.Phrase || !c.Confirm || !c.Ready {
+			return nil, errors.New("核对码不符或操作已失效，请重新预检")
+		}
+		req := plan.req
+		source, e := a.planPackage(&req)
+		if e != nil {
+			return nil, e
+		}
+		res, e := a.data.execute(plan, c, source, a.note)
 		if e != nil {
 			return nil, e
 		}

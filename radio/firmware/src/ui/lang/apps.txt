@@ -1,0 +1,35 @@
+# The card apps' words: a key that starts with PREFIX_ is the app's alone,
+# and is left out of ShackBox's own table (tools/lang.py gen: a page moved
+# to the card takes its words with it). An app links them all. PREFIX_ APP
+JS8_ JS8
+NAVTEX_ NAVTEX
+ACARS_ ACARS
+SELCAL_ SELCAL
+DSC_ DSC
+FOX_ FOX
+SAT_ SAT
+HELL_ HELL
+SSTV_ SSTV
+MORSE_ MORSE
+POCSAG_ POCSAG
+AIS_ AIS
+DPMR_ DPMR
+PKT_ PACKET
+RTTY_ RTTY
+PSK_ PSK
+OLIVIA_ OLIVIA
+WX_ WEATHER
+ARDOP_ ARDOP
+WL_ WINLINK
+WLGW_ WLGW
+PROP_ PROP
+ROUTE_ ROUTE
+DXC_ DXC
+CUBESAT_ CUBESAT
+P25_ P25TRUNK
+AWARD_ AWARDS
+LOGBK_ LOG
+MSG_ MESSAGES
+WWV_ WWV
+BEACONS_ BEACONS
+LOGSEND_ LOGSEND

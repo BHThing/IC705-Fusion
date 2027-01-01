@@ -49,7 +49,7 @@ func (s *Storage) execute(p *Plan, c Confirmation, pkg *Package, progress Progre
 		return nil, e
 	}
 	id := p.BackupID
-	if p.Action == "stage" || p.Action == "install" {
+	if p.Action == "stage" || p.Action == "install" || p.Action == "provision" || p.Action == "factory" {
 		id, e = s.snapshot(d, p, progress)
 		if e != nil {
 			return nil, fmt.Errorf("电脑备份失败，尚未写卡 · %w", e)
@@ -62,6 +62,16 @@ func (s *Storage) execute(p *Plan, c Confirmation, pkg *Package, progress Progre
 	}
 	msg := ""
 	switch p.Action {
+	case "factory":
+		if e = s.applyFactory(v, d, p, progress); e != nil {
+			return nil, e
+		}
+		msg = "恢复卡已复读通过。电台尚未更新。请安全弹出，按 Icom 官方说明在电台上选择 " + p.Factory.Name + " 并确认。"
+	case "provision":
+		if e = s.provision(d, p, pkg, progress); e != nil {
+			return nil, e
+		}
+		msg = "已制备并复读 P1 的 48 个文件。仅适用于已能 SD 冷启动的电台，未修改机内固件。"
 	case "stock", "resume":
 		src, dst := bootFile, offFile
 		msg = "已停用 SD 启动，冷启动后请核对实际系统。"
@@ -90,10 +100,15 @@ func (s *Storage) execute(p *Plan, c Confirmation, pkg *Package, progress Progre
 			return nil, err
 		}
 		defer bak.Close()
-		if !maps.Equal(r.Old, p.target) || !maps.Equal(r.New, p.receipt.New) || r.Volume != v.Key {
+		if r.Action != p.receipt.Action || !maps.Equal(r.Old, p.target) || !maps.Equal(r.New, p.receipt.New) || r.Volume != v.Key {
 			return nil, errors.New("备份记录已改变")
 		}
-		if r.Action == "stage" {
+		if r.Action == "provision" {
+			if e = s.undoProvision(d, p, progress); e != nil {
+				return nil, e
+			}
+			msg = "已撤销首次制卡。其他个人文件已保留，电台内部状态未变。"
+		} else if r.Action == "stage" || r.Action == "factory" {
 			progress("核对并移除新增的 DAT", 0, 1)
 			for k, hash := range r.New {
 				if e = d.removeExact(k, hash); e != nil {
@@ -125,8 +140,12 @@ func (s *Storage) execute(p *Plan, c Confirmation, pkg *Package, progress Progre
 	if p.Demo {
 		msg = "演练通过。仅操作临时模拟卡，未连接或修改实际设备。"
 	}
+	verified, e := s.finalCheck(v, d, p)
+	if e != nil {
+		return nil, fmt.Errorf("最终状态与预期不符 · %w", e)
+	}
 	progress("校验完成", 1, 1)
-	return &Result{p.Action, p.Title, msg, nowUTC(), p.Volume, id, s.finishPaths(id), p.Demo, p.Files, len(p.Changes), p.target}, nil
+	return &Result{Action: p.Action, Title: p.Title, Message: msg, When: nowUTC(), Volume: p.Volume, BackupID: id, BackupPath: s.finishPaths(id), Demo: p.Demo, Verified: p.Files, Changes: len(p.Changes), Files: p.target, Verification: verified}, nil
 }
 
 func (s *Storage) updateFusion(d disk, p *Plan, source func(string) ([]byte, error), progress Progress) error {

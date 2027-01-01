@@ -1,0 +1,22 @@
+utc 2026-12-28 03:12:00
+pos 40 116
+zone 480
+wait 3600
+ui touch 135 75
+wait 700
+shot grid.png
+ui touch 180 131
+wait 1000
+shot hfkey.png
+ui touch 135 75
+wait 350
+ui touch 288 242
+wait 700
+shot uhfkey.png
+pos 41 117
+wait 3600
+shot away.png
+utc 2026-12-28 09:16:00
+ui touch 136 80
+wait 500
+shot expired.png

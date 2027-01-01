@@ -1,0 +1,22 @@
+# Icom firmware and everything decoded from it: never in this repository
+firmware/
+*.dat
+*.bin
+*.BIN
+# ...but the simulator's made-up WEATHER record (src/sim/fake_weather.c)
+!sim/card/SHACKBOX/CONFIG/WEATHER.BIN
+
+# build output
+build/
+dist/
+src/third_party/
+*.elf
+*.img
+*.su
+__pycache__/
+
+# the SHARC simulator the tests use, fetched by tools/sharc/upstream_sim.py
+.upstream/
+
+# the screen simulator's screenshots (docs/SIMULATOR.md)
+sim/out/

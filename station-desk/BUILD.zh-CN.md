@@ -10,7 +10,7 @@
 .\build.ps1
 ```
 
-脚本运行 vet 和单元测试，输出 `dist\IC705-Station-Desk.exe`。缺少原始 P1 文件时，相关集成测试会显示 SKIP。需要完整测试时，给脚本传入上一版两个真实包的路径。始终用未编辑的原始包作为测试输入。
+脚本运行 vet 和单元测试，输出 `dist\IC705-Station-Desk.exe`。缺少原始 P1 文件时，相关集成测试会显示 SKIP。需要完整测试时，给脚本传入上一版两个真实包的路径。始终用未编辑的原始包作为测试输入。指定 SourceSD 时，脚本核验包的指纹，并将它复制至 dist 下的 Fusion 子目录，单独 EXE 也可手动载入 P1 工作副本。
 
 ```powershell
 .\build.ps1 -SourceSD 'D:\P1\IC705-Fusion-P1-SD.zip' -FullP1 'D:\P1\IC705-Fusion-P1.zip'
@@ -54,6 +54,7 @@ WINEPREFIX=/absolute/path/to/isolated-wine python3 tests/wine_pty.py /tmp/desk.t
 
 | 文件 | 责任 |
 |---|---|
+| setup_api.go、setup_settings.go、provision.go、recovery.go、card_audit.go | 备份设置、首次制卡、原厂文件库、恢复卡准备及独立复核 |
 | main.go、server.go、web/ | 一次性本地会话、操作串行化、窗口和交互 |
 | platform_windows.go、civ.go、radio.go、meters.go、settings.go | SetupAPI、Win32 COM、CI-V 帧和设置白名单、模拟设备 |
 | bench*.go、validation.go、panel.go、timeline.go、report.go | 轮次、触发证据、回读、分钟统计和离线报告 |
@@ -66,13 +67,16 @@ WINEPREFIX=/absolute/path/to/isolated-wine python3 tests/wine_pty.py /tmp/desk.t
 
 ## 演练流程和指南
 
-`tests/timed_session.py` 先确认普通启动时未连接串口，随后切换至演练，计时 30 秒并模拟掉线和窗口关闭。`tests/ui_flow.py` 从演练模式启动，覆盖两轮对比、版本表、控制、故障注入、屏幕比对、文件编辑、写卡及恢复。两个脚本只对软件内的模拟设备进行控制和写入。建议使用临时测试环境。
+`tests/timed_session.py` 先确认普通启动时未连接串口，随后切换至演练，计时 30 秒并模拟掉线和窗口关闭。`tests/ui_flow.py` 从演练模式启动，覆盖两轮对比、版本表、控制、故障注入、屏幕比对、文件编辑、写卡及恢复。`tests/setup_flow.py` 验证首次检查、随包 P1、地区选择、备份、准备恢复卡、独立撤销和界面布局。三个脚本只对软件内的模拟设备进行控制和写入。建议使用临时测试环境。
 
-在 Linux 开发机上将两个脚本的 UI_ARTIFACTS 指向同一目录。浏览器测试脚本使用 -no-open 读取随机本机入口，请勿对外记录令牌。输出目录中的 test-fusion.zip 是专门用于回归测试的编辑结果，请勿部署。用 Pandoc 和 Python 打包离线图文指南。
+在 Linux 开发机上将三个脚本的 UI_ARTIFACTS 指向同一目录。浏览器测试脚本使用 -no-open 读取随机本机入口，请勿对外记录令牌。输出目录中的 test-fusion.zip 是专门用于回归测试的编辑结果，请勿部署。用 Pandoc 和 Python 打包离线图文指南。
 
 ```bash
 export UI_ARTIFACTS=/tmp/desk-ui
 export DESK_EXE=/tmp/stationdesk
+mkdir -p /tmp/Fusion
+cp "$SDZIP" /tmp/Fusion/IC705-Fusion-P1-SD.zip
+python3 tests/setup_flow.py
 python3 tests/timed_session.py
 python3 tests/ui_flow.py
 python3 scripts/guide.py "$UI_ARTIFACTS" Guide.zh-CN.html

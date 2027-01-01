@@ -1,0 +1,113 @@
+[package]
+name = "shackbox-ffi"
+description = "C interface to the Rust modes, linked into the ShackBox firmware's ARM program"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[lib]
+name = "shackbox_modes"
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+bugreport = { path = "../bugreport" }
+aprs = { path = "../aprs" }
+cw = { path = "../cw" }
+morse_trainer = { path = "../morse_trainer" }
+skimmer = { path = "../skimmer" }
+wspr = { path = "../wspr" }
+fst4w = { path = "../fst4w" }
+marschat = { path = "../marschat" }
+vara = { path = "../vara" }
+ft8 = { path = "../ft8" }
+js8 = { path = "../js8" }
+ax25link = { path = "../ax25link" }
+logbook = { path = "../logbook" }
+pota = { path = "../pota" }
+awards = { path = "../awards" }
+needed = { path = "../needed" }
+contest = { path = "../contest" }
+emergency = { path = "../emergency" }
+bbs = { path = "../bbs" }
+rtty = { path = "../rtty" }
+psk = { path = "../psk" }
+ais = { path = "../ais" }
+g3ruh = { path = "../g3ruh" }
+bpsk1200 = { path = "../bpsk1200" }
+fdnet = { path = "../fdnet" }
+kmem = { path = "../kmem" }
+cwassist = { path = "../cwassist" }
+macros = { path = "../macros" }
+pocsag = { path = "../pocsag" }
+tonesq = { path = "../tonesq" }
+rxgrp = { path = "../rxgrp" }
+tz = { path = "../tz" }
+netfinder = { path = "../netfinder" }
+dxcluster = { path = "../dxcluster" }
+webptt = { path = "../webptt" }
+tq8 = { path = "../tq8" }
+pskreport = { path = "../pskreport" }
+mqtt = { path = "../mqtt" }
+sotaspot = { path = "../sotaspot" }
+update = { path = "../update" }
+webmic = { path = "../webmic" }
+olivia = { path = "../olivia" }
+navtex = { path = "../navtex" }
+ncdxf = { path = "../ncdxf" }
+nwrsame = { path = "../nwrsame" }
+dsc = { path = "../dsc" }
+acars = { path = "../acars" }
+selcal = { path = "../selcal" }
+fx25 = { path = "../fx25" }
+il2p = { path = "../il2p" }
+hell = { path = "../hell" }
+detect = { path = "../detect" }
+audio = { path = "../audio" }
+sstv = { path = "../sstv" }
+wefax = { path = "../wefax" }
+mapfile = { path = "../mapfile" }
+ids = { path = "../ids" }
+ardop = { path = "../ardop" }
+sat = { path = "../sat" }
+dstar-dr = { path = "../dstar-dr" }
+voicemem = { path = "../voicemem" }
+jt65 = { path = "../jt65" }
+jt9 = { path = "../jt9" }
+sideband = { path = "../sideband" }
+repeaters = { path = "../repeaters" }
+presets = { path = "../presets" }
+route = { path = "../route" }
+chirp = { path = "../chirp" }
+eq = { path = "../eq" }
+battery = { path = "../battery" }
+track = { path = "../track" }
+civ = { path = "../civ" }
+dpmr = { path = "../dpmr" }
+crossmode = { path = "../crossmode" }
+hsnet = { path = "../hsnet" }
+dvdir = { path = "../dvdir" }
+codeplug = { path = "../codeplug" }
+winlink = { path = "../winlink" }
+hamclock = { path = "../hamclock" }
+weather = { path = "../weather" }
+lookups = { path = "../lookups" }
+wlgw = { path = "../wlgw" }
+xara-phy = { path = "../xara-phy" }
+xara-arq = { path = "../xara-arq" }
+p25trunk = { path = "../p25trunk" }
+dmrtrunk = { path = "../dmrtrunk" }
+nxdntrunk = { path = "../nxdntrunk" }
+trunkfollow = { path = "../trunkfollow" }
+sntp = { path = "../sntp" }
+propagation = { path = "../propagation" }
+rotator = { path = "../rotator" }
+msk144 = { path = "../msk144" }
+p25p2 = { path = "../p25p2" }
+libm = "0.2"
+heardmap = { path = "../heardmap" }
+iax2 = { path = "../iax2" }
+cardcheck = { path = "../cardcheck" }
+wwv = { path = "../wwv" }
+ale = { path = "../ale" }
+announce = { path = "../announce" }

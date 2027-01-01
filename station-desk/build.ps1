@@ -30,3 +30,18 @@ go build -buildvcs=false -trimpath -ldflags '-s -w -H=windowsgui -buildid=' -o '
 if ($LASTEXITCODE -ne 0) { throw 'Windows build failed.' }
 Get-FileHash -LiteralPath 'dist\IC705-Station-Desk.exe' -Algorithm SHA256 | Format-List
 
+if ($SourceSD) {
+  $expected = 'ba928f845760e6b84f5dec4d7868c7dcad91d9ee62f5197da03cae267319fee6'
+  if ((Get-FileHash -LiteralPath $env:SDZIP -Algorithm SHA256).Hash -ne $expected) {
+    throw 'Only the original, unchanged P1 SD ZIP can be bundled.'
+  }
+  New-Item -ItemType Directory -Force -Path 'dist\Fusion' | Out-Null
+  $dest = 'dist\Fusion\IC705-Fusion-P1-SD.zip'
+  if ((Test-Path -LiteralPath $dest) -and (Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash -ne $expected) {
+    throw 'Refusing to overwrite an unrelated file in dist\Fusion.'
+  }
+  if (-not (Test-Path -LiteralPath $dest)) { Copy-Item -LiteralPath $env:SDZIP -Destination $dest }
+  if ((Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash -ne $expected) {
+    throw 'P1 SD ZIP copy failed verification.'
+  }
+}

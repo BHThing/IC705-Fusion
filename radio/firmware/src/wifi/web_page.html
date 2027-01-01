@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IC-705</title>
+<style>
+body{margin:0;background:#10141c;color:#ebebeb;font:13px/1.35 Consolas,monospace;display:flex;flex-direction:column;height:100vh}
+#bar{padding:4px 8px;background:#1c2230;color:#96a0af;display:flex;gap:12px;align-items:center}
+#bar .t{flex:1}
+#bar button{background:#2a3242;color:#ebebeb;border:1px solid #3a4456;border-radius:3px;padding:1px 10px;font:inherit;cursor:pointer}
+#bar a{color:#8fc3ff;text-decoration:none}
+#wrap{flex:none;padding-top:8px;overflow:hidden}
+#panel{position:relative;width:1000px;height:444px;transform-origin:0 0;background:linear-gradient(#2a2b2e,#202124);border-radius:18px;
+  box-shadow:inset 0 0 0 2px #3a3b3f;font-family:Arial,Helvetica,sans-serif;user-select:none;-webkit-user-select:none}
+#panel .k{position:absolute;box-sizing:border-box;background:linear-gradient(#3a3c40,#2b2c30);color:#f0f0f0;border:1px solid #55575c;
+  border-radius:3px;font-size:12px;font-weight:bold;display:flex;align-items:center;justify-content:center;cursor:pointer;white-space:nowrap;letter-spacing:-.2px}
+#panel .k:active,#panel .k.on{background:#4a5a78}
+#panel .k.off{color:#6a6a6a;cursor:default}
+#panel .s{position:absolute;color:#a8a8a8;font-size:10px;transform:translateX(-50%);white-space:nowrap}
+#panel .lbl{position:absolute;color:#d0d0d0;font-size:12px;font-weight:bold;transform:translateX(-50%);white-space:nowrap}
+#panel .knob{position:absolute;border-radius:50%;background:radial-gradient(circle at 35% 30%,#4a4b4f,#1d1e21 70%);
+  box-shadow:0 0 0 6px #1a1b1d,0 0 0 7px #3a3b3f;cursor:grab;touch-action:none}
+#panel .knob i{position:absolute;left:50%;top:6%;width:4px;height:24%;margin-left:-2px;background:#e8e8e8;border-radius:2px;transform-origin:50% 183%}
+#panel .knob.big i{width:24px;height:24px;margin-left:-12px;top:14%;border-radius:50%;background:radial-gradient(circle at 40% 35%,#3a3b3f,#151618);transform-origin:50% 294%}
+#bezel{position:absolute;left:150px;top:46px;width:500px;height:292px;background:#0b0c0e;border-radius:6px;box-shadow:inset 0 0 0 2px #444}
+#scr{position:absolute;left:160px;top:56px;width:480px;height:272px;image-rendering:pixelated;background:#000;touch-action:none;cursor:crosshair}
+#grille{position:absolute;left:785px;top:30px;width:190px;height:170px;border-radius:6px;
+  background:repeating-linear-gradient(#141517 0 5px,#2a2b2e 5px 9px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+#grille .k{position:static;width:120px;height:28px}
+#grille input{width:130px}
+#stereo{font-size:11px;font-weight:bold;letter-spacing:1px;color:#4a4b4f;border:1px solid #3a3b3f;border-radius:3px;padding:1px 6px;background:#141517}
+#stereo.on{color:#ecf0f5;border-color:#ecf0f5}
+.led{position:absolute;background:#26332a;border-radius:2px}
+#log{flex:1;min-height:100px;overflow-y:auto;padding:6px 8px;white-space:pre-wrap;word-break:break-all;outline:none;cursor:text;border-top:1px solid #2a3242}
+#log:focus #cur{background:#ebebeb}
+#cur{display:inline-block;width:.6em;height:1.1em;vertical-align:text-bottom;border:1px solid #ebebeb}
+</style></head><body>
+<div id="bar"><span class="t">IC-705 &mdash; <span id="st">connecting</span> &mdash; knobs: drag or wheel, click = push</span>
+<a href="/hamclock" target="_blank" title="World map, grey line and the stations heard, in a new tab">HamClock</a>
+<a href="/kbd" target="_blank" title="Type into the text field open on the radio from this computer's or phone's keyboard">Keyboard</a>
+<a href="/hotspot" target="_blank" title="The D-STAR hotspot (MENU &gt; DV GW): its link and the calls heard, in a new tab">Hotspot</a>
+<a href="/bbs" target="_blank" title="The packet BBS (MENU &gt; DIGITAL &gt; BBS): what it heard and its mail, read only, in a new tab">BBS</a>
+<label><input type="checkbox" id="auto" checked> auto-scroll</label><button id="clear">Clear</button></div>
+<div id="wrap"><div id="panel">
+<div id="bezel"></div><canvas id="scr" width="480" height="272"></canvas>
+<div class="s" style="left:300px;top:28px;transform:none;font-size:9px;color:#d89a50">HF/VHF/UHF ALL MODE TRANSCEIVER</div>
+<div class="lbl" style="left:500px;top:24px;transform:none;font-size:15px">IC-705</div>
+<div id="grille"><div class="k" id="aud">&#9654; AUDIO</div><input type="range" id="vol" min="0" max="200" value="100"><span id="stereo">STEREO</span>
+<div class="k" id="ptt" style="display:none;touch-action:none" title="hold to transmit (SET &gt; Function &gt; Web PTT)">PTT</div></div>
+</div></div>
+<div id="log" tabindex="0"><span id="cur"></span></div>
+<script>
+// The radio's own page (src/wifi/web.c): a front panel laid out as the
+// IC-705's (as the emulator's, ic705_panel.py), its screen, its console.
+const $=id=>document.getElementById(id);
+const log=$('log'),cur=$('cur'),st=$('st'),auto=$('auto'),scr=$('scr'),g=scr.getContext('2d'),panel=$('panel');
+let pw=sessionStorage.getItem('pw')||'',sid=-1,tok=0,es=null;
+// The login cookie (POST /login) authorises every request, so the console
+// password never goes in a URL. pw is kept only to derive the web-PTT key.
+const q=()=>'s='+sid+'&t='+tok;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function login(p){
+  try{const r=await fetch('/login',{method:'POST',body:p,cache:'no-store'}); return r.ok;}
+  catch(e){ return false; }
+}
+
+// ---- the panel scaled to the window
+function fit(){const w=$('wrap').clientWidth,s=Math.min(0.9,(w-16)/1000);
+  panel.style.transform='scale('+s+')'; panel.style.marginLeft=(w-1000*s)/2+'px'; $('wrap').style.height=(444*s+16)+'px';}
+addEventListener('resize',fit); fit();
+
+// ---- to the radio: one request at a time per kind, so nothing overtakes
+function poster(path){
+  let queue=[],busy=false;
+  async function run(){
+    busy=true;
+    while(queue.length){
+      const body=queue.join(path==='/type'?'':'\n'); queue=[];
+      try{await fetch(path+'?'+q(),{method:'POST',body:body});}catch(e){}
+    }
+    busy=false;
+  }
+  return s=>{if(sid<0) return; queue.push(s); if(!busy) run();};
+}
+const type=poster('/type'),ui=poster('/ui');
+
+// ---- keys, from a photograph of the radio: label, centre, size (panel
+// pixels), the firmware's key name, the label above
+function el(cls,css,html){const d=document.createElement('div');d.className=cls;d.style.cssText=css;if(html) d.innerHTML=html;panel.appendChild(d);return d;}
+const KEYS=[
+  ['POWER',100,198,54,25,null,''],['VOX',52,250,52,26,'VOX','BK-IN'],['CALL',108,250,52,26,'CALL','DR'],
+  ['MENU',231,401,64,27,'MENU',''],['FUNCTION',317,401,64,27,'FUNCTION',''],['M.SCOPE',403,401,64,27,'M.SCOPE',''],
+  ['QUICK',485,401,64,27,'QUICK',''],['EXIT',566,401,64,27,'EXIT',''],
+  ['AUTO TUNE',676,401,62,27,'AUTO_TUNE','RX&rarr;CS'],['SPEECH',744,401,62,27,'SPEECH','LOCK'],
+  ['RIT/&Delta;TX',711,196,64,27,'RIT/dTX',''],['XFC',711,238,64,27,'XFC',''],
+  ['MPAD',711,279,64,27,'MPAD',''],['SCAN',711,319,64,27,'SCAN','']];
+for(const [n,cx,cy,w,h,k,small] of KEYS){
+  const b=el('k'+(k?'':' off'),`left:${cx-w/2}px;top:${cy-h/2}px;width:${w}px;height:${h}px;font-size:${w<60?10.5:12}px`,n);
+  if(k) b.onclick=()=>ui('key '+k); else b.title='not from here: the radio would leave the network';
+  if(small) el('s',`left:${cx}px;top:${cy-h/2-14}px`,small);
+}
+el('led','left:44px;top:193px;width:14px;height:10px;background:#36e04a');
+const txrx=el('led','left:800px;top:226px;width:20px;height:7px');el('s','left:810px;top:210px','TX/RX');
+const chg=el('led','left:930px;top:226px;width:20px;height:7px');el('s','left:940px;top:210px','CHARGING');
+
+// ---- knobs: drag around or the wheel to turn, a click to push
+const KNOBS=[['TWIN PBT',72,118,34,15,'PBT','TWIN_PBT_push'],['AF/RF/SQL',72,342,36,15,'AF','AF/RF-SQL_push'],
+  ['&#9679; MULTI&nbsp; CLR',711,107,31,15,'MULTI','MULTI_push'],['',880,330,98,3,'MAIN',null]];
+for(const [n,cx,cy,r,deg,dial,push] of KNOBS){
+  const k=el('knob'+(push?'':' big'),`left:${cx-r}px;top:${cy-r}px;width:${2*r}px;height:${2*r}px`,'<i></i>'),mark=k.firstChild;
+  if(n) el('lbl',`left:${cx}px;top:${cy-r-22}px`,n);
+  let angle=0,steps=0,timer=null,drag=null;
+  function turn(n){ if(!n) return; steps+=n; angle+=n*deg; mark.style.transform='rotate('+angle+'deg)';
+    if(!timer) timer=setTimeout(()=>{timer=null; if(steps) ui('dial '+dial+' '+steps); steps=0;},50); }
+  const at=e=>{const b=k.getBoundingClientRect();return Math.atan2(e.clientY-(b.top+b.height/2),e.clientX-(b.left+b.width/2))*180/Math.PI;};
+  k.addEventListener('pointerdown',e=>{k.setPointerCapture(e.pointerId);drag={a:at(e),acc:0,moved:false,x:e.clientX,y:e.clientY};});
+  k.addEventListener('pointermove',e=>{ if(!drag) return;
+    let d=at(e)-drag.a; if(d>180) d-=360; if(d<-180) d+=360; drag.a=at(e); drag.acc+=d;
+    if(Math.abs(e.clientX-drag.x)+Math.abs(e.clientY-drag.y)>4) drag.moved=true;
+    const n=Math.trunc(drag.acc/deg); if(n){drag.acc-=n*deg; turn(n);} });
+  k.addEventListener('pointerup',()=>{ if(drag&&!drag.moved&&push) ui('key '+push); drag=null; });
+  k.addEventListener('pointercancel',()=>{drag=null;});
+  let wheel=0;
+  const onWheel=e=>{e.preventDefault(); wheel+=e.deltaMode?e.deltaY*40:e.deltaY;
+    const n=Math.trunc(wheel/40); if(n){wheel-=n*40; turn(-n);}};
+  k.addEventListener('wheel',onWheel,{passive:false});
+  if(!push) scr.addEventListener('wheel',onWheel,{passive:false});   // the wheel over the screen: the main dial
+}
+
+// ---- the console: whole pieces into text nodes of at most 2 KB
+let tail=null,scrollAsked=false;
+function rx(text){
+  text.replace(/\r/g,'').split('\b').forEach((p,i)=>{
+    if(i>0&&tail&&tail.length) tail.deleteData(tail.length-1,1);
+    if(!p) return;
+    if(!tail||tail.length>2048){tail=document.createTextNode('');log.insertBefore(tail,cur);}
+    tail.appendData(p);
+  });
+  while(log.childNodes.length>2000) log.removeChild(log.firstChild);
+  if(auto.checked&&!scrollAsked){scrollAsked=true;
+    requestAnimationFrame(()=>{scrollAsked=false;log.scrollTop=log.scrollHeight;});}
+}
+function clear(){while(log.firstChild!==cur) log.removeChild(log.firstChild); tail=null;}
+$('clear').onclick=()=>{clear();log.focus();};
+log.addEventListener('keydown',e=>{
+  let d=null;
+  if(e.ctrlKey&&!e.altKey){
+    if(e.key==='v'||e.key==='c'&&window.getSelection().toString()) return;
+    if(e.key.length===1) d=String.fromCharCode(e.key.toUpperCase().charCodeAt(0)-64);
+  }
+  else if(e.key==='Enter') d='\r';
+  else if(e.key==='Backspace') d='\x7f';
+  else if(e.key==='Tab') d='\t';
+  else if(e.key==='Escape') d='\x1b';
+  else if(e.key.length===1&&!e.altKey&&!e.metaKey) d=e.key;
+  if(d!==null){e.preventDefault(); type(d);}
+});
+log.addEventListener('paste',e=>{e.preventDefault(); type(e.clipboardData.getData('text').replace(/\r?\n/g,'\r'));});
+
+// ---- the touch panel: the canvas, in the LCD's pixels
+let down=false,moveTimer=null,last=null;
+function lcd(e){const r=scr.getBoundingClientRect();
+  return [Math.max(0,Math.min(479,Math.floor((e.clientX-r.left)*480/r.width))),
+          Math.max(0,Math.min(271,Math.floor((e.clientY-r.top)*272/r.height)))];}
+scr.addEventListener('pointerdown',e=>{scr.setPointerCapture(e.pointerId);down=true;last=lcd(e);ui('touch down '+last.join(' '));});
+scr.addEventListener('pointermove',e=>{
+  if(!down) return; last=lcd(e);
+  if(moveTimer) return;                     // at most one move each 40 ms, the newest
+  moveTimer=setTimeout(()=>{moveTimer=null; if(down) ui('touch move '+last.join(' '));},40);
+});
+function up(e){if(!down) return; down=false; last=lcd(e); ui('touch up '+last.join(' '));}
+scr.addEventListener('pointerup',up); scr.addEventListener('pointercancel',up);
+
+// ---- the screen: the tiles drawn since the last look, as they come
+const img=g.createImageData(32,16),px=img.data;
+// each: column, row, the length of the rest, then the pixels run-length
+// coded (web.c, encode_tile)
+function draw(buf){
+  const b=new Uint8Array(buf);
+  for(let o=0;o+4<=b.length;){
+    const c=b[o],r=b[o+1],end=o+4+(b[o+2]|b[o+3]<<8);
+    let p=o+4,i=0;
+    const put=w=>{px[i]=(w>>8&0xf8)|(w>>13); px[i+1]=(w>>3&0xfc)|(w>>9&3); px[i+2]=(w<<3&0xf8)|(w>>2&7); px[i+3]=255; i+=4;};
+    while(p<end&&p<b.length){
+      const h=b[p++];
+      if(h<128) for(let k=0;k<=h;k++,p+=2) put(b[p]|b[p+1]<<8);
+      else{const w=b[p]|b[p+1]<<8; p+=2; for(let k=0;k<h-126;k++) put(w);}
+    }
+    if(end<=b.length) g.putImageData(img,c*32,r*16);
+    o=end;
+  }
+}
+async function screen(){
+  for(;;){
+    if(sid<0){await sleep(300); continue;}
+    try{
+      const r=await fetch('/screen?'+q());
+      if(r.status===200) draw(await r.arrayBuffer());
+      else if(r.status!==204) await sleep(500);   // 409: a new stream is coming
+    }catch(e){await sleep(1000);}
+  }
+}
+
+// ---- the receive audio: 16 kHz pairs of samples, left then right (the
+// same twice but in WFM stereo), played in pieces of 0.1 s, kept 0.15 to
+// 0.6 s ahead (the radio's clock and this one's differ a little). STEREO
+// lights while the radio's WFM has the stereo pilot (the "led" event).
+let actx=null,gain=null,audioOn=false,audioStop=null,nextT=0;
+const aud=$('aud'),vol=$('vol'),stereo=$('stereo');
+vol.oninput=()=>{if(gain) gain.gain.value=vol.value/100;};
+function play(fl,fr){
+  const now=actx.currentTime;
+  if(nextT<now+0.05) nextT=now+0.15;        // ran dry: a little ahead again
+  if(nextT>now+0.6) return;                 // too far ahead: this piece left out
+  const b=actx.createBuffer(2,fl.length,16000); b.copyToChannel(fl,0); b.copyToChannel(fr,1);
+  const s=actx.createBufferSource(); s.buffer=b; s.connect(gain); s.start(nextT); nextT+=b.duration;
+}
+async function audio(){
+  while(audioOn){
+    if(sid<0){await sleep(300); continue;}
+    const ctrl=new AbortController(); audioStop=ctrl;
+    try{
+      const r=await fetch('/audio?'+q(),{signal:ctrl.signal});
+      if(r.status!==200){await sleep(500); continue;}
+      const rd=r.body.getReader(); let rest=null,pl=new Float32Array(1600),pr=new Float32Array(1600),n=0;
+      nextT=0;
+      for(;;){
+        const {value,done}=await rd.read(); if(done) break;
+        let bytes=value;
+        if(rest){const t=new Uint8Array(rest.length+bytes.length);t.set(rest,0);t.set(bytes,rest.length);bytes=t;rest=null;}
+        const whole=bytes.length&~3;        // whole pairs; the rest waits
+        if(whole<bytes.length){rest=bytes.slice(whole);bytes=bytes.subarray(0,whole);}
+        const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
+        for(let i=0;i<bytes.length;i+=4){
+          pl[n]=v.getInt16(i,true)/32768; pr[n++]=v.getInt16(i+2,true)/32768;
+          if(n===1600){play(pl,pr);pl=new Float32Array(1600);pr=new Float32Array(1600);n=0;}
+        }
+      }
+    }catch(e){ if(!audioOn) break; await sleep(1000); }
+  }
+}
+aud.onclick=async()=>{
+  audioOn=!audioOn;
+  aud.classList.toggle('on',audioOn); aud.innerHTML=audioOn?'&#9632; AUDIO':'&#9654; AUDIO';
+  if(audioOn){
+    if(!actx){actx=new AudioContext(); gain=actx.createGain(); gain.gain.value=vol.value/100; gain.connect(actx.destination);}
+    await actx.resume(); audio();
+  } else if(audioStop) audioStop.abort();
+};
+
+// ---- the web PTT (app/web_ptt.h, docs/WEB_PTT.md): shown only when the
+// radio says SET > Function > Web PTT is ON and a console password is set.
+// Login by challenge and response, then signed commands with a rising
+// counter; held down, a keep-alive every 250 ms (the radio drops PTT 800 ms
+// after the last). The radio still checks Transmit, the power cap, the SWR
+// trip and its watchdogs. SHA-256 and HMAC from FIPS 180-4 and RFC 2104
+// (shackbox-modes web/webptt.js, MIT): plain HTTP has no crypto.subtle.
+const W=(()=>{
+  const K=new Uint32Array([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+    0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,
+    0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,
+    0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,
+    0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+    0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,
+    0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
+  const rotr=(x,n)=>(x>>>n)|(x<<(32-n));
+  function sha256(bytes){
+    const h=new Uint32Array([0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]);
+    const len=bytes.length,total=Math.ceil((len+9)/64)*64,m=new Uint8Array(total);
+    m.set(bytes); m[len]=0x80;
+    const dv=new DataView(m.buffer),bits=len*8; dv.setUint32(total-8,Math.floor(bits/0x100000000)); dv.setUint32(total-4,bits>>>0);
+    const w=new Uint32Array(64);
+    for(let off=0;off<total;off+=64){
+      for(let i=0;i<16;i++) w[i]=dv.getUint32(off+4*i);
+      for(let i=16;i<64;i++){const s0=rotr(w[i-15],7)^rotr(w[i-15],18)^(w[i-15]>>>3),s1=rotr(w[i-2],17)^rotr(w[i-2],19)^(w[i-2]>>>10);
+        w[i]=(w[i-16]+s0+w[i-7]+s1)>>>0;}
+      let [a,b,c,d,e,f,g2,hh]=h;
+      for(let i=0;i<64;i++){const s1=rotr(e,6)^rotr(e,11)^rotr(e,25),ch=(e&f)^(~e&g2),t1=(hh+s1+ch+K[i]+w[i])>>>0;
+        const s0=rotr(a,2)^rotr(a,13)^rotr(a,22),maj=(a&b)^(a&c)^(b&c),t2=(s0+maj)>>>0;
+        hh=g2;g2=f;f=e;e=(d+t1)>>>0;d=c;c=b;b=a;a=(t1+t2)>>>0;}
+      h[0]+=a;h[1]+=b;h[2]+=c;h[3]+=d;h[4]+=e;h[5]+=f;h[6]+=g2;h[7]+=hh;
+    }
+    const out=new Uint8Array(32),ov=new DataView(out.buffer); for(let i=0;i<8;i++) ov.setUint32(4*i,h[i]); return out;
+  }
+  const cat=ps=>{const o=new Uint8Array(ps.reduce((a,p)=>a+p.length,0));let i=0;for(const p of ps){o.set(p,i);i+=p.length;}return o;};
+  const enc=s=>new TextEncoder().encode(s);
+  function hmac(key,parts){const kb=new Uint8Array(64);kb.set(key.length>64?sha256(key):key);
+    return sha256(cat([kb.map(x=>x^0x5c),sha256(cat([kb.map(x=>x^0x36),...parts]))]));}
+  const hex=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
+  const unhex=s=>new Uint8Array(s.match(/../g).map(x=>parseInt(x,16)));
+  return {
+    key:(salt,pw)=>sha256(cat([enc('SBX-PTT-KEY'),salt,enc(pw)])),
+    login:(key,ch)=>hmac(key,[enc('SBX-LOGIN'),ch]),
+    mac:(key,ch,n,op)=>{const c=new Uint8Array(4);new DataView(c.buffer).setUint32(0,n>>>0,true);
+      return hmac(key,[enc('SBX-CMD'),ch,c,new Uint8Array([op])]).slice(0,16);},
+    hex,unhex};
+})();
+const pttKey=$('ptt');
+let ptt={key:null,ch:null,n:0,held:false,timer:null,chain:Promise.resolve()};
+async function pttPost(what,args){
+  const r=await fetch('/ptt/'+what+(args?'?'+args:''),{method:'POST'});
+  return r.status===200?r.json():{ok:0,on:0};
+}
+// ask: a press of the key. The PTT key is made from the password, which a
+// tab logged in by the 8-hour cookie (a new tab, a reopened browser) does
+// not have (#107): a refused login then asks for it once and tries again;
+// 'asked' when it did (that press does not key: the operator presses again).
+async function pttHello(ask){
+  for(let asked=false;;){
+    const h=await pttPost('hello','');
+    pttKey.style.display=(h.on||h.lk)?'':'none';
+    pttKey.textContent=h.lk?'PTT locked':'PTT';   // the bench lock: gen_tx unlock webptt (USB console)
+    if(!h.on){ptt.key=null;return false;}
+    ptt.key=W.key(W.unhex(h.salt),pw); ptt.ch=W.unhex(h.ch); ptt.n=0;
+    const l=await pttPost('login','r='+W.hex(W.login(ptt.key,ptt.ch)));
+    if(l.ok) return asked?'asked':true;
+    ptt.key=null;
+    if(!ask||asked) return false;
+    const p=prompt('IC-705 console password (for PTT):');
+    if(p===null||p==='') return false;
+    pw=p; sessionStorage.setItem('pw',pw); asked=true;
+  }
+}
+function pttCmd(op){                       // in order, one at a time: the counter must rise
+  ptt.chain=ptt.chain.then(async()=>{
+    if(!ptt.key) return;
+    if(op!==2&&!ptt.held) return;          // let go meanwhile (or while asked): never keyed
+    const n=++ptt.n,a=await pttPost('cmd','c='+n+'&o='+op+'&m='+W.hex(W.mac(ptt.key,ptt.ch,n,op)));
+    if(!a.ok&&op===1) ptt.key=null;        // refused: log in again at the next press
+  }).catch(()=>{});
+}
+function pttDown(e){
+  if(e) e.preventDefault();
+  if(ptt.held) return; ptt.held=true; pttKey.classList.add('on');
+  ptt.chain=ptt.chain.then(async()=>{if(!ptt.key&&await pttHello(true)==='asked') pttUp();}).catch(()=>{});
+  pttCmd(1);
+  ptt.timer=setInterval(()=>pttCmd(0),250);
+}
+function pttUp(){
+  if(!ptt.held) return; ptt.held=false; pttKey.classList.remove('on');
+  clearInterval(ptt.timer); ptt.timer=null; pttCmd(2);
+}
+pttKey.addEventListener('pointerdown',e=>{pttKey.setPointerCapture(e.pointerId);pttDown(e);});
+pttKey.addEventListener('pointerup',pttUp); pttKey.addEventListener('pointercancel',pttUp);
+addEventListener('blur',pttUp); addEventListener('pagehide',pttUp);
+document.addEventListener('visibilitychange',()=>{if(document.hidden) pttUp();});
+
+// ---- the stream: the console's output; "hello" names this browser
+async function start(){
+  if(es){es.close();es=null;}
+  sid=-1; st.textContent='connecting';
+  for(;;){
+    let r=null;
+    try{r=await fetch('/screen?s=0&t=0',{cache:'no-store'});}catch(e){}
+    if(r&&r.status===403){
+      if(pw&&await login(pw)) continue;                 // a stored password, tried quietly
+      const p=prompt('IC-705 console password:');
+      if(p===null){st.textContent='no password'; return;}
+      if(await login(p)){pw=p; sessionStorage.setItem('pw',pw);}
+      continue;
+    }
+    if(r) break;
+    st.textContent='radio not reachable'; await sleep(2000);
+  }
+  es=new EventSource('/stream');
+  es.addEventListener('hello',e=>{
+    const a=e.data.split(' '); sid=+a[0]; tok=a[1];   // token: hex, echoed back unchanged
+    clear(); st.textContent='connected'; log.focus({preventScroll:true});
+    pttHello().catch(()=>{});                       // the PTT key shown if the radio allows it
+  });
+  es.addEventListener('led',e=>{const [rx,tx,ch,stx]=e.data.split(' ').map(Number);
+    stereo.classList.toggle('on',!!stx);
+    txrx.style.background=tx?'#ff3030':rx?'#30e050':''; txrx.style.boxShadow=tx||rx?'0 0 6px '+txrx.style.background:'';
+    chg.style.background=ch?'#ff9a20':''; chg.style.boxShadow=ch?'0 0 6px #ff9a20':'';});
+  es.onmessage=e=>rx(e.data.replace(/%([0-9A-F]{2})/g,(m,h)=>String.fromCharCode(parseInt(h,16))));
+  es.onerror=()=>{
+    sid=-1; st.textContent='reconnecting'; pttUp();
+    if(es.readyState===2) setTimeout(start,2000);     // closed for good: from the start
+  };
+}
+start(); screen();
+</script></body></html>

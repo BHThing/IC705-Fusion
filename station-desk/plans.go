@@ -20,7 +20,10 @@ type Receipt struct {
 	Old, New                                Table
 }
 type Backup struct{ ID, Volume, When, Action, Label string }
-type PlanRequest struct{ VolumeID, PackageID, Action, BackupID, Region string }
+type PlanRequest struct {
+	VolumeID, PackageID, Action, BackupID, Region, FactoryID string
+	CheckedBoot, Bundled                                     bool
+}
 type Confirmation struct {
 	ID, Phrase     string
 	Confirm, Ready bool
@@ -28,13 +31,14 @@ type Confirmation struct {
 type Change struct{ Path, Old, New string }
 type Plan struct {
 	ID, Phrase, Action, Drive, Label, Volume, Title, Notice, Effect, BackupID, Expires string
+	Factory                                                                            *FactoryItem
 	Demo, Noop                                                                         bool
 	Changes                                                                            []Change
 	Need, BackupBytes                                                                  uint64
 	Files                                                                              int
 	req                                                                                PlanRequest
 	prev, target                                                                       Table
-	hold                                                                               string
+	hold, disabled                                                                     string
 	fingerprint                                                                        string
 	receipt                                                                            *Receipt
 }
@@ -43,6 +47,7 @@ type Result struct {
 	Demo                                                       bool
 	Verified, Changes                                          int
 	Files                                                      Table
+	Verification                                               CardVerification
 }
 
 var receiptID = regexp.MustCompile(`^[0-9]{8}-[0-9]{6}-[a-f0-9]{8}$`)
@@ -93,6 +98,13 @@ func (s *Storage) readBackup(id string) (*Receipt, disk, error) {
 	if len(r.New) != len(r.Old) || len(r.New) == 0 {
 		return nil, disk{}, errors.New("备份条目缺失")
 	}
+	if r.Action == "factory" {
+		if e = s.validateFactoryReceipt(&r); e != nil {
+			return nil, disk{}, e
+		}
+		ok = true
+		return &r, d, nil
+	}
 	for rel, h := range r.New {
 		old, found := r.Old[rel]
 		if !found || !validDigest(h) || (old != "" && !validDigest(old)) {
@@ -102,6 +114,10 @@ func (s *Storage) readBackup(id string) (*Receipt, disk, error) {
 		case "stage":
 			if len(r.New) != 1 || old != "" || !s.datTrusted(rel, h) {
 				return nil, disk{}, errors.New("不匹配的原厂写卡记录")
+			}
+		case "provision":
+			if len(r.New) != len(base.Files) || base.Files[rel] == "" || old != "" || (!isApp(rel) && rel != langFile && h != base.Files[rel]) {
+				return nil, disk{}, errors.New("首次制卡清单不符合 P1 基线")
 			}
 		case "install":
 			if len(r.New) != len(base.Files) || base.Files[rel] == "" || ((rel == bootFile || rel == mainFile) && (old == "" || h != base.Files[rel])) {
@@ -169,7 +185,7 @@ func (s *Storage) prepare(req PlanRequest, pkg *Package) (*Plan, error) {
 	plan := &Plan{ID: nonce(), Phrase: strings.ToUpper(nonce()[:5]), Action: req.Action, Demo: s.demo, Drive: v.Drive, Volume: v.Key, Label: v.Label, req: req,
 		Expires: time.Now().Add(5 * time.Minute).UTC().Format(time.RFC3339), Changes: []Change{}, prev: Table{}, target: Table{}}
 	var source fileSet
-	if req.Action == "stage" || req.Action == "install" {
+	if req.Action == "stage" || req.Action == "install" || req.Action == "provision" {
 		if pkg == nil || pkg.View.ID != req.PackageID {
 			return nil, errors.New("请重新选择固件包")
 		}
@@ -180,7 +196,23 @@ func (s *Storage) prepare(req PlanRequest, pkg *Package) (*Plan, error) {
 			return nil, e
 		}
 	}
+	if req.Action == "install" || req.Action == "provision" || req.Action == "resume" {
+		if !card.FusionMedia {
+			return nil, errors.New(card.MediaNote)
+		}
+		if !req.CheckedBoot && !s.demo {
+			return nil, errors.New("必须确认目标电台已验证兼容 SD 冷启动")
+		}
+		if len(card.ExistingDAT) != 0 {
+			return nil, errors.New("卡上已有 DAT。为避免混用，请在备份后另行移走或撤销相关写卡记录")
+		}
+	}
 	switch req.Action {
+	case "factory":
+		source, e = s.factoryPlan(d, card, plan)
+		if e != nil {
+			return nil, e
+		}
 	case "stage":
 		if pkg.View.Kind != "stock" || !pkg.View.StageAllowed || len(plan.target) != 1 {
 			return nil, errors.New("原厂文件没有通过参考校验，禁止写卡")
@@ -191,6 +223,9 @@ func (s *Storage) prepare(req PlanRequest, pkg *Package) (*Plan, error) {
 		if card.State != "stock" && card.State != "off" {
 			return nil, errors.New("请使用普通 IC-705 卡或已停用 SD 启动的卡")
 		}
+		if e = requireSingleDAT(card, pkg.View.DataName); e != nil {
+			return nil, e
+		}
 		for rel, h := range plan.target {
 			if !s.datTrusted(rel, h) {
 				return nil, errors.New("未收录该文件的准确参考值")
@@ -199,6 +234,14 @@ func (s *Storage) prepare(req PlanRequest, pkg *Package) (*Plan, error) {
 				return nil, errors.New("同名文件内容不同，拒绝覆盖。请先另行备份并移走冲突文件")
 			}
 		}
+		item, err := s.checkFactory(pkg.View.DataName, source[cardDir+"/"+pkg.View.DataName])
+		if err != nil {
+			return nil, err
+		}
+		if item.Region != req.Region {
+			return nil, errors.New("地区与已核验内容不一致")
+		}
+		plan.Factory = &item
 		plan.BackupBytes = 0
 		plan.Title = "准备原厂 " + pkg.View.Firmware + " · " + pkg.View.Region
 		plan.Notice = "核对销售地区、原始来源与当前版本。写卡完成后只在电台上选择 " + pkg.View.DataName + "。"
@@ -206,17 +249,24 @@ func (s *Storage) prepare(req PlanRequest, pkg *Package) (*Plan, error) {
 			plan.Notice += " 卡内已有 DAT，请区分文件名。"
 		}
 		plan.Effect = "将原文件原样复制到 IC-705 文件夹，保存写入记录。电台尚未更新。"
-	case "install":
+	case "install", "provision":
 		if pkg.View.Kind != "fusion" || !pkg.View.Verified || len(plan.target) != len(base.Files) {
 			return nil, errors.New("需要通过校验的 Fusion P1 SD 包")
 		}
-		if card.State != "shackbox" && card.State != "fusion" {
+		if req.Action == "install" && card.State != "shackbox" && card.State != "fusion" {
 			return nil, errors.New("仅能更新已经能冷启动 ShackBox 的卡。原厂 1.40 不能直接使用 P1 SD 包")
 		}
 		for rel, b := range source {
 			if e = verifyP1(rel, b); e != nil {
 				return nil, e
 			}
+		}
+		if req.Action == "provision" {
+			if e = s.prepareNewCard(d, card, plan); e != nil {
+				return nil, e
+			}
+			plan.Title += " · " + pkg.View.Meta.Version
+			break
 		}
 		plan.Title = "更新 Fusion · " + pkg.View.Meta.Version
 		plan.Notice = "请确认这张卡已在目标电台成功冷启动过 ShackBox。未验证过启动的卡请停止操作。"
@@ -270,14 +320,24 @@ func (s *Storage) prepare(req PlanRequest, pkg *Package) (*Plan, error) {
 		if e != nil {
 			return nil, e
 		}
-		if r.Action == "stage" {
+		if r.Action == "provision" {
+			if err = checkProvisionUndo(d, card, plan, r); err != nil {
+				return nil, err
+			}
+		} else if r.Action == "stage" || r.Action == "factory" {
 			if card.State != "stock" && card.State != "off" {
 				return nil, errors.New("卡的启动状态已变化，请先核对卡片")
 			}
 			plan.Title = "撤销 DAT 写卡"
 			plan.Notice = "只移除这次新增且内容完全匹配的原厂文件。"
 			plan.Effect = "这项操作不会改变电台中已安装的固件。"
+			if r.Action == "factory" {
+				plan.Effect += " 已停用的 SD 启动保持停用。如仍具备兼容环境，需另行确认启用。"
+			}
 		} else {
+			if len(card.ExistingDAT) > 0 {
+				return nil, errors.New("还原旧程序前请先移走或撤销 DAT 写卡")
+			}
 			if card.Off {
 				return nil, errors.New("请先重新启用 Fusion，再恢复以前的文件")
 			}
@@ -325,6 +385,9 @@ func (s *Storage) prepare(req PlanRequest, pkg *Package) (*Plan, error) {
 			plan.Need += uint64(len(source[k]))
 		}
 	}
+	if plan.disabled != "" {
+		plan.Changes = append(plan.Changes, Change{offFile, plan.disabled, ""})
+	}
 	if plan.hold != "" {
 		plan.Changes = append(plan.Changes, Change{holdFile, plan.hold, ""})
 	}
@@ -339,11 +402,13 @@ func (s *Storage) prepare(req PlanRequest, pkg *Package) (*Plan, error) {
 		return nil, errors.New("卡上可用空间不足，需额外保留 2 MiB 安全余量")
 	}
 	plan.fingerprint = sum(pretty(struct {
-		Request                         PlanRequest
-		Volume, Label, Filesystem, Hold string
-		Old, New                        Table
-		Receipt                         *Receipt
-	}{req, v.Key, v.Label, v.FS, plan.hold, plan.prev, plan.target, plan.receipt}))
+		Request                                              PlanRequest
+		Volume, Label, Filesystem, Hold, Disabled, CardState string
+		Capacity                                             uint64
+		Factory                                              *FactoryItem
+		Old, New                                             Table
+		Receipt                                              *Receipt
+	}{req, v.Key, v.Label, v.FS, plan.hold, plan.disabled, card.State, v.Total, plan.Factory, plan.prev, plan.target, plan.receipt}))
 	return plan, nil
 }
 func (s *Storage) snapshot(d disk, p *Plan, progress func(string, int, int)) (string, error) {

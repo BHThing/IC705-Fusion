@@ -19,7 +19,7 @@ import (
 // The clients only see drive IDs. The OS root handles pin each directory.
 type Volume struct {
 	ID, Key, Drive, Label, FS string
-	Free                      uint64
+	Free, Total               uint64
 	Demo                      bool
 	dir                       string
 }
@@ -28,6 +28,9 @@ type Card struct {
 	State, Message    string
 	ExistingDAT       []string
 	Present, Matched  int
+	Settings          SettingsInfo
+	FusionMedia       bool
+	MediaNote         string
 	Active, Off, Held bool
 }
 
@@ -238,6 +241,10 @@ func (d disk) verify(tab Table) error {
 }
 func checkCard(v Volume, d disk, p *Package) (Card, error) {
 	c := Card{Volume: v, State: "invalid"}
+	c.FusionMedia = strings.EqualFold(v.FS, "FAT32") && v.Total > 0 && v.Total <= 32<<30
+	if !c.FusionMedia {
+		c.MediaNote = "P1 需要电台格式化的 FAT32 卡，建议使用实际容量不超过 32 GB 的 microSDHC"
+	}
 	if !volumeOK(v) {
 		return c, errors.New("仅支持电台格式化的 FAT、FAT32 或 exFAT 卡")
 	}
@@ -266,6 +273,7 @@ func checkCard(v Volume, d disk, p *Package) (Card, error) {
 		}
 	}
 	slices.Sort(c.ExistingDAT)
+	c.Settings = summarizeSettings(d)
 	boot, e := d.read(bootFile)
 	if e != nil {
 		return c, e
@@ -413,13 +421,17 @@ func mockStorage() (*Storage, error) {
 			s.close()
 		}
 	}()
-	for i, name := range []string{"原厂卡", "ShackBox 卡"} {
+	for i, name := range []string{"备用卡", "开发卡"} {
 		key := fmt.Sprintf("SIM-%d", i+1)
-		v := Volume{ID: key, Key: key, Drive: key, Label: name, FS: "FAT32", Free: 2 << 30, Demo: true, dir: filepath.Join(dir, key)}
+		v := Volume{ID: key, Key: key, Drive: key, Label: name, FS: "FAT32", Free: 2 << 30, Total: 8 << 30, Demo: true, dir: filepath.Join(dir, key)}
 		if e = os.MkdirAll(filepath.Join(v.dir, cardDir, "Picture"), 0700); e != nil {
 			return nil, e
 		}
-		files := fileSet{cardDir + "/Picture/KEEP.TXT": []byte("personal image placeholder")}
+		if e = os.MkdirAll(filepath.Join(v.dir, settingsDir), 0700); e != nil {
+			return nil, e
+		}
+		files := fileSet{cardDir + "/Picture/KEEP.TXT": []byte("personal image placeholder"),
+			settingsDir + "/DEMO.icf": []byte("EXERCISE ONLY. Not IC-705 settings. Never import.\n")}
 		if i == 1 {
 			files[bootFile] = simulatedImage(true)
 			files[mainFile] = simulatedImage(false)

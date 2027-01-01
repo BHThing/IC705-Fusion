@@ -1,0 +1,63 @@
+/* The MENU and QUICK MENU pages (menu_ui.c), laid out as the stock radio's.
+ *
+ *   MENU key    the MENU screen: two pages of ten tiles, as stock
+ *                 1: SCOPE AUDIO VOICE METER SWR / MEMORY SCAN MPAD RECORD SET
+ *                 2: DV MEMORY CS CD DV A-RPLY DV GW / PICTURE GPS DTMF PRESET SET
+ *               MENU again: the other page; the page numbers too. A tile
+ *               not there yet is dim and says so when touched. CD is the
+ *               RX HISTORY (call_ui.h); SET the SET list.
+ *   SET         stock's thirteen groups, four rows a page, the up / down /
+ *               return column at the right; the main dial moves the choice
+ *   QUICK key   the QUICK MENU: a list of what this mode offers
+ *   EXIT        back a page; from the top, closed
+ *
+ * Pages change at the next update, never in a touch's own handler (LVGL
+ * still uses the object touched). */
+#ifndef MENU_UI_H
+#define MENU_UI_H
+
+#include "input.h"
+#include "menu_nav.h"
+
+void menu_ui_open(void);                /* the MENU key */
+void menu_ui_quick(void);               /* the QUICK key */
+/* page @p open, from a key (SCAN, MPAD); EXIT goes back as from MENU */
+void menu_ui_show(enum page p);
+int menu_ui_is_open(void);
+/* the console's `ui open` (any task): page @p opened at the next update,
+ * as a touch on its tile would (@digi: DIGITAL's tile page), popups over
+ * the screen closed; nothing on it pressed */
+void menu_ui_ask(enum page p, int digi);
+/* the menu closed at the next update, back to the radio's screen (a
+ * page's own key: PRESETS' preset that opens the radio's screen) */
+void menu_ui_close(void);
+/* MENU > DIGITAL > EMERGENCY's confirm screen, asked by the quick
+ * presses (emg_ui_key): its CANCEL closes the menu */
+void menu_ui_emergency(void);
+/* the page open, as its title says ("SET", "CLOCK"), "none" (menu_nav.h):
+ * the console's "ui page" */
+const char *menu_ui_page(void);
+/* the keys and dials while a page is open: 1 if taken */
+int menu_ui_input(const struct input_event *e);
+/* often (radio_ui_update); @dv: the radio in a digital voice mode */
+void menu_ui_update(int dv);
+/* a short note in the middle of the screen, ~1.5 s ("not yet") */
+void menu_ui_note(const char *text);
+/* the same from any other task: @t (a text that stays) shown by the gui
+ * task's next update */
+void menu_ui_note_ask(const char *t);
+/* the APPS list: the picture of the app in @file (its tile's, app_tiles.h;
+ * any other app's the generic one) drawn at
+ * @o's left, as MENU's tiles draw theirs (40 x 30; @o at least 30 high);
+ * called again, it replaces the one before */
+struct lv_obj_t;                        /* (lvgl.h: lv_obj_t) */
+void menu_ui_app_icon(struct lv_obj_t *o, const char *file);
+/* the same with its frame in @colour (UI_AMBER, UI_RED: a warning) */
+void menu_ui_note_in(const char *text, uint32_t colour);
+/* SET > DV My Station: what @mode would send that is not set ("MY CALL",
+ * "DMR ID" ...), 0 if nothing (drivers/radio.c radio_tx_check); in D-STAR
+ * also the DR route, unless tx_guard source @src sends its own header
+ * (hs_air.h hs_air_own_header: the hotspot) */
+const char *menu_ui_tx_missing(int mode, int src);
+
+#endif

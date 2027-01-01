@@ -1,0 +1,38 @@
+# Fusion P1. Language and stock boot help. Confirm a second open and dismiss.
+utc 2026-12-28 03:12:00
+pos 40 116
+zone 480
+radio 14074000 USB
+wait 3000
+ui key MENU
+wait 500
+ui touch 425 180
+wait 500
+shot home-set.png
+fit text
+ui dial MAIN 28
+wait 500
+ui key MULTI_push
+wait 500
+shot cn_set_display.png
+fit text
+ui key EXIT
+wait 500
+ui dial MAIN 20
+wait 500
+ui key MULTI_push
+wait 500
+shot home-others.png
+fit text
+ui touch 48 246
+wait 500
+shot home-stock.png
+fit text
+ui touch 260 121
+wait 500
+shot home-closed.png
+fit text
+ui touch 48 246
+wait 500
+shot home-reopen.png
+fit text

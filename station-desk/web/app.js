@@ -41,7 +41,8 @@ const pages={
  events:['异常与日志','查看问题发生时的电台状态，核对 P1 日志线索。'],
  reports:['测试报告','按轮次比较功能结果与通信表现，导出离线报告。'],
  package:['固件包编辑','验证固件内容，在独立的工作副本中修改版本与说明。'],
- sd:['写卡与恢复','预检目标卡和文件差异，确认后才会写入。'],
+ setup:['安装与恢复','检查电台条件，制作 Fusion SD 卡或准备原厂恢复文件。'],
+ sd:['写卡与备份','预检目标卡和文件差异，确认后才会写入。'],
  help:['使用指南','IC-705 · Windows 10 / 11 x64']
 };
 function toast(s,bad=false){
@@ -96,6 +97,7 @@ function accept(){
  const fn=confirmTask.onAccept;confirmTask=null;$('modal').close();fn?.();
 }
 function reset(s){
+ resetSetup();
  screenPair=[null,null];versionEntered=false;applyBench.lastCount=0;
  $('mode').selectedIndex=-1;$('filter').selectedIndex=-1;
  show('logContents',false);$('address').value='A4';$('baud').value='19200';$('freq').value='';$('port').value='';filters={cases:'全部',events:'本次连接'};
@@ -142,6 +144,7 @@ function pageActions(){
    if(view==='validation'&&bench?.Run)a=btn('export-live','导出本轮','download')+a;
  }
  if(view==='monitor'||view==='validation')a=btn('versions','版本核对','chip')+btn('screen-dialog','屏幕比对','monitor')+a;
+ if(view==='setup')a=btn('setup-checklist','导出检查记录','report')+btn('setup-refresh','重新扫描','refresh');
  if(view==='package')a=pkg?btn('open-package','更换文件','folder')+btn('inspect','导出清单','report')+btn('goto-card','前往写卡','arrow','primary',!pkg.StageAllowed||dirty):'';
  if(view==='events')a=btn('save-events','导出异常','download','',!events().length);
  if(view==='reports')a=btn('list','刷新','refresh')+btn('export-report','导出报告包','download','primary',!activeReport);
@@ -161,6 +164,7 @@ function go(name){
  if(name==='events'){filters.events=bench?.Run?'本轮测试':'本次连接';renderEvents();renderLogs()}
  if(name==='reports')task('载入报告',listReports);
  if(name==='package')drawPackage();
+ if(name==='setup'){setupLock();wizard.region='';drawSetup();task('检查读卡器和恢复库',refreshSetup)}
  if(name==='sd'){renderCard();task('扫描读卡器',cardList)}
 }
 function drawRadio(force=false){
@@ -174,6 +178,7 @@ function drawRadio(force=false){
  show('livePill',rec);show('recordDot',rec);if(rec)set('livePill',`<span class="dot"></span>记录 ${elapsed(bench.Run.Elapsed)}`);
  const count=Math.max(bench?.Run?.Issues?.length||0,bench?.Watch?.length||0);
  txt('issueBadge',count);show('issueBadge',count>0);pageActions();
+ if(view==='setup'&&wizard.lock!==sdLocked()){setupLock();wizard.region='';drawSetup()}
  if(view!=='monitor'&&!force)return;
  if(connected&&r.Session!==lastSession){
    lastSession=r.Session;$('mode').value=r.Reading.Mode;$('filter').value=String(r.Reading.Filter||1);
@@ -269,7 +274,7 @@ function radioAction(op,m={}){
  return task(op==='connect'?'连接电台':op==='test'?'执行只读自检':'操作电台',async()=>{
    try{radio=await api('radio/'+op,m)}
    catch(e){if(op==='connect'&&radio.Auto&&!radio.Connected){renderPorts();toast('已启用查找 · '+radio.Problem);return}throw e}
-   await refreshBench();renderPorts();drawRadio(true);if(view==='sd'){renderCard();await cardList()}
+   await refreshBench();renderPorts();drawRadio(true);if(view==='sd'){renderCard();await cardList()}else if(view==='setup'){await refreshSetup()}
    toast(({scan:'已刷新串口列表',connect:'已连接并完成通信自检',test:'五项核心查询通过',stop:'已停止连接',control:'设置成功，回读一致'})[op]);
  })
 }
@@ -548,6 +553,7 @@ async function cardList(){
    const valid=volumes.filter(v=>v.State!=='invalid');chosen=valid.length===1?valid[0].ID:'';
  }
  if(view==='sd')renderCard();
+ if(view==='setup')drawSetup();
 }
 function renderCard(){
  const c=selectedCard(),lock=sdLocked(),f=isFusion();
@@ -571,6 +577,8 @@ function renderCard(){
   else if(dirty)reason='固件编辑页还有未应用的草稿，请先确认工作副本。';
   else if(!c)reason='请先在上方选择一张目标卡。';
   else if(c.State==='invalid')reason=c.Message;
+  else if(f&&!c.FusionMedia)reason=c.MediaNote;
+  else if(f&&c.ExistingDAT?.length)reason='请先在备份后移走已有 DAT 或撤销相应写卡记录。';
   else if(f&&!['shackbox','fusion'].includes(c.State))reason='此卡没有可用的 ShackBox 环境。原厂 1.40 不能直接安装 P1 SD 包。';
   else if(!f&&!['stock','off'].includes(c.State))reason='请使用普通 IC-705 卡或已停用 SD 启动的卡。';
   else if(lock)reason='写卡前请停止连接。';
@@ -592,24 +600,29 @@ function renderCard(){
   btn('goto-help','详细说明与官方链接','link','link gap-top'));
  const local=backups.filter(b=>b.Volume===c?.Key);
  $('restoreList').innerHTML=`<div class="panelhead"><h2>${icon('back')}备份与撤销</h2>${pill(local.length+' 份')}</div><p class="hint">只列出该卡的记录。原厂写卡记录用于撤销文件复制。融合版备份可恢复更新前的 SD 程序。</p>`+
-  (local.length?local.map(b=>`<div class="line-top"><b class="break">${esc(b.Label)}</b><p class="hint">${time(b.When,true)}</p><p class="hint mono break">${esc(b.ID)}</p>${btn('plan',b.Action==='stage'?'预检撤销 DAT':'预检恢复备份','back','small gap-top',lock,`data-id="restore" data-backup="${esc(b.ID)}"`)}</div>`).join(''):'<p class="gap-top">暂无此卡的备份记录。</p>')+
+  (local.length?local.map(b=>`<div class="line-top"><b class="break">${esc(b.Label)}</b><p class="hint">${time(b.When,true)}</p><p class="hint mono break">${esc(b.ID)}</p>${btn('plan',['factory','stage'].includes(b.Action)?'预检撤销 DAT':b.Action==='provision'?'预检撤销制卡':'预检恢复备份','back','small gap-top',lock,`data-id="restore" data-backup="${esc(b.ID)}"`)}</div>`).join(''):'<p class="gap-top">暂无此卡的备份记录。</p>')+
   `<div class="line-top hint break">${esc(env.BackupHome)}</div>`;
  show('lastWrite',!!lastWrite);
  if(lastWrite)set('lastWrite',`<div class="panelhead"><h2>最近写卡结果</h2>${pill(lastWrite.Demo?'模拟完成':'已复读','good')}</div><strong>${esc(lastWrite.Title)}</strong><p>${esc(lastWrite.Message)}</p><p class="hint gap-top">${time(lastWrite.When,true)} · ${esc(lastWrite.Volume)} · 核验 ${lastWrite.Verified} 项</p><p class="hint break">${esc(lastWrite.BackupPath)}</p><div class="actions gap-top">${btn('save-receipt','导出凭据','download','small')+btn('post-flash','登记开机结果','checklist','small')}</div>`);
 }
-function planDialog(action,backupID){
+function planDialog(action,backupID,params={}){
  const c=selectedCard();if(!c)return;
- const req={Action:action,VolumeID:c.ID,PackageID:pkg?.ID||'',BackupID:backupID||'',Region:pick('region')};
+ if(view==='sd'&&!env.Demo&&['install','resume'].includes(action)&&!params.CheckedBoot){
+   dialog('确认本机启动条件',callout('卡里的程序文件无法证明电台支持 SD 冷启动。原厂 1.40 请从「安装与恢复」做首次检查。','warn')+checkBox('previousColdBoot','我已在同一台电台上验证过兼容的 ShackBox SD 冷启动。'),'继续预检',()=>planDialog(action,backupID,{CheckedBoot:true}),{check:()=>!flag('previousColdBoot')?'请先确认实机启动条件。':''});
+   return;
+ }
+ const req={Action:action,VolumeID:c.ID,PackageID:pkg?.ID||'',BackupID:backupID||'',Region:pick('region'),...params};
  task('核对原文件和目标卡',async()=>{
    const p=await api('card/plan',req);
    if(p.Noop){dialog('文件已匹配',callout(esc(p.Notice+' '+p.Effect),'good'));return}
    const diff=table(['路径','操作','原 SHA 前缀','目标 SHA 前缀'],p.Changes.map(k=>[esc(k.Path),esc(!k.Old?'新增':!k.New?'移除':'替换'),esc(k.Old.slice(0,10)||'—'),esc(k.New.slice(0,10)||'—')]));
    const msg=`<div class="wrap-between"><b>${esc(p.Drive+' '+p.Label)}</b>${pill(p.Demo?'模拟卡':p.Volume,p.Demo?'warn':'')}</div>`+
      callout(esc(p.Notice),'warn')+'<p>'+esc(p.Effect)+'</p>'+
+     (p.Factory?'<div class="factory-check"><strong>'+esc(p.Factory.Name)+'　·　'+size(p.Factory.Bytes)+'</strong>'+hashLine(p.Factory.SHA256)+'</div>':'')+
      dl([['目标文件数',String(p.Files)],['变动路径',String(p.Changes.length)],['估算写入',size(p.Need)],['电脑备份',p.BackupBytes?size(p.BackupBytes):'—']])+
      `<details><summary>展开变动清单 · ${p.Changes.length} 项</summary>${diff}</details>`+
      checkBox('checkCard','已核对目标卡、包版本和将要修改的文件。')+
-     checkBox('checkReady',({stage:'已核对原始来源与地区，电台已正常关机，设置有备份。',install:'这张卡已在目标电台成功冷启动过 ShackBox，且已另存重要数据。',stock:'已确认原厂启动路径仍然可用。',resume:'目标电台仍具备 ShackBox 启动环境。',restore:'已确认要恢复的备份与原卡相符，了解哪些文件会移除。'})[action])+
+     checkBox('checkReady',({provision:'这台电台已验证兼容 SD 冷启动。我已另存重要数据并保留可启动旧卡。',factory:'我已核对原厂来源和地区，备份设置，了解还要在电台上确认。',stage:'已核对原始来源与地区，电台已正常关机，设置有备份。',install:'这张卡已在目标电台成功冷启动过 ShackBox，且已另存重要数据。',stock:'已确认原厂启动路径仍然可用。',resume:'目标电台仍具备 ShackBox 启动环境。',restore:'已确认要恢复的备份与原卡相符，了解哪些文件会移除。'})[action])+
      fields('键入核对码 '+p.Phrase+'　·　5 分钟内有效','','phrase','maxlength="5" spellcheck="false"');
    dialog(p.Title,msg,p.Demo?'执行模拟操作':'确认写卡',()=>executePlan(p),{
      wide:true,danger:!p.Demo,check:()=>!flag('checkCard')||!flag('checkReady')?'请确认两项操作条件。':pick('phrase').trim().toUpperCase()!==p.Phrase?'核对码不匹配。':''
@@ -622,10 +635,12 @@ function executePlan(p){
     lastWrite=await api('card/run',{ID:p.ID,Phrase:pick('phrase').trim().toUpperCase(),Confirm:true,Ready:true});
    }catch(e){try{await cardList()}catch{}throw e}
    const saved=lastWrite;
-   try{await cardList()}catch{renderCard()}
+   if(['factory','stage','stock','restore'].includes(saved.Action))setupLock();
+   if(['factory','stage'].includes(saved.Action))wizard.region='';
+   try{await cardList()}catch{if(view==='setup')drawSetup();else renderCard()}
    const info=callout(esc(saved.Message),'good')+dl([['目标卡',saved.Volume],['校验项数',String(saved.Verified)],['变动项数',String(saved.Changes)],['电脑记录',saved.BackupID]])+
     (saved.BackupPath?`<p class="hint break">${esc(saved.BackupPath)}</p>`:'')+
-    (saved.Action==='stage'&&!saved.Demo?'<p>请安全弹出。插卡后在电台打开 SD Card → Firmware Update，先备份设置，再按官方说明完成更新。</p>':'');
+    (saved.Verification?`<div class="line-top"><b>${esc(saved.Verification.RadioStatus)}</b><p>${esc(saved.Verification.Next)}</p></div>`:'');
    dialog(saved.Demo?'虚拟卡演练完成':'卡上文件已复读',info,'导出凭据',()=>saveJSON(saved,'IC705-Card.json'))
  });
 }
@@ -655,6 +670,7 @@ function endDialog(){
 async function action(k,b){
  const id=b.dataset.id;
  if(k.startsWith('goto-')){go(k.slice(5));return}
+ if(k.startsWith('setup-')){setupAction(k,b);return}
  switch(k){
  case 'accept':accept();break;
  case 'cancel':$('modal').close();confirmTask=null;break;
@@ -759,6 +775,7 @@ function fileHook(id,fn){
  $(id).addEventListener('change',()=>{const f=$(id).files[0];$(id).value='';if(f)fn(f)});
 }
 fileHook('bundleInput',importBundle);
+fileHook('factoryInput',importFactory);
 fileHook('recordInput',loadRecord);
 fileHook('logInput',f=>task('解析 P1 设备日志',async()=>{logData=await api('bench/log-file',{},f);renderLogs();$('logContents').scrollIntoView()}));
 $('port').onchange=()=>drawRadio();
@@ -988,7 +1005,7 @@ function traceContext(f){
 function versionDialog(){
  const id=bench?.Run?.ID||'';
  const names=['Main CPU','Sub CPU','DSP Program','DSP Data','FPGA','DV DSP','GPS','Bluetooth','WLAN'];
- const tgt=pkg?.Firmware==='1.41'||savedVersion==='1.41'?'1.41':'1.40';
+ const tgt=view==='setup'?(chosenFactory()?.Version||wizard.version?.Target||'1.40'):(pkg?.Firmware==='1.41'||savedVersion==='1.41'?'1.41':'1.40');
  dialog('原厂组件版本核对',callout('在电台打开 SET → Others → Information → Version。请按屏幕录入，未知项留空。CI-V 不提供这些版本值。')+
  '<label>对照 Icom 公布的版本<select id="versionTarget">'+['1.40','1.41'].map(v=>opt(v,'IC-705 · '+v,v===tgt)).join('')+'</select></label>'+
  '<div class="version-fields">'+names.map((n,i)=>fields(n,'','vs'+i,'maxlength="48" autocomplete="off" placeholder="未录入"')).join('')+'</div>'+
@@ -997,6 +1014,7 @@ function versionDialog(){
    const q={ID:flag('saveVs')?id:'',Target:pick('versionTarget'),Observed:names.map((n,i)=>pick('vs'+i).trim())};
    task('核对原厂版本信息',async()=>{
     const v=await api('bench/versions',q);
+    wizard.version=v;if(view==='setup')drawSetup();
     if(q.Observed[0]&&!radio.P1){savedVersion=q.Observed[0];versionEntered=true}
     await refreshBench();
     dialog('原厂版本核对结果',callout(esc(v.Summary)+(q.ID?' · 已附到本轮':''),v.Status==='pass'?'good':v.Status==='warn'?'warn':'info')+

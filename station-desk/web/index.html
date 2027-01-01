@@ -7,6 +7,8 @@
 <link rel="icon" href="/station.svg" type="image/svg+xml">
 <title>IC-705 · Station Desk</title>
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/setup.css">
+<script src="/setup.js" defer></script>
 <script src="/app.js" defer></script>
 </head>
 <body>
@@ -19,8 +21,9 @@
     <button data-nav="events"><i data-icon="bug"></i><span>异常与日志</span><b id="issueBadge" hidden></b></button>
     <button data-nav="reports"><i data-icon="report"></i><span>测试报告</span></button>
     <div class="navhead">固件</div>
+    <button data-nav="setup"><i data-icon="layers"></i><span>安装与恢复</span></button>
     <button data-nav="package"><i data-icon="box"></i><span>固件包编辑</span></button>
-    <button data-nav="sd"><i data-icon="sd"></i><span>写卡与恢复</span></button>
+    <button data-nav="sd"><i data-icon="sd"></i><span>写卡与备份</span></button>
   </nav>
   <div class="rail-bottom">
     <div id="environment"><span id="envIcon"></span><strong id="envName">本机环境</strong><span id="envTip">USB · microSD</span><button id="switch" data-act="switch">进入演练</button></div>
@@ -158,6 +161,15 @@
       </div>
     </div>
   </section>
+  <section id="setup" class="page" hidden>
+    <div id="setupTabs" class="setup-tabs" role="group" aria-label="安装与恢复功能"></div>
+    <div id="setupWarning" hidden></div>
+    <div class="setup-grid">
+      <div class="stack" id="setupFlow"></div>
+      <div class="stack" id="setupAside"></div>
+    </div>
+    <div id="setupLast" hidden></div>
+  </section>
   <section id="sd" class="page" hidden>
     <div id="cardWarning"></div>
     <div class="grid workgrid">
@@ -189,6 +201,13 @@
       <div class="actions"><button class="primary" data-nav="monitor">连接电台<i data-icon="arrow"></i></button><a href="https://www.icomjapan.com/support/manual/3064/" target="_blank" rel="noopener noreferrer">CI-V 指令参考</a><a href="https://www.icomjapan.com/support/manual/3063/" target="_blank" rel="noopener noreferrer">高级说明书</a></div>
     </article>
     <article class="panel guide">
+      <h2>安装与恢复</h2>
+      <p>原厂 1.40 没有直接启动 P1 的入口。本程序不提供改写受保护的原厂装载器。首次检查可核对组件、备份设置并建立原厂恢复库。无须为此重新刷入 1.40。</p>
+      <p>保存设置用 MENU → SET → SD Card → Save Setting。关机取卡，插入电脑读卡器，打开「安装与恢复」导出 ICF 副本。该副本不含相册、录音和其他整卡内容。</p>
+      <p>一键准备恢复卡会按需停用已识别的 P1，再从恢复库复制已核验的原厂 DAT。重装必须由电台接受并在机身确认。单独停用 SD 或撤销文件不能证明机内引导已恢复。</p>
+      <div class="actions"><button class="primary" data-nav="setup">打开安装与恢复<i data-icon="arrow"></i></button></div>
+    </article>
+    <article class="panel guide">
       <h2>原厂固件更新</h2>
       <p>仅从 Icom 对应销售地区的官方页面下载。软件按文件长度和社区 SHA-256 参考值筛选。地区需自行确认，软件没有验证厂家数字签名。</p>
       <p>先保存设置和存储频道，正常关机后取卡。使用读卡器和电台已格式化的卡。电脑端只写入 IC-705 文件夹，不通过 CI-V 直接写入内部闪存。确保供电稳定，升级期间严禁断电。</p>
@@ -198,7 +217,7 @@
     </article>
     <article class="panel guide">
       <h2>Fusion P1 与迭代验证</h2>
-      <p>仅更新已有并验证过 ShackBox 冷启动环境的卡。停用 SD 启动只切换启动文件名，依赖原厂启动路径仍然可用。原厂 1.40 电台不能直接把 P1 SD 包当作原厂 DAT 安装。</p>
+      <p>仅限已验证能从兼容 ShackBox 卡冷启动的电台，可新增 P1 备用卡或更新可用的旧卡。停用 SD 启动只切换启动文件名，依赖原厂启动路径仍然可用。原厂 1.40 电台不能直接把 P1 SD 包当作原厂 DAT 安装。</p>
       <p>在 P1 启用 SET → Function → CI-V USB。重新连接后使用 MI_02 作为 CI-V 口。独立诊断仅用于确认配对的 MI_00 控制台，连接时需启用该控制台的 DTR。定时只读查询 info 和 rxcheck。可选择读取 get LANG.TXT 核对卡内发布标题。点击抓取时才会发送一次 shot。</p>
       <p>屏幕比对支持 480 × 272 的原始 PNG 或未压缩 BMP。原厂可在 SET → Function → Screen Capture [POWER] Switch 开启截图，短按电源键后从 IC-705 / Capture 导入。选择静态区域再比较，报告中只记录比对结果和校验值。</p>
       <p>检测到明确的原厂 A 口时，连接、只读自检及每约 60 秒在接收状态读取 22 项设置。若发现 USB 键控开启，将暂停设置操作并停止自动重连。实际键控配置要在首次接线前自行确认。设备管理器仅显示通用串口时，这组自动查询停用。</p>
@@ -208,6 +227,7 @@
   </section>
 </div>
 </main>
+<input type="file" id="factoryInput" accept=".zip,.dat" hidden>
 <input type="file" id="bundleInput" accept=".zip,.dat" hidden>
 <input type="file" id="recordInput" accept=".json" hidden>
 <input type="file" id="logInput" accept=".txt" hidden>

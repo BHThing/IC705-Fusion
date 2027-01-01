@@ -1,0 +1,57 @@
+# Fusion P1. Use a disposable card with Chinese LANG.TXT and LANG.FNT.
+# See tools/test_fusion_ui.py for synthetic demo cache generation.
+utc 2026-12-28 03:12:00
+pos 40 116
+zone 480
+wait 1700
+shot wx.png
+fit text
+ui touch 138 19
+wait 600
+shot hf.png
+fit text
+ui touch 106 258
+wait 500
+shot hf-guide.png
+fit text
+ui touch 116 255
+wait 500
+shot hf-back.png
+ui touch 225 26
+wait 500
+shot vu.png
+fit text
+ui touch 112 248
+wait 500
+shot vu-guide.png
+fit text
+ui touch 445 250
+wait 500
+shot vu-guide-en.png
+fit text
+ui key EXIT
+wait 400
+shot vu-en.png
+fit text
+ui touch 138 19
+wait 500
+shot hf-en.png
+fit text
+ui touch 112 248
+wait 500
+shot hf-guide-en.png
+fit text
+ui touch 66 23
+wait 500
+shot wx-en.png
+fit text
+ui touch 445 250
+wait 500
+shot hourly.png
+ui touch 123 248
+wait 500
+shot detail.png
+fit text
+ui touch 433 213
+wait 500
+shot return.png

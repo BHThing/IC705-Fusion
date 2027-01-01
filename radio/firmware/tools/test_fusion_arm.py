@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""Check the real ARM link, card payloads and the scope of the SSTV-only features."""
+from pathlib import Path
+import os
+import re
+import struct
+import subprocess
+import sys
+
+import fusion_sd as sd
+import mkboot
+
+FW = Path(__file__).resolve().parents[1]
+OUT = FW/"src/build"
+sys.path.insert(0, str(FW))
+from build import APPS  # noqa: E402
+
+REQUIRED = {
+    "APP": """hf_card_load hf_period hf_colour vu_get vu_grade vu_best vu_upgrade others_ui_build""",
+    "WEATHER": """wx_panel_make wx_panel_draw wx_scene_new wx_scene_show
+        hf_card_load hf_card_poll hf_fetch_step hf_xml vu_request vu_decode vu_refractivity vu_psk_begin vu_psk_feed vu_psk_finish vu_best
+        sbx_wx_work_init sbx_wx_cache_load_in sbx_wx_cache_save_in sbx_wx_request_in
+        sbx_wx_feed_in tcp_stream_open sl_Recv sl_Send""",
+    "PROP": "hf_card_load hf_fresh prop_ui_build",
+    "SSTV": """netcon_poll netcon_stop netcon_lost kit_photo_poll photo_socket_open
+        photo_socket_accept photo_socket_write photo_socket_read sl_Bind sl_Listen
+        sl_Accept sl_Recv sl_Send st4001_init sstv_jpeg sstv_rx_photo sstv_rx_lend
+        sstv_album_show sstv_rx_album_open sstv_rx_album_delete sstv_rx_album_zoom
+        sstv_tx_confirm sbx_sstv_tx_start sbx_sstv_tx_start_avt90_triple sbx_sstv_tx_start_r12_porch sbx_sstv_tx_read_freq sbx_sstv_rxw_init
+        sbx_sstv_rxw_push kit_tx_start kit_tx_poll tx_guard_sstv_once tx_guard_tot_min
+        tx_guard_band_of tx_guard_ceiling tx_guard_swr tx_guard_thermal""",
+}
+EXCLUSIVE = ("photo_socket_", "kit_photo_", "st4001_", "tx_guard_sstv_once", "sstv_tx_confirm",
+             "sstv_album_", "sstv_rx_album_")
+
+
+def check(path, rel):
+    elf, raw = path.with_suffix(".elf"), path.with_suffix(".raw")
+    payload = path.read_bytes()
+    sd.image(payload, rel)
+    # Check for embedded Japanese phrases. An isolated byte sequence
+    # inside executable code is not by itself evidence of a text string.
+    words = payload[512:].decode("utf-8", "replace")
+    kana = re.search(r"[ぁ-ゖァ-ヺｦ-ﾝ][ぁ-ゖァ-ヺｦ-ﾝ一-鿿]|[一-鿿][ぁ-ゖァ-ヺｦ-ﾝ]", words)
+    sd.require(not kana, f"{path.name}: unexpected kana in payload")
+    sd.require(payload[512:] == raw.read_bytes(), f"{path.name}: differs from ARM payload")
+    nm = os.environ.get("CROSS", "arm-none-eabi-")+"nm"
+    symbols = subprocess.check_output([nm, "--defined-only", elf], text=True)
+    by_name = {}
+    for line in symbols.splitlines():
+        bits = line.split()
+        if len(bits) == 3:
+            by_name[bits[2]] = bits[1]
+    name = path.stem
+    for target in REQUIRED.get(name, "").split():
+        sd.require(by_name.get(target) == "T", f"{name}: missing or weak {target}")
+    if name != "SSTV":
+        for ident in by_name:
+            if ident.startswith(EXCLUSIVE):
+                raise sd.CardError(f"{name}: unexpected SSTV-only symbol {ident}")
+    if name in ("SSTV", "WEATHER", "PROP"):
+        flags, = struct.unpack_from("<I", payload, mkboot.APP_BLOCK_AT+40)
+        sd.require(bool(flags & mkboot.APP_F_TX) == (name == "SSTV"), f"{name}: bad TX flag")
+
+
+def main():
+    check(OUT/"BOOT.BIN", sd.BOOT)
+    check(OUT/"app/APP.BIN", sd.APP)
+    for name, _, _ in APPS:
+        check(OUT/"apps"/name, sd.BASE+"/APPS/"+name)
+    print(f"fusion_arm: {len(APPS)+2} images checked. Strong target definitions, "
+          "photo service and one-frame extension confined to SSTV.")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, sd.CardError, subprocess.CalledProcessError) as err:
+        sys.exit(f"fusion_arm: {err}")

@@ -1,0 +1,460 @@
+# Scanner: SCAN > SCANNER (receive only)
+
+A conventional scanner for listening to public safety, weather and other
+channels: your own channel list, in groups (police, fire, EMS, weather,
+any name you like), scanned with a priority channel, hold, lockout, skip
+of a carrier that stays on too long, and a log of what was heard.
+
+**Receive only.** The scanner never transmits. Its code names no transmit
+entry point, changes no setting but its own groups and lockouts (below)
+and touches neither SET > Function > Transmit nor the power cap; it only
+tunes the receiver (`tools/test_tx_paths.py` checks this in the code).
+
+**The law.** Scanner laws vary. Listening is legal in most of the US, but
+some states restrict scanners in vehicles (often with an exemption for
+licensed amateurs), some forbid using what you hear for a crime, and some
+countries forbid listening to public safety radio at all, or passing on
+what you hear. Check the law where you are before you use it. You are
+responsible for how you use it.
+
+**No frequency list is shipped.** ShackBox comes with no frequencies: you
+write your own list (from your own sources; RadioReference's data may not
+be redistributed, so it is not included and there is no import from it).
+
+The IC-705 receives about 30-200 MHz and 400-470 MHz, so VHF-high
+(150-174 MHz) and UHF (450-470 MHz) systems are in reach; 700/800 MHz
+systems are not.
+
+Not tested yet on a radio: the host tests and the simulator only
+(`sim/scripts/scanner.txt`).
+
+## On the radio
+
+MENU > SCAN (or the SCAN key) has a **SCANNER** key under PROGRAM SCAN and
+MEMORY SCAN. It opens the scanner's page and starts the scan:
+
+- It reads `\SHACKBOX\CONFIG\SCANNER.CSV` (below). With no such file it scans the
+  memory channels (MENU > MEMORY) that are in FM, AM or a digital mode, as
+  one group, MEMORY.
+- The top line says what it is doing: SCANNING, RECEIVING, PRIORITY (a
+  signal on the priority channel), HOLD, ENCRYPTED: skipped, ALL GROUPS OFF.
+  Under it the channel's name, frequency, mode and group (PRI on the
+  priority channel), and for a digital call the IDs the decoder gives:
+  `TG 100 from 1234567`. On a P25, DMR or NXDN channel that line also
+  says the code heard (`NAC 293`, `CC 1 TS 2`, `RAN 5`) and what the
+  signal is: VOICE (a call), DATA (the mode's frames, no voice: a
+  control channel or data) or NO SYNC (a carrier open 1 s without the
+  mode's frames: analog, or another mode, on that frequency). A channel
+  with a CODE shows it after its group.
+- One key per group: touch it to turn the group off (grey) or on again.
+- The last three receptions, newest first, and where the list came from.
+- **STOP** / **START**, **HOLD** (stay on the channel now), **SKIP** (leave
+  it for a minute), **LOCKOUT** (never stop on it again), **UNLOCK n**
+  (clear every lockout, the file's included).
+
+Leaving the page leaves the scanner running: a chip at the top of the main
+screen says SCANNER, or the channel's name on a signal. A touch on the chip,
+or any key on the main screen, stops it, and its memory is given back.
+
+Groups turned off, lockouts and UNLOCK are kept (in SETTINGS.BIN, below)
+and come back the next time the scanner starts, after STOP / START or a
+restart, as long as SCANNER.CSV is the same. SCANNER.CSV itself is never
+changed.
+
+The squelch decides what is a signal: turn SQL up until the noise is quiet
+first (as for SCAN).
+
+### How it scans
+
+| | |
+|---|---|
+| each channel | tuned, 100 ms to settle, 150 ms listening (the dwell) |
+| a signal | received while the squelch is open; 2 s after it shuts, on (the resume delay) |
+| priority | the first channel flagged PRIORITY (in a group that is on, not locked out) is looked at every 2 s, also while another channel is being received or held; a signal there takes over |
+| hold | stays on the channel; the priority channel is still looked at |
+| busy carrier | a carrier open 60 s without a break (not held) is left and skipped for 60 s |
+| lockout | never stopped on |
+| encrypted | a digital call the decoder flags encrypted is never decoded: ENCRYPTED: skipped is shown, logged, and the channel is skipped for 60 s (the skip time) |
+| another code | a channel with a CODE: a call (or P25 data) with another code is not stopped on: OTHER CODE: skipped, not logged, the channel left for 10 s (held: it stays, not logged) |
+| cellular | 824-849 and 869-894 MHz are never scanned (the file's line is skipped as `cellular`, a memory channel there is left out, and the scan never tunes one) |
+
+Five of these times can be changed with SET lines in SCANNER.CSV
+(next part): the dwell, the resume delay, the priority period, the busy
+carrier time and the skip time.
+
+Only P25's decoder flags encryption today; DMR, NXDN, D-STAR and YSF calls
+are not checked (nothing marks them).
+
+The IDs come from the radio's own decoders (the same as the call display):
+DMR, NXDN and P25 give the unit (from) and talkgroup or unit (to) IDs.
+Conventional scanning does not follow a trunked system; DMR Tier III, NXDN
+Type-C and P25 Phase 1/2 trunk following are separate modes (below).
+
+## SCANNER.CSV
+
+A text file, one channel a line, written in any text editor or
+spreadsheet (saved as CSV), at `\SHACKBOX\CONFIG\SCANNER.CSV`
+(on a card from before, `\IC-705\SCANNER.CSV`: the radio moves it there once, at the first start, and leaves the old one as `SCANNER.OLD`; `docs/SD_LAYOUT.md`):
+
+    # comments start with #; blank lines are skipped
+    FREQUENCY,MODE,NAME,GROUP,PRIORITY,LOCKOUT
+    155.100000,FM,County Fire Disp,FIRE,1,0
+    155.200000,FM,Fire Tac 2,FIRE
+    460.100000,P25,Police North,POLICE,0,0
+    460.300000,DMR,Police Tac,POLICE,0,1
+    162.550000,FM,Weather,WX
+    151.100000,AM,"Ops, Yard",OTHER
+    460.500000,P25,Shared North,POLICE,0,0,293
+    460.600000,DMR,Shared Tac,POLICE,,,1/2
+    460.700000,AUTO,Mixed Digital,POLICE
+    SET,RESUME_S,4
+
+(the frequencies above are made up.)
+
+| column | |
+|---|---|
+| FREQUENCY | MHz, up to 6 decimals (`155.475`); or Hz without a point (`155475000`). Must be one the receiver covers |
+| MODE | `FM` (also `NFM`), `AM`, `P25`, `DMR`, `NXDN` (9600), `NXDN-N` (4800, also `NXDN48`), `DV` (also `D-STAR`, `DSTAR`), `YSF`; or `AUTO` (also `DIGITAL`): the digital mode found on the air (below); any capitals |
+| NAME | up to 16 characters (more are cut); in double quotes if it has a comma, `""` for a quote |
+| GROUP | up to 10 characters, kept in capitals; empty is OTHER; at most 8 groups |
+| PRIORITY | `1`, `Y`, `YES`: the priority channel (the first such one is used); `0`, `N`, `NO` or empty: not |
+| LOCKOUT | `1`, `Y`, `YES`: locked out (not scanned until UNLOCK); `0`, `N`, `NO` or empty: not |
+| CODE | digital channels of one mode only (not AUTO), empty for any: P25 the NAC in hex `000`..`FFF` (`293`, `0x293`); DMR the colour code `0`..`15`, and a timeslot after a slash (`1/2`: CC 1, slot 2); NXDN the RAN `1`..`63`. A call with another code is not stopped on (above) |
+
+PRIORITY, LOCKOUT and CODE may be left off the line (empty columns
+between are fine: `460.6,DMR,Tac,PD,,,1`).
+
+**SET lines** change the scan's times for this list (anywhere in the
+file; each `SET,NAME,number`):
+
+| SET | | default | range |
+|---|---|---|---|
+| `DWELL_MS` | each channel listened to, ms | 150 | 50..5000 |
+| `RESUME_S` | the resume delay after the squelch shuts, s | 2 | 0..60 |
+| `PRIORITY_S` | the priority channel looked at every, s | 2 | 1..60 |
+| `BUSY_S` | a carrier open this long is left, s (0: never) | 60 | 0, 10..3600 |
+| `SKIP_S` | a busy carrier or an encrypted call skipped for, s | 60 | 5..3600 |
+
+A SET line with a name not listed or a number out of range is a bad line
+(the default stays). Firmware from before reads SET lines as bad lines
+too, and the CODE column not at all. The header line (it starts
+with FREQUENCY) is optional and skipped. At most 200 channels and 64 KB;
+a line longer than 160 characters is skipped. A line that is not right
+(a bad frequency, a cellular one, a mode not listed, a ninth group, a bad
+flag, a bad code, a bad SET) is skipped
+and counted: the page says how many (`8 ch, 5 groups, 1 bad`), and the
+radio's log names the first ones.
+
+### Groups and lockouts kept
+
+What you turn off or lock out on the radio is kept in the program's
+settings (`\IC-705\SETTINGS.BIN`, bytes 352..381), not in SCANNER.CSV:
+
+| | |
+|---|---|
+| groups | a bit for each of the 8 groups (on or off), with a check of the group names |
+| lockouts | a bit for each of the 200 channels (locked out or not, the file's own included, so UNLOCK is kept too), with a check of the whole list |
+
+At the next start each part is put back only if its check matches the
+list just read:
+
+- the same file: groups and lockouts as you left them;
+- a channel added, taken out or moved, or its frequency, mode, group,
+  PRIORITY or LOCKOUT changed: the lockouts made on the radio are
+  dropped and the file's LOCKOUT column stands; the groups stay as you
+  left them if their names are the same (a new NAME alone changes
+  nothing);
+- a group added, taken out or renamed: every group on again;
+- the memory channels (no file) work the same way.
+
+For a lockout that should last whatever you change, set LOCKOUT in the
+file.
+
+Why the settings and not the file: SCANNER.CSV is yours, written in an
+editor or spreadsheet with comments, quotes and your own layout; writing
+it back from the radio could lose some of that, or the whole file if the
+card is pulled in the middle. The settings are already written safely
+(two files in turn, each with a CRC, a few seconds after the last change)
+and need no new file. 30 bytes hold a bit for every channel and group;
+the checks (16 bits each) keep them from landing on a different list: an
+edit is taken as a new list, never as the old lockouts on the wrong
+channels. Settings files from before read these bytes as 0: nothing
+kept, the scanner as its file says. SET > SD Card's settings copy
+carries them too.
+
+### AUTO channels: the digital mode found on the air
+
+A channel whose MODE is `AUTO` (or `DIGITAL`) is for a frequency whose
+digital mode you do not know, or that carries more than one. When its
+squelch opens, the radio's own decoders are tried in turn, each for
+0.6 s from when the radio is in its mode: P25, DMR, NXDN (9600), NXDN-N
+(4800), YSF, D-STAR. The first whose frames it hears (P25 data units,
+DMR bursts, three NXDN SACCHs with a good CRC, YSF FICHs, a D-STAR call
+begun: a good header, or its data sync found again 21 frames on; none of
+these on noise or FM audio, `app/scanner_found.c`) is kept for the rest of
+the reception, and from then on it is the call display's as on any
+channel of that mode: the unit and talkgroup IDs (P25, DMR, NXDN), the
+code heard, VOICE / DATA / NO SYNC, ENCRYPTED: skipped (P25). The page
+shows `AUTO DMR` (the mode found), and the log the mode found.
+
+None of them in about 4 s (six tries): FM for the rest of the
+reception (analog, or a mode the radio does not decode), shown and
+logged as NO SYNC. The mode found is the first one tried at the next
+reception, so a channel heard before is found at once; after FM the
+next reception starts from the digital mode again. The cost: up to
+about 4 s of a call before its audio, and an analog channel marked AUTO
+is muted that long every time: give analog channels FM.
+
+Receive only: the search changes only the mode the receiver listens in,
+through the same call as every tune. Decoded are only what the radio
+decodes already, in the clear; an encrypted call is never decoded.
+Trunked systems are followed by the separate trunk-following modes below
+(P25 Phase 1/2, DMR Tier III, NXDN Type-C), not by conventional scanning.
+
+## The heard log
+
+Each reception is a line in `\SHACKBOX\LOGS\SCANLOG.CSV` (an older card's
+`\IC-705\SCANLOG.CSV` is left as it was: the log starts afresh), written a few seconds
+later. Past 64 KB the file becomes `SCANLOG1.CSV` (an older one deleted)
+and a new SCANLOG.CSV begins, so the log never takes more than about
+128 KB.
+
+    utc,uptime_s,frequency_mhz,mode,group,name,seconds,unit_id,to_id,to_group,encrypted,code,kind
+    2026-12-16T14:47:04Z,129,460.100000,P25,POLICE,"Police North",1,1234567,100,1,0,NAC 293,voice
+
+`utc` is empty without the GPS's time; `uptime_s` is the radio's seconds
+since it started; `unit_id`, `to_id`, `to_group` (1: a talkgroup) are
+empty when the decoder gave none; `encrypted` is 1 for a call the decoder
+flagged encrypted (never decoded); `code` the code heard (`NAC 293`,
+`CC 1 TS 2`, `RAN 5`) and `kind` `voice`, `data` or `nosync` on P25, DMR
+and NXDN channels (both empty otherwise). A log begun by firmware from
+before keeps its old header line: the new lines have the two columns
+more, at the end. The log may hold what you heard: treat
+it as private (release and setup tools never pack or overwrite
+SCANNER.CSV or the logs).
+
+## Memory
+
+The scanner's list, its state and the log's buffer (about 7.7 KB, of it
+about 440 bytes for the codes, the times and the decoder counters) come
+from the heap while it runs and are given back when it stops; a few
+hundred bytes stay in RAM (the page's labels and the reception being
+logged). The 2026-12-21 additions are about 3.8 KB of code and no .bss
+(the codes, times and kind 2.9 KB, AUTO 0.9 KB; RAM free 26,664 ->
+22,856 bytes with shackbox-modes 7a19fa386; the 32,768 floor is already
+missed by that library on this firmware before them).
+
+## Groups finished, digital codes (2026-12-21)
+
+What phase 1 left, built in this order (host tests only, not yet on a
+radio), receive only throughout:
+
+1. **The cellular block.** 824-849 and 869-894 MHz are never scanned,
+   whatever the receiver could do: a line of SCANNER.CSV there is skipped
+   (reason `cellular`), a memory channel there is left out of the list,
+   and the scan itself never tunes one (`scanner_hz_blocked()`, checked
+   where a channel is chosen and again before each tune). The IC-705
+   stops at 470 MHz today; this keeps the scanner safe on a build that
+   reaches further.
+2. **Times from the file.** `SET` lines in SCANNER.CSV set the dwell,
+   resume delay, priority period, busy-carrier time and skip time (the
+   ideas list's "scanner resume/priority/busy-skip times"); a bad value is
+   a bad line, counted like any other.
+3. **A code per digital channel.** A seventh column, CODE: the P25 NAC,
+   the DMR colour code (and timeslot), the NXDN RAN. A call whose code is
+   not the channel's is not stopped on (not logged, the channel left for
+   10 s): two users of one frequency told apart, as a code squelch.
+4. **What is on the channel.** The page shows the code heard (NAC, CC and
+   TS, RAN) and whether the signal is VOICE (a call the decoder follows),
+   DATA (the mode's frame sync, no voice call: a control channel or data)
+   or NO SYNC (a carrier without the mode's sync: analog, or another
+   mode). The heard log gains `code` and `kind` columns at the end.
+
+Not in this round (needs the decoders, not the scanner): P25 Phase 2, a
+CTCSS/DCS check on analog channels, decoding data content. No encrypted
+voice is ever decoded.
+
+## P25 Phase 1 trunk following (receive only)
+
+Conventional scanning steps through a list of fixed channels. A trunked
+system is different: calls move around a pool of frequencies, and a
+control channel carries the messages that say which. P25 Phase 1 trunk
+following (`src/app/p25_trunk.c`, `p25_trunk.h`) parks on the control
+channel, reads its trunking messages, and when a call the operator wants
+is granted it tunes to that voice frequency for the call and returns to
+the control channel afterwards.
+
+It is receive only. Nothing here keys, transmits or touches a transmit
+setting; it only says where to tune. Encrypted calls are shown and
+skipped, never decoded. **Every tune goes through `radio_can_tune`**, so a
+frequency the receiver cannot reach is skipped and counted, never tuned —
+in particular the US cellular blocks 824-849 and 869-894 MHz (47 CFR
+15.121), and, on a radio that cannot reach 700/800 MHz at all (the IC-705
+tops out near 470 MHz), the whole P25 800 MHz band. P25 on VHF high
+(150-174 MHz) and UHF (450-470 MHz) is in reach; the 800 MHz option's
+851.0-861.494 MHz window is reached only on a build that opens it, and the
+cellular blocks stay refused there too.
+
+### How it follows a call
+
+The decoding and following are done by the P25 trunk follower in
+shackbox-modes (`crates/p25trunk`, through `sbx_p25t_*` in
+`include/shackbox_p25t.h`): C4FM from the FM discriminator, frame sync,
+the network ID, and the trunking messages (TSBKs) — grants, grant
+updates, the identifier-update (IDEN_UP) blocks that turn a grant's
+channel number into a frequency, and the site-status messages. See that
+crate for the signal path; nothing is duplicated here.
+
+1. **Park and hunt.** `p25_trunk_start` asks the follower to tune the
+   first control channel; if it goes quiet the follower hunts the rest of
+   the list.
+2. **Grant.** A group voice grant names a talkgroup and a channel. The
+   channel is turned into a frequency with the IDEN_UP blocks heard on
+   the control channel.
+3. **Want?** The talkgroup is followed only if it is allowed (in the list
+   and not denied, or any talkgroup when UNLISTED is on). Higher priority
+   wins when two calls are granted at once.
+4. **Tune.** If `radio_can_tune` accepts the voice frequency, the radio
+   is tuned there (P25 mode) for the call; a refused frequency is skipped
+   and counted. A Phase 2 (TDMA) grant, an encrypted grant, or a channel
+   with no identifier yet is shown and not followed.
+5. **Return.** When the call ends (a terminator, or no voice for the
+   voice timeout) the radio returns to the control channel.
+
+One receiver, so while on a call no other grants are seen.
+
+### TRUNK.CSV
+
+The control channels and the talkgroup allow/deny list are the operator's
+own card file, read a piece at a time (`p25t_rd_*`), the same shape as
+SCANNER.CSV. No frequencies or talkgroups are shipped. A line:
+
+```
+# a comment; a header line is skipped as a bad line and counted
+CC,453.012500            a control channel (MHz, or Hz without a '.')
+TG,1001                  follow talkgroup 1001 (priority 0)
+TG,1002,5                ... with priority 5 (higher wins)
+TG,1003,DENY             never follow talkgroup 1003 (also LOCKOUT / NO)
+TG,1004,PRI,9            priority 9
+NAC,293                  only this NAC (hex 000..FFF; 0x293 too)
+UNLISTED,ON              follow talkgroups not in the list as well
+SET,HANG_MS,2500         timers: HANG_MS, VOICE_MS, CC_LOST_MS, DWELL_MS
+```
+
+A bad line is skipped and counted (the first few kept with their line and
+reason). A control channel in a cellular band or outside the receive
+ranges is refused and counted, never added. Timers are each held within a
+range (refused, not clamped).
+
+### What is built and what is not
+
+Built and host-tested (`src/tests/test_p25_trunk.c`, 91 checks): the
+TRUNK.CSV reader (control channels, the talkgroup allow/deny/priority
+list, NAC, UNLISTED and the timers; bad lines counted with their reasons;
+a cellular or out-of-range control channel refused; the list full; a
+too-long line), the follower driver's setup mapping into `sbx_p25t_*`,
+and the `radio_can_tune` tune gate (grant -> tune -> return, a refused
+frequency skipped and counted, hunting the control list, stop blocking
+tunes, the discriminator feed passed through). The follower itself
+(grant -> voice -> control from a synthetic TSBK stream made by our own
+encoder, an encrypted call left at once, an encrypted grant never tuned,
+the control channel lost and hunted) is tested end to end in
+`crates/p25trunk/tests/e2e.rs`.
+
+Not done (needs the radio build; left for the laptop): wiring the module
+into `APP.BIN` (the Makefile `APP_SRC`), a TRUNK.CSV path in `sd_paths`,
+the radio task feeding the discriminator and calling `p25_trunk_poll`, the
+SCAN page's trunk mode and its screen, a console command, and the
+settings. Nothing has run on a radio.
+
+## DMR Tier III and NXDN Type-C trunk following (receive only)
+
+The same park-and-follow idea for the two narrowband trunked families the
+radio can hear below 470 MHz. Receive only, clear calls only: nothing keys,
+encrypted calls are shown and skipped, every tune goes through
+`radio_can_tune` (cellular and out-of-range frequencies refused and counted).
+
+### What a control channel says, and the difference from P25
+
+- **DMR Tier III** control channel (TSCC): CSBKs carry the aloha, the site
+  broadcasts and the channel grants. The follower parks on the TSCC, and on a
+  group or private *voice* grant for a wanted talkgroup it tunes to the
+  payload channel (frequency **and timeslot**) for the call and returns.
+  Data grants are shown, not followed. A DMR grant carries no privacy bit, so
+  encryption is found on the payload channel's embedded Link Control
+  (`dmr_lc_privacy`): when it reports a protected call the follower leaves.
+- **NXDN Type-C** control channel: RCCH messages carry the site/service
+  broadcasts and the voice/data channel assignments (VCALL_ASSGN). NXDN is
+  single-slot FDMA, so there is no timeslot. A grant whose cipher field is set
+  is skipped, and the traffic channel's own encryption indicator also leaves
+  the call.
+- Unlike P25 Phase 1, neither family reliably carries a channel/frequency
+  relationship over the air, so the **band plan is the operator's file**
+  (`base + (channel - offset) * spacing`, plus an exact table for the odd
+  channels), not learned from the control channel.
+
+### The code
+
+The decoding and following are in shackbox-modes:
+
+- `crates/trunkfollow`: the shared receive-only follower (control-channel
+  list, wanted-talkgroup allow/deny/priority, grant -> voice -> control, the
+  blocked and receive ranges, the timers) and the channel-plan resolver.
+- `crates/dmrtrunk`: DMR Tier III CSBK decode (CRC, opcodes, the grant
+  layout) over that follower, through `sbx_dmrt_*` in `include/shackbox_dmrt.h`.
+- `crates/nxdntrunk`: NXDN Type-C RCCH decode over the same follower, through
+  `sbx_nxdnt_*` in `include/shackbox_nxdnt.h`.
+
+The firmware's existing DMR layer-2 (`src/modes/dmr_l2.*`: SYNC, Slot Type,
+BPTC(196,96)) and NXDN receive already turn a control-channel burst into the
+12-byte CSBK / 11-byte RCCH these crates read, so nothing is duplicated.
+
+### TRUNK.CSV (extended)
+
+The DMR/NXDN systems reuse the same card file as the P25 trunk follower, with
+a line that names the system kind and the band plan. Proposed (the reader is
+the laptop part, see below), on top of the P25 lines:
+
+```
+SYS,DMR                  the lines that follow are a DMR Tier III system
+SYS,NXDN                 ... or an NXDN Type-C system
+CC,453.012500            a control channel of the current system
+PLAN,451.000000,25000,1  band plan: base freq, spacing Hz, channel at base
+CHAN,5,460.000000        an exact channel->frequency entry (odd channels)
+TG,1001                  follow talkgroup 1001 (priority 0; DENY/PRI as P25)
+UNLISTED,ON              follow unlisted talkgroups too
+SET,HANG_MS,2500         the timers (HANG_MS/VOICE_MS/CC_LOST_MS/DWELL_MS/RECENT_MS)
+```
+
+### What is built and what is not
+
+Built and host-tested in shackbox-modes (no radio): the follower
+(`crates/trunkfollow/tests/follow.rs`, 18 checks, plus the plan, 6), the DMR
+CSBK decode and follower driver (`crates/dmrtrunk`, 8 + 8 + 6 checks, incl. a
+20k-message fuzz that never panics and never tunes a blocked frequency), the
+NXDN RCCH decode and driver (`crates/nxdntrunk`, 7 + 5 checks, incl. the same
+fuzz), and the C interface for both (`crates/shackbox-ffi/tests/trunk_ffi_e2e.rs`,
+a whole call through `sbx_dmrt_*` / `sbx_nxdnt_*`).
+
+Not done (needs the radio build; left for the laptop): the firmware modules
+that read the extended TRUNK.CSV and drive `sbx_dmrt_*` / `sbx_nxdnt_*` (like
+`p25_trunk.c` does for P25), feeding the decoded CSBK/RCCH from the DMR/NXDN
+receive and each `radio_can_tune` gate; the SCAN page's DMR/NXDN trunk mode
+and screen; a console command; and the settings. And two values must be seen
+on a real control channel: the DMR CSBK CRC mask (0xA5A5 vs 0x5A5A,
+`sbx_dmrt_set_crc_alt`) and the NXDN RCCH CRC convention; the grant field
+positions (DMR documented, NXDN modelled) must be confirmed against a real
+grant. Nothing has run on a radio.
+
+## The code
+
+| file | |
+|---|---|
+| `src/app/scanner.c` | the list file, the scan, the log line, the groups and lockouts kept (no card, no radio: host tests `src/tests/test_scanner.c`) |
+| `src/app/scanner_log.c` | the log appended and turned over (tested on a FAT16 image) |
+| `src/app/scanner_file.c` | the remote task: SCANNER.CSV read, the log written, the heap block |
+| `src/app/scanner_ui.c` | the page, the chip, the scan driven from the GUI task |
+| `src/tests/test_scanner_rx.c` | every path of scanner.c with tx_guard linked in: never a transmit request, every tune a receive mode, never cellular |
+| `src/app/p25_trunk.c` | P25 Phase 1 trunk following: the TRUNK.CSV reader and the follower driver (over `sbx_p25t_*`); every tune through `radio_can_tune`, never cellular, nothing keyed |
+| `src/tests/test_p25_trunk.c` | the TRUNK.CSV reader and the driver's tune gate (grant -> tune -> return, a refused frequency skipped and counted) with a scriptable follower stand-in |
+| `crates/p25trunk` (shackbox-modes) | the follower itself: C4FM, NID, TSBK grants, IDEN_UP, follow and hunt; `tests/e2e.rs` drives it from a synthetic TSBK stream (grant -> voice -> control, encrypted skipped, control lost) |

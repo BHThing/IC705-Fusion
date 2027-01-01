@@ -1,0 +1,25 @@
+# Fusion P1. Language selection, menu and card applications in a disposable simulator card.
+utc 2026-12-28 03:12:00
+pos 40 116
+zone 480
+radio 7072400 USB
+scope 1000 FIX
+wait 3000
+shot cn_main.png
+fit text
+
+# MENU, its two pages
+ui key MENU
+wait 300
+shot cn_menu.png
+fit text
+ui touch 287 247
+wait 300
+shot cn_menu2.png
+fit text
+
+# DIGITAL: its first page of tiles
+ui touch 331 180
+wait 300
+shot cn_digital.png
+fit text

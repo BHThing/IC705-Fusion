@@ -1,0 +1,144 @@
+# Cloud queue status — coordination note for the laptop
+
+Written from the chat session (not the laptop). Snapshot: 2026-12-22 ~14:45 ET.
+These are the cloud/* tasks fired today from chat, plus the merge-order caveats
+and the things I was unsure of. Read this before merging the new branches.
+
+## Fired 2026-12-22 ~13:56 ET (batch A, 7 tasks)
+
+- cloud/ram-find        — free >=8 KB static RAM (lend-on-open). firmware/.
+- cloud/test-fixes      — fix 3 broken test tools (test_update.c -DUPD_NO_LIB,
+                          sim link since 7faf19e49, test_dsp_boot.py L332). tests/sim/tools.
+- cloud/settings-bytes  — reconcile the byte-864 collisions; one byte map + an
+                          overlap test. settings.h comments / SETTINGS_MAP.md / one test.
+- cloud/web-auth        — web-audit M1 (console pw out of URL -> POST + cookie),
+                          M2 (TCI 40001 auth). firmware/src/wifi.
+- cloud/my-call         — one callsign; DV follows My Station until edited. firmware/.
+- cloud/p25-phase2      — RX-only P25 Phase 2 framing (no vocoder, no decrypt). library.
+- cloud/riscon-research — is RISCON Phase 1/2, in-band, encrypted. docs only.
+
+## Fired 2026-12-22 ~14:42 ET (batch B, 6 tasks)
+
+- cloud/ram-rec          — lend rec.c staging buffers (~65 KB) from heap, free on every
+                           exit path (the specific change ram-find identified). firmware/.
+- cloud/tinysa-tool      — tools/tinysa_log.py for the bench (harmonics/sideband dBc,
+                           overload guard). tools/ + docs. **DEADLINE: tomorrow evening**
+                           (Bruce's bench session).
+- cloud/p25-trunk-follow — P25 Phase 1 trunk FOLLOW loop in the scanner (park/grant/
+                           IDEN_UP/tune/return), all tunes via radio_can_tune. firmware/.
+- cloud/small-fixes      — 5 small bugs, one commit each (KEY SPEED range, FPGATEST.BIN
+                           recheck, tx-on clamp message, `bt found` name, KEYER double-tap).
+- cloud/heard-fetch      — wire crates/heardmap into the Wi-Fi fetch path + CLOCK layer. firmware/.
+- cloud/release-notes-refresh — bring v0.6.0-beta.0 notes / README / launch in line
+                           with master. docs/site text only.
+
+## DEPENDENCIES — merge these in order
+
+1. cloud/p25-trunk-2 (crates/p25 TSBK decode) BEFORE cloud/p25-trunk-follow (the scanner
+   follow loop builds on it). p25-trunk-follow was told to branch from cloud/p25-trunk-2
+   if crates/p25 isn't on master yet — check its doc for which base it used.
+2. cloud/heard-map (crates/heardmap parser) BEFORE cloud/heard-fetch (which wires it in).
+   heard-fetch was told to branch from cloud/heard-map if the crate isn't on master.
+3. cloud/ram-find (the audit/finding) BEFORE cloud/ram-rec (the actual buffer lending).
+   ram-rec has the buffer names embedded so it can run now, but land it after ram-find.
+
+## SETTINGS BYTES — single source of truth
+
+- cloud/settings-bytes is the AUTHORITY for the byte map. Several branches claim byte 864
+  (sharc-rx 864..869, hs-transcode 864 XCODE, freedv-app 864 fdv_mode, rx800-build 864).
+- cloud/my-call also takes a new settings byte for its "own call" flag. Let settings-bytes'
+  final map decide my-call's number, not the other way round.
+- Proposed merge order from settings-bytes: sharc-rx, hs-transcode, rx800, freedv — follow
+  its doc, and run its overlap test after each merge.
+
+## SHARED Wi-Fi HTTPS FETCH PATH — watch for collision
+
+- cloud/weather, cloud/propagation, cloud/pskreporter and cloud/heard-fetch all use the
+  same WEATHER-style HTTPS fetch plumbing. Keep it ONE thin shared layer; expect a conflict
+  in the Wi-Fi task at the int16 merge if two of them each added their own copy. heard-fetch
+  was told to build behind a stub if no shared path exists yet and say so.
+
+## FIRMWARE/ BRANCHES = SERIAL MERGE
+
+These all touch firmware/ and must merge one at a time with CI between:
+ram-find, web-auth, my-call, settings-bytes (batch A) + ram-rec, p25-trunk-follow,
+small-fixes, heard-fetch (batch B). settings-bytes and release-notes-refresh are
+low-conflict (comments/docs). riscon-research, p25-phase2, tinysa-tool are library/docs/tools
+(no firmware/ scanner collision).
+
+## THINGS I WAS UNSURE OF (for you to confirm on the laptop)
+
+- Whether crates/p25 (from p25-trunk-2) and crates/heardmap (from heard-map) are already on
+  master. I could not confirm master's state from chat. The two dependent tasks self-detect
+  and branch from the crate branch if needed — verify in their docs/cloud/*.md which base
+  they chose before merging.
+- p25-trunk-follow (Phase 1) and p25-phase2 (Phase 2) are different phases, both RX-only —
+  not duplicates. RISCON research should tell you which phase RI actually uses before leaning
+  on either.
+- tinysa-tool has the tomorrow-evening deadline for the bench; it's the one to check first.
+
+## Update ~14:52 ET — one duplicate caught, one narrowed task fired
+
+- A "cloud/hs-networks-research" task (research + build hotspot network framing for
+  P25 / NXDN / YSF-FCS / D-STAR DPlus+DCS) was proposed but NOT fired: it duplicates
+  cloud/hotspot-nets, which already built crates/hsnet (commit 2026-12-22 12:15) with
+  exactly those formats + link state machine, 33 unit + 4 integration tests passing.
+  **crates/hsnet on branch cloud/hotspot-nets is the build of record for these networks.**
+- Instead fired cloud/hs-provenance (DOCS ONLY, run 14:52 ET): a provenance/licence
+  audit of the formats already in crates/hsnet — for each network, cite the public
+  non-GPL source (URL, date, licence) and confirm it could have been built without
+  reading GPL source (Pi-Star/WPSD/the Gateways/OpenSpot are off-limits); flag any
+  format that can't be backed by a clean public source for Bruce to review. Plus the
+  open question: does P25's standardized network side (TIA-102.BAHA ISSI/CSSI) have a
+  usable public description, or is the hobby P25-reflector UDP format the only one.
+  It does NOT touch crates/hsnet or any code — docs/HS_NETWORKS.md + PROVENANCE.md only.
+- Net: 14 cloud tasks fired today total. hs-provenance's output tells you whether to
+  trust crates/hsnet's formats as clean before merging cloud/hotspot-nets.
+
+## Update ~14:55 ET — cloud/dv-directory fired (15th task)
+
+- cloud/dv-directory: a browsable DV-network directory (DVDIR.BIN) + picker for MENU > DV GW
+  and DR mode LINK + PC tool tools/dvdir_fetch.py. Library + PC tool first; firmware picker/
+  pages/web only if time (told to stub, not push half-working firmware).
+- NOT a duplicate of cloud/ids-pick: ids-pick is the per-CONTACT picker over IDS.BIN (who you
+  talk to, DMR/P25 IDs <-> callsigns); dv-directory is the NETWORK/SERVER directory (which
+  master/reflector/module to link). Different card files. dv-directory was told NOT to build a
+  second talk-group picker over IDS.BIN — keep the TG-name UI in one place.
+- Consistency with cloud/hotspot-nets: firmware links DExtra only for D-STAR, so DPlus REF and
+  DCS are greyed out "not supported yet" in the directory.
+- Shares the Wi-Fi HTTPS fetch path with weather/propagation/pskreporter/heard-fetch (on-radio
+  refresh, OFF by default) — same thin-shared-layer caveat.
+
+## Update ~15:11 ET — 3 more (18 total today); dv-directory re-sent but already running
+
+- cloud/lib-ram-diet (URGENT, may block release): the ARM static lib (.bss+.data of
+  libshackbox_modes) grew ~23 KB on today's master and pushed firmware below the 32768-byte
+  free floor. This is the LIBRARY side; cloud/ram-find + cloud/ram-rec are the firmware side
+  (rec.c ~65 KB). All three must land to clear the floor. lib-ram-diet CHANGES CRATE C
+  SIGNATURES (adds *_in caller-lent forms) — its doc will list which firmware callers the
+  laptop must move. Merge lib-ram-diet and move those callers before trusting the RAM line.
+- cloud/scanner-fixes: (a) AUTO sticks on "AUTO DV" on analog FM (NOAA 162.550) because
+  dstar_stats.syncs counts on FM voice/noise — require a real D-STAR sync before "found",
+  check the same false-found risk on the other AUTO modes; (b) SCANNER page bottom-line overlap.
+- cloud/nightly-checks: firmware/tools/ui_checks_new.py — extra receive-only UI self-test
+  checks for pages added since 12-20 (MONITOR/TPF "not yet", SCANNER/AUTO, call-sign follow,
+  web-login notes, 800 MHz OFF row, hotspot SETUP). Test says a forbidden command (tx/go/md/
+  fpga/put/restart) in the file fails the build.
+- NOTE: cloud/dv-directory appeared again in this batch but was already fired at 14:55 and is
+  running — not re-fired.
+
+## Update ~18:14 ET — merged the safe docs/tools to master (from chat)
+
+- MERGED TO MASTER (a33d9c39), build-safe, no firmware code touched:
+  - cloud/riscon-research  -> docs/RISCON.md
+  - cloud/nightly-checks   -> firmware/tools/ui_checks_new.py (+test), firmware/docs/NIGHTLY.md
+  Don't re-merge these two.
+- NOT merged — each conflicts ONLY on a shared docs file the laptop also edited for v0.6.0-beta.0
+  (trivial union-resolve on the laptop; the code/tool files themselves are clean):
+  - cloud/hs-provenance        conflict: docs/PROVENANCE.md
+  - cloud/release-notes-refresh conflict: README.md
+  - cloud/tinysa-tool           conflict: docs/PROVENANCE.md, docs/BENCH_TINYSA.md
+    (tools/tinysa_log.py + test are new/clean; needed for tomorrow's bench)
+- ALL firmware branches still for the laptop, in dependency order (RAM trio together:
+  lib-ram-diet moves crate C signatures -> move the firmware callers; settings-bytes owns
+  the 864+ numbering before my-call/others), with the ARM build + host tests after each.

@@ -1,0 +1,4848 @@
+# ShackBox operator's manual
+
+For owners of the Icom IC-705. This manual covers **ShackBox
+v1.0.0-rc.1 "First Contact", the first release candidate** (December 2026). It describes
+what that release does, in plain words, page by page. Where something is
+not finished, or has only been tried on a computer, it says so. What is new
+in this release is in [New in this release](#new-in-this-release), and what
+does not work yet is in [Known issues](#known-issues). The release notes
+are `docs/release/v1.0.0-rc.1.md` in the ShackBox repository.
+
+Almost every page is a **card app** (a file
+in `\IC-705\APPS`); see [Card apps](#card-apps-overview)
+for the list and [The newest card apps](#the-newest-card-apps)
+for the newest ones. **Every transmit feature is open in this release:** see [Turning transmit on](#turning-transmit-on-at-your-own-risk) before you use one. Anything marked as new in this release has only been tested on a computer and has not been tried on a radio.
+
+Examples use made-up call signs (N0CALL, K1ABC), made-up park and summit
+references and made-up frequencies. Nothing in this manual is anyone's real
+station, place or network.
+
+## Contents
+
+1. [About ShackBox](#1-about-shackbox)
+   ([New in this release](#new-in-this-release))
+2. [Safety first](#2-safety-first)
+3. [Installing and updating](#3-installing-and-updating)
+4. [The main screen and controls](#4-the-main-screen-and-controls)
+5. [The menus, page by page](#5-the-menus-page-by-page)
+6. [The SD card](#6-the-sd-card)
+7. [Troubleshooting, bug reports and FAQ](#7-troubleshooting-bug-reports-and-faq)
+   ([Known issues](#known-issues))
+8. [Glossary](#8-glossary)
+
+### What the status labels mean
+
+Every page and feature in this manual carries one of these labels. They say
+what has actually been done, not what is hoped.
+
+| Label | Meaning |
+|---|---|
+| **Tested on the radio** | Seen working on a real IC-705. For a receive page this means the page opens and runs with real signals or data; where its decoder has not yet been proven on real off-air signals, the text says so. "(earlier build)" means it ran on a radio in an earlier test build of December 2026. |
+| **Page checked on the radio** | The page opens on a real IC-705 and its keys answer, but the feature has not yet been used for real (a real import, a real contact, a real network). The text says what was checked. |
+| **PC-tested, radio check pending** | In this release and checked on a computer (host tests and the screen simulator), but not yet checked on a radio. Treat it as coming, not working. |
+| **Transmit: bench only** | Anything that can make the radio transmit. It is off until you turn transmit on, held to the Max TX Power ceiling (100 % on a new install; set 1 % for bench work), and must be checked into a dummy load on the bench before it goes near an antenna. No transmit feature is locked in this release, and most have never been measured on a radio: the text says so. |
+
+What has run on a radio in December 2026: basic receive and the S-meter,
+the SAT pass list, CLOCK, POTA, SCOUT (FT8 decodes on 80 m), FOX, ACARS,
+the FPGA choice (receive on both FPGAs), the KEYER's SEND into a dummy
+load, the transmit switch and the 1 % cap on the bench, joining Wi-Fi,
+updating over USB, and the screen self-test, which opens every page from
+the USB console (237 passed, 0 failed on the 2026-12-20 build; 257 passed,
+0 failed, 1 skipped on a 2026-12-22 build). On 2026-12-22 the POTA
+activator's new parts, the MEMORY > CHIRP panel and the hotspot's SETUP
+pages were also checked on the radio, as far as each page's text says.
+
+---
+
+## 1. About ShackBox
+
+ShackBox is free, hobby firmware for the IC-705 that adds digital modes,
+logging and listening pages to the radio itself, so you need no laptop in
+the field. It runs from the microSD card.
+
+**Where it comes from.** ShackBox is a fork of **Open705** by **va3bpf**
+(<https://github.com/va3bpf/Open705>), the open firmware for the IC-705.
+Open705 wrote the radio program, the drivers, the main screen, the boot
+hook and the digital voice modes. ShackBox adds its own pages and a library
+of decoders on top. Both are under the MIT licence. Some vocoder files in
+the program carry their own licence that forbids commercial use without
+their author's permission, so ShackBox may not be sold or used
+commercially. ShackBox is not made, supported or endorsed by Icom.
+
+**This is an open beta.** It is free, for beta testers who accept that
+things may not work, and who have made their backups first. Report what you find
+(see [Reporting a bug](#reporting-a-bug)).
+
+**Icom's firmware stays on the radio.** Installing ShackBox adds a small
+boot hook to the radio. After that:
+
+| At power-on | What starts |
+|---|---|
+| A short press of POWER, with a ShackBox card in the slot | ShackBox |
+| POWER held down for about half a second (0.5 s) at switch-on | Icom's stock firmware |
+| No card, or a card without ShackBox | Icom's stock firmware |
+
+ShackBox keeps its own settings on the card. It never writes the radio's
+flash memory or its EEPROMs (the chips holding your radio's calibration),
+except for the boot hook, which Icom's own updater installs once.
+
+**Your radio model.** Export radios (`705E140.dat`, Icom firmware 1.40) are
+the ones ShackBox has been installed on. Version 1.41 (`705E141.dat`) and
+Japanese radios (`705J140.dat`) can be prepared by the setup tool only as
+**untested**: they have never been installed on a radio with ShackBox.
+
+### New in this release
+
+v1.0.0-rc.1 "First Contact" is the first release candidate. This is what is
+new since v0.6.0-beta.3. "PC-tested" means tested on a computer only: it
+has not been tried on a radio in this build. Transmit is **OFF** until you
+turn it on once; then the radio remembers it.
+
+| What | State | In short |
+|---|---|---|
+| Card apps | PC-tested | 42 apps in `\IC-705\APPS`, each with its own icon. Copy the **whole card**, not only `APP.BIN` ([Card apps](#card-apps-overview)) |
+| One logbook, and LOG SEND | PC-tested | One log for every mode. LOG SEND signs it on the radio with your own certificate and sends it to LoTW, or writes the signed file to the card. Certificates sealed on the card, sending OFF until you switch it on ([Signing your log](#9-signing-your-log-for-the-arrl-logbook-works-with-lotw)) |
+| Awards, contest and Field Day | PC-tested | DXCC, WAS, VUCC, POTA and SOTA progress from your own log, and a contest page |
+| Hotspot, cross-mode and more networks | PC-tested | D-STAR (also XLX by address), DMR, YSF, M17, P25 and NXDN from the radio itself, one mode to another (XCODE), and scanning several modes. P25 reflectors: listen only. NXDN reflectors: who is talking, no sound ([DV GW](#dv-gw-hotspot)) |
+| Call alert | PC-tested | A note and a beep on any page when a digital voice call is for you |
+| Microphone equalizer | PC-tested | SET > Voice Modes > Mic EQ: Flat, Presence, Warm. Digital voice only; it only cuts, never boosts |
+| Memory channels | PC-tested | Shift, tone and width in each channel; CHIRP import and export |
+| Presets | PC-tested | Make, change and delete presets on the radio, and add the nearest repeaters ([PRESETS](#presets)) |
+| Maps and weather | PC-tested | An offline street map, also behind the APRS radar; the forecast outside the US too ([WEATHER](#weather)) |
+| JS8 inbox and relay | PC-tested | Messages kept for others; from the USB console only in this release |
+| Emergency page | PC-tested | Forms, precedence and a position page; its keys send nothing in this release ([EMERGENCY](#emergency)) |
+| Transmit protections | PC-tested | 5 W at most on the battery, less when hot, none when too hot or on a bad supply, and a time-out timer ([What else protects the transmitter](#what-else-protects-the-transmitter)) |
+| Online update | PC-tested | Signed updates over Wi-Fi with a way back ([Online update](#online-update-radio-check-pending)) |
+
+**Not in this release:** uploads to QRZ, eQSL, Club Log, HamQTH and Wavelog;
+call lookup at QRZ and HamQTH; AllStar and EchoLink (their tiles say so);
+following DMR and NXDN trunked systems; talking on P25 reflectors.
+
+### What the first betas brought
+
+From v0.5.0-beta.1 to v0.6.0-beta.0. "Works" means it ran on a radio;
+"beta" means it ran on a radio but needs more testing; "page checked" means
+the page opened and answered on a radio but the feature has not been used
+for real; "coming" meant it was in that release but only tested on a PC.
+
+| What | State | In short |
+|---|---|---|
+| Transmit switch and Max TX Power | Works (bench) | Checked into a dummy load: keying refused while OFF, OFF ends a transmission within a few milliseconds, the Max TX Power ceiling holds RF POWER ([Safety first](#2-safety-first)) |
+| Full power (10 W) | Beta | Bruce's decision for this release (2026-12-24): the 10 % hold is gone and Max TX Power starts at 100 %. Full-power runs on the bench into a dummy load (2026-12-23) reached 4-11 W by band; known open points are listed in [Bench results](#bench-results-for-this-release) |
+| Repeater duplex and Auto Repeater | Works (bench) | DUP-/DUP+ with the band's offset, set by itself from the US band plan; out-of-band inputs refused ([FM repeaters](#fm-repeaters-duplex-tones-split-and-busy-lockout)) |
+| dTX (XIT) and SPLIT | Works (bench) | Transmit offset and split, checked on the tinySA; RIT moves only the receiver |
+| DSB transmit | Works (bench) | Both sidebands equal, carrier 51 dB down, refused near a band edge ([DSB and ISB](#dsb-and-isb-receive)) |
+| FM pre-emphasis and mic high-pass | Works (bench) | 750 us pre-emphasis; occupied width 16.5 kHz at full clip |
+| CTCSS / DCS encode, tone squelch, 1750 Hz burst, tone scan | Beta | Built and host-tested; on the bench the 100 Hz tone was seen on the carrier, but a radio decoding it has not been tried yet |
+| Busy channel lockout, VOX, D-STAR TX message | Beta | Built and host-tested; bench check with a second radio and a microphone still to do |
+| FPGA choice (SET > Function > FPGA) | Works (receive) | Stock's or ShackBox's own FPGA (shown as Open705) for the next start. Ours, `FPGATEST.BIN`, is built from VA3BPF's Open705 design with our fixes; it is the default when the file is on the card. VA3BPF's original is on the card as a spare, `FPGA\VA3BPF.BIN`, for comparison. The release's own file transmits without a question; any other `FPGATEST.BIN` is refused unless allowed |
+| KEYER | Beta | SEND has keyed CW into a dummy load on the radio. SEND at 6 to 48 WPM and the refusal reason on the page: fixed, radio check pending ([KEYER](#keyer)) |
+| PTT Lock | Beta | OFF at every start now. Transmit OFF still holds the microphone back |
+| Start-up and page fixes | Works | The DSP and 2 m / 70 cm receive start after a full power-off; AIS and NAVTEX no longer restart the radio's software; APRS's return key goes back to DIGITAL; the AF knob works on the MENU and SET pages; big program files stream to the card over USB; a bare `tx` on the USB console no longer restarts the radio's software |
+| USB console `fpga stock` | Works | Refused at once, with a pointer to SET > Function > FPGA and a restart (it used to freeze the receiver). Checked on the radio 2026-12-22 |
+| POTA two-fers, P2P, park names | Tested on the radio | Two-fer, park names line, P2P, and LOG (counted, written, dupe marked) on the radio 2026-12-22. SPOT: not yet ([POTA](#pota)) |
+| MEMORY > CHIRP import | Tested on the radio | A made-up 4-channel file imported and written on the radio 2026-12-22. A file from a real CHIRP: not yet ([MEMORY > CHIRP](#memory--chirp)) |
+| Hotspot (MENU 2 > DV GW) | Page checked | SETUP's network and RF pages open, RF TX and RELAY off until you turn them on. No network linked from a radio yet ([DV GW](#dv-gw-hotspot)) |
+| Scanner groups, codes, AUTO, cellular block | Coming | `SCANNER.CSV` groups and times, a CODE column, AUTO channels. Receive only ([SCAN > SCANNER](#scan--scanner)) |
+| Morse trainer (DIGITAL > MORSE) | Coming | Generator, echo trainer, Koch lessons, a game and a BOOK view. Speaker only, never keys ([MORSE](#morse)) |
+| PRESETS page | Simulator-tested | One touch sets frequency, mode and filter and opens that page; edit the list on the radio (NEW/EDIT/DELETE, nearest repeaters); it never touches transmit or power ([PRESETS](#presets)) |
+| WEATHER | Coming | Fetches over Wi-Fi while it is open; not yet checked on a radio ([WEATHER](#weather)) |
+| PSKReporter spotting | Coming | OFF by default. Reports what your decoders hear to the public PSKReporter map, over Wi-Fi ([PSKReporter](#pskreporter)) |
+| Holiday Morse greeting | Coming | On 24 and 25 December (local date), "HAPPY HOLIDAYS DE" and your call in Morse at switch-on, through the speaker only. It never keys the radio |
+| Transmit band plans by country | Coming | US, Japan, UK, EU and a narrowest plan, picked from the radio's own code ([Band and legal notes](#band-and-legal-notes)) |
+| MULTI: MONITOR and TPF | Yes | MONITOR sets the transmit monitor level (heard while transmitting); RTTY's TPF is the twin-peak filter. Both live (`dsp/mon.c`, `dsp/tpf.c`) |
+| Web PTT | Coming | Not yet tried on a radio; leave it OFF ([Web PTT](#web-ptt)) |
+| 4 m (70 MHz) | Coming | UK plan only, locked until bench-checked |
+| Network Terminal mode (DV GW > TERM) | Coming | Talk to a linked D-STAR, DMR, YSF or M17 network on the radio's own microphone; the radio never keys on the air. TERM on, Transmit ON, a 3-minute talk limit ([Network Terminal mode](#network-terminal-mode)) |
+| NET VOICE (MENU > DIGITAL > NET VOICE) | PC-tested | One place to pick a voice network and room, listen, and see who is talking; saved rooms on the card. A front door over DV GW and Network Terminal; no network of its own, no transmit key ([NET VOICE](#net-voice)) |
+| Phone keyboard (`/kbd`) | Coming | Type into the field open on the radio from a phone or computer on the same Wi-Fi. Not yet tried from a phone ([Phone keyboard](#phone-keyboard)) |
+| Bluetooth SEARCH and PAIR | Beta | Find and pair a new device from ShackBox. On a radio a keyboard was found and paired (the module cannot connect to it: use the phone keyboard); a new headset not yet tried ([SET > Bluetooth Set](#set--bluetooth-set)) |
+| Wi-Fi console password | Coming | The web pages and the network console (port 7050) stay closed until `CONSOLE_PASSWORD` is set; `md` works over USB only ([Console password](#console-password)) |
+| FreeDV | Beta, receive | Its own app, MENU 2 > DIGITAL > FREEDV (`APPS\FREEDV.BIN`): 700D, 700E, 1600. On the radio it starts, runs and comes back; no signal decoded off the air yet. Transmit is open but not checked on a radio |
+
+---
+
+## 2. Safety first
+
+> **Nothing transmits until you turn transmit on.** Transmit is
+> **OFF** until you turn it on yourself, on the radio; then it stays as you
+> left it. When you turn it on, the radio can send its full 10 W: check each new feature into a dummy
+> load first.
+
+### The transmit switch: SET > Function > Transmit
+
+- **Transmit** is the master switch. It is **OFF** on a new
+  install, after a settings reset, after an update from an older version,
+  and when one of the two settings files on the card is damaged or missing,
+  or there is no card. Only
+  you can turn it ON, on the radio itself: MENU > SET > Function >
+  Transmit, touch the row so it reads ON. From then on the radio remembers
+  it, ON or OFF, over a power-off and a restart. Max TX Power is kept too.
+  The setting is on the SD card: move the card to another IC-705 with
+  ShackBox and it is ON there too. That radio still waits for a touch, or
+  its own PTT or key. Turn Transmit OFF before you lend or swap a card.
+- **Nothing starts to transmit by itself after a power-on**, whatever you
+  left ON. Until you have touched a key, the screen or a dial, only the
+  microphone's PTT, a Bluetooth PTT and the key work. Everything automatic
+  or remote (FT8 and the other digital modes, beacons, the digipeater, the
+  BBS, the hotspot, Web PTT, PC TX, VOX, the USB console) is refused
+  ("no operator: touch a key"), and each must be started again by hand.
+- **A PTT, a microphone key or a Morse key held while the radio starts**
+  keys nothing: let go and press again.
+- While it is OFF, nothing keys the radio: not the microphone's PTT, not a
+  Bluetooth headset's PTT, not the web page, not FT8, CW, RTTY or any other
+  feature. The screen says "transmit is off (SET > Function)" instead.
+- Turning it OFF during a transmission ends the transmission.
+- The switch is checked inside the transmit code itself, not only in the
+  menu, so no page can get around it. Nothing you import or a PC sends
+  (CHIRP files, CI-V, the web page) can turn it on.
+
+### Max transmit power: SET > Function > Max TX Power (DC)
+
+- A ceiling, in percent, that no feature and no knob can go above, RF
+  POWER included; only the SWR sweep has its own (below).
+- It starts at **100 %** (full power, the radio's 10 W) on a new install
+  or after a settings reset (Bruce's decision, 2026-12-24). A value you set
+  before is kept: if you had 1 % from an earlier beta, step it up yourself.
+- Touch the row to step it: 1, 2, 5, 10, 25, 50, 100 % and round again.
+  For a first test on the bench, set 1 %: just enough for an SDR to hear
+  the signal and check it.
+- Earlier betas held every transmission to 10 %; this release does not.
+  Power by band is not yet exact (see
+  [Bench results](#bench-results-for-this-release)): the radio's Po meter
+  reads high at low power, 160 m gives a little over 10 W, 80 m and 12 m
+  give less.
+- **RF POWER** (MULTI) stays as you set it when you unplug the DC: while the
+  radio sends less, the popup says so beside it ("50% max").
+- **The SWR sweep** uses its own 5 %, whatever these two rows say, a lower
+  1 % too. The heat, supply voltage and SWR protections below hold for it
+  as for everything else.
+- **Max TX Power (Batt)**, the row below, is the same for when the radio is
+  not on external DC: 1, 2, 5, 10, 25, 50 %. 50 % is 5 W and the most there
+  is on the battery. The lower of the two rows holds there. While something
+  holds the power lower than a row says, the row shows it: `100% (50% max)`.
+- Keep your bench SDR far enough away, or attenuated, that its front end is
+  not overloaded.
+
+### PTT Lock: SET > Function > PTT Lock
+
+While PTT Lock is on, the microphone, Bluetooth PTT and the key jack
+(BK-IN, the paddle) key nothing. It is
+never saved: it is **OFF at every start**, and Transmit OFF and Max TX
+Power still hold the microphone back. If it reads ON, turn it off at SET >
+Function > PTT Lock when you mean to transmit with the microphone.
+
+### VOX: the VOX key
+
+**Status: built and tested on a computer (2026-12-23), in this release;
+not yet tried with a microphone on the bench.** VOX keys the radio when you talk into the hand microphone,
+and lets go when you stop. It needs ShackBox's own DSP program
+(DSPPROG.BIN), which measures the microphone and the speaker for it.
+
+- Press **VOX** to turn it on or off. It turns on only with Transmit ON,
+  in LSB, USB, AM or FM, and not while a data page (FT8, RTTY, ...) is
+  sending; otherwise the screen says why ("VOX: voice modes only").
+- While it is on, **VOX** shows in amber on the status bar, after the
+  battery and power icons.
+- It is **OFF at every start** and never saved on. It also turns itself
+  off, and the screen says why, when: Transmit is turned OFF; you change to
+  a mode VOX may not key in; a transmission is refused; a transmission is
+  cut (the time-out timer, the SWR trip, the PA protection and the rest);
+  or the DSP stops sending its levels for a quarter of a second. Turn it
+  on again when you mean to.
+- The time-out timer (SET > Function > Time-Out Timer) ends a VOX
+  transmission as it ends a held PTT. PTT Lock holds VOX back too. Max TX
+  Power holds it to the same ceiling as everything else.
+- **SET > Function > VOX Gain** (0..100 %, default 50): how quiet your
+  voice may be and still key. Each press steps 10 %. At 50 % the microphone
+  must reach about -30 dB of full scale.
+- **SET > Function > Anti VOX** (0..100 %, default 50): keeps the
+  speaker's sound from keying the radio. Your voice must be this much
+  louder at the microphone than the speaker's sound; 0 % turns it off.
+- **SET > Function > VOX Delay** (0.0..2.0 s, default 0.2): how long a
+  pause may be before the transmission ends.
+
+These levels have not been set against a real microphone yet: check on the
+bench (dummy load, 1 %) that normal speech keys it, that the room's noise
+and the speaker do not, and that it lets go after the delay.
+
+### TX Delay, for an external amplifier: SET > Function > TX Delay
+
+**Status: built and tested on a computer only. Do not connect an amplifier
+yet:** we have not proven which of the radio's transmit lines the SEND socket
+follows, so check it on an oscilloscope first (into a dummy load, without
+the amplifier): the socket must switch before the RF starts, and the RF must
+stop before it switches back.
+
+An amplifier's relay needs time to switch over. If RF reaches it before,
+its contacts burn. TX Delay makes the radio switch its transmit lines first
+and wait 10, 15, 20, 25 or 30 ms before it sends anything. There is a row for
+each of **HF, 50, 70, 144 and 430** MHz; the band you transmit on decides.
+They are all **OFF** on a new install. Touch a row to step it.
+
+- Everything starts later by that time. The CW keyer, the digital voice
+  modes, FT8 and the others start after it, and nothing of theirs is cut
+  off. In voice, begin to speak a moment after you press the PTT, as always.
+- **With a straight key, or the dash side of a bug, the first dot or dash is
+  cut short by the delay**, each time the radio goes to transmit: there your
+  hand sets the length. Hold the first one longer, or set a longer BK-IN
+  delay so that the radio stays in transmit between words.
+- With BK-IN, each time the radio goes back to transmit there is a new
+  delay before the first dot or dash.
+- The delay counts as transmitting for the time-out timer: no transmission
+  gets longer.
+- Going back to beta.4 or before: put every TX Delay row to OFF first. With
+  one on, the older version cannot read the settings and starts with its
+  own defaults, Transmit OFF.
+
+### What else protects the transmitter
+
+These hold for every transmission, whatever page started it:
+
+- **SWR trip.** Over 3:1 the drive folds back to minimum for the rest of
+  the transmission; over 5:1 the transmitter is cut and stays off
+  (latched) until you clear it at SET > Function > TX Protection.
+- **Heat.** The final amplifier (PA) has a temperature sensor. Hot, the
+  power goes to minimum. Too hot, or the sensor broken, or not read for 5
+  seconds, transmit goes off: "PA temperature", "PA temperature sensor" or
+  "PA temperature not read". It comes back by itself once the amplifier has
+  cooled well down or is read again; TX Protection cannot clear it. MENU >
+  METER shows the reading as TEMP. It is the sensor's own number, not
+  degrees: about 90 when cool. The marks are at 531 (minimum power) and 598
+  (off), and it must fall under 371 to be free again. A radio that is still
+  warm (371 or more) when it starts, or when you open or leave a card app,
+  sends at minimum power until it is under 371.
+- **Battery or external DC.** 10 W only on external DC. On the battery, on
+  USB power, or when the radio cannot tell, 5 W at most. Pull the DC plug
+  while you transmit and the power drops at once; plug it in and the full
+  power is back at your next transmission.
+- **Low supply voltage.** As on the stock radio, the power goes down as the
+  voltage under load falls: full power needs about 13 V, near 12 V you get
+  about 8 W or less, and when it is too low the radio does not transmit ("supply
+  voltage too low"). A battery so flat that it gives way three times in one
+  transmission ends it. The exact voltages are set in each radio at the
+  factory; the USB console's `tx st` shows yours.
+- **High supply voltage.** From 15.9 V the radio does not transmit ("supply
+  voltage too high"), and a transmission ends after about a third of a
+  second. It comes back by itself under 15.5 V. This protects against a wrong
+  or faulty supply only while the radio still works: never connect more than
+  the 13.8 V DC (15.9 V at most) the radio is made for. Not yet checked
+  against a voltmeter on the radio.
+- **PA protection** (from Open705): too much reflected power or PA current
+  folds the drive back, or ends the transmission.
+- **Time-out timer.** 3 minutes by default (1 to 30 minutes at SET >
+  Function > Time-Out Timer; it cannot be turned off). After it has ended a
+  transmission, let go of the PTT for a second before you press it again. A
+  PTT pressed again within a second of letting go goes on with the same
+  time, also when VOX or the key sent in between; the pauses of CW and VOX
+  do not add up.
+- **Watchdogs.** If the radio's task stops while keyed, the transmitter is
+  turned off within about 0.4 s. Automatic sources (FT8, the keyer, RTTY,
+  the web page) have their own limits on key-down time and on how many
+  times they may key without you touching the radio.
+- **Band plan.** Transmit is refused unless the signal lies inside an
+  amateur band the IC-705 can use (SET > Function > TX Band Plan). Between
+  200 and 400 MHz the radio receives only. Which plan applies depends on
+  the radio (see [Band and legal notes](#band-and-legal-notes)).
+- **Receive-only pages.** While pages such as POCSAG, AIS, dPMR or ISB
+  receive are open, every keying is refused ("TX refused: a receive-only
+  page is open", or "mode is receive only (ISB)"). DSB transmits DSB, voice
+  only ("DSB: voice only (data in SSB)" for the data modes).
+- **Another FPGA design than this release's.** Stock's FPGA and the
+  release's own `FPGATEST.BIN` (known by its SHA-256) transmit. On any
+  other `FPGATEST.BIN` the status bar says TEST FPGA and every keying is
+  refused. (SET > Function > TX on Test FPGA can allow it until the next
+  start, for a bench test into a dummy load only. Never on the air.)
+
+### Bench first
+
+Anything new goes on the air only after you have checked it on the bench:
+low power (Max TX Power 1 %), a **dummy load**, and an SDR or analyser
+watching the signal's deviation, bandwidth and spurs. If you do transmit,
+you are the control operator and responsible for a clean, legal signal (in
+the US, FCC Part 97).
+
+### Bench results for this release
+
+Measured on the developer's IC-705 with a 50 dB attenuator as the load and
+a tinySA Ultra (December 23-24, 2026), on ShackBox's fixed2 FPGA unless
+noted. "Pass" means it did what this manual says.
+
+**Morning of December 24 (1 %, about 0.25 W):**
+
+| Check | Result |
+|---|---|
+| Duplex, 146.940 FM with Auto Repeater | Pass: transmitted on 146.340 (DUP- 600 kHz), receiver back on 146.940 |
+| Duplex out of band, 147.990 DUP+ | Pass: refused ("TX 148.590000 MHz outside the band plan"), no RF |
+| 70 cm duplex, 444.100 | Pass: transmitted on 449.100 (DUP+ 5 MHz) |
+| Synthesizer timing on duplex | Pass: no "LO not on in time" refusal |
+| CTCSS 100.0 Hz encode | Tone present (the carrier spread as expected); the lines are too close for the tinySA to resolve. A radio decoding it: not yet |
+| DSB, 14.200, 1 kHz tone | Pass: both sidebands -41.5 dBm (equal), carrier 51.5 dB down; refused at 14.348 (the upper side would pass the band edge) |
+| FM pre-emphasis, 146.520 | Pass: 2600 Hz full-scale clip 16.5 kHz wide at -26 dB (17.5 kHz before) |
+| dTX +1.00 kHz, 14.200 USB | Pass: transmitted on 14.201 |
+| SPLIT, dial 14.200, split 14.210 | Pass: transmitted on 14.210 |
+| RIT +1.00 kHz alone | Pass: transmitted on 14.200 (RIT moves only the receiver) |
+| D-STAR voice with a real AMBE chip (no RF) | Pass for receive: a real radio's D-STAR plays at the right level; ShackBox's D-STAR plays 3-4 dB loud on a real radio |
+
+**Not yet checked on the bench:** DCS, tone squelch with a second radio,
+the 1750 Hz burst, tone scan, busy lockout, VOX with a microphone, the
+D-STAR TX message on a D-STAR receiver.
+
+**Evening of December 23 (1 % on every band, then full power):** transmit
+on every band from 160 m to 70 cm keyed and ended on time, SWR 1.0 into the
+load, harmonics within limits at 1 %. Full power by band (the true output,
+from the tinySA and the measured attenuator loss, on a 12 V supply):
+
+| Band | Power at Max TX Power 100 % |
+|---|---|
+| 160 m | 11.1 W (a little over 10 W) |
+| 80 m | 5.5 W |
+| 40 m, 30 m | 7.6 W |
+| 20 m, 17 m | 6.7 W |
+| 15 m, 10 m | 7.5 W |
+| 12 m | 4.2 W |
+| 6 m | 7.4 W |
+| 2 m | 6.4 W |
+
+The radio is rated 10 W at 13.8 V, and the tinySA reads within about 2 dB
+at these levels, so these are approximate. Open: the radio's Po meter reads
+about twice the true power at low power; 160 m runs a little over 10 W;
+80 m and 12 m run low; the 70 cm second harmonic (-52 dBc) is to be
+measured again on a UHF-rated load. A calibration session follows.
+
+### Turning transmit on (at your own risk)
+
+> **Read this first.** ShackBox is beta test firmware. It is provided as
+> is, with no warranty (MIT licence). **You transmit at your own risk.**
+> You need an amateur licence, and you must keep to your country's bands
+> and power limits. You are the control operator and responsible for your
+> signal. This release allows full power (10 W). Power by band is not yet
+> calibrated: see [Bench results](#bench-results-for-this-release).
+
+**Before you go on the air**
+
+- Transmit first into a **dummy load**, at the lowest power: set Max TX
+  Power to 1 % (it starts at 100 % on a new install).
+- Watch the signal with an SDR or a spectrum analyser: deviation,
+  bandwidth and spurs. Keep it attenuated, or far enough away, that its
+  front end is not overloaded.
+- Never leave the radio transmitting unattended.
+
+**How to turn it on**
+
+1. MENU > SET > Function > **Transmit**: touch the row so it reads ON.
+2. SET > Function > **PTT Lock** is OFF at every start. If it reads ON,
+   touch it to OFF to use the microphone's or a Bluetooth headset's PTT.
+3. SET > Function > **Max TX Power** starts at 100 % (full power) on a
+   new install; a value you saved before is kept. It is a ceiling for
+   every feature and for the RF POWER knob. Touch the row to step it: 1,
+   2, 5, 10, 25, 50, 100 %, then round to 1 % again.
+4. **The FPGA**: stock's and this release's Open705 design both transmit.
+   Only with another `FPGATEST.BIN` (the status bar says TEST FPGA) is
+   transmit refused. (SET > Function > **TX on Test FPGA** can allow it
+   until the next start, with a confirm, for a dummy-load test only.)
+
+Transmit stays ON, over a power-off too, until you turn it OFF. Turn it OFF
+when you leave the radio to others, or when you are done. Max TX Power is
+kept. (Turned ON from the USB console's `ui touch`, with no hand on the
+radio, it is OFF again at the next start.)
+
+> **All transmit features are open in this release.** Earlier betas kept
+> many of them locked whatever the switch said: FT8 and the other digital
+> modes' transmit, the BBS, the APRS beacon and digipeater, the SWR sweep,
+> DTMF SEND, SSTV send, VOICE MEM's SEND, Web PTT, PC TX, FreeDV and the
+> hotspot's RF transmit. Now **Transmit ON is enough** for them, up to Max
+> TX Power, which starts at 100 %. **Most have never been measured on a
+> radio.** Try each one first at 1 % into a dummy load, and watch it on an
+> analyser. Features that send by themselves (beacons, digipeater, BBS,
+> D-STAR auto reply, hotspot RF TX) stay off until you turn them on.
+
+Still refused, always: outside the band plan, on 4 m (70 MHz), after an
+SWR trip, and on another FPGA design than the release's unless you allow it. Sending PICTUREs is
+not built.
+
+To shut one again until the next start, use the USB console, for example
+`gen_tx lock ft8`, `hotspot lock` or `netterm lock`.
+
+What has been checked on the bench (into a dummy load, December 2026):
+keying is refused while Transmit is OFF; turning it OFF during a
+transmission ends it within a few milliseconds; the Max TX Power ceiling
+holds RF POWER; transmissions end on time; the KEYER's SEND keyed CW; and
+the signal itself on a tinySA (see
+[Bench results](#bench-results-for-this-release)).
+
+**What still protects you while it is ON**
+
+- **Band plan:** keying is refused outside an amateur band the IC-705 can
+  use (SET > Function > TX Band Plan). See
+  [Band and legal notes](#band-and-legal-notes) for radios outside the US.
+- **SWR trip:** over 3:1 the drive folds back to minimum for the rest of
+  the transmission; over 5:1 the transmitter is cut and stays off until
+  you let go of the PTT and clear it at SET > Function > TX Protection.
+- **PA protection** (Open705's): reflected power over 1 W folds the drive
+  back (over 2 W it is halved at once); PA current over 2.6 A folds it
+  back, over 3.2 A ends the transmission.
+- **Time-out timer:** 3 minutes by default (1 to 30 minutes at SET >
+  Function > Time-Out Timer).
+- **Heartbeat:** if the radio's task stops while keyed, the transmitter
+  is off within about 0.4 s.
+- **Automatic sources** (FT8, the CW keyer, RTTY, the web page's PTT)
+  have their own limits on key-down time, tries and key-ups an hour. A
+  time limit with no touch on the radio is OFF unless you set one (SET >
+  Function > Auto TX minutes)
+  (`firmware/docs/TX_WATCHDOG.md`).
+- When a keying is refused, the screen says why: for example "transmit is
+  off (SET > Function)", "PTT Lock is on", "high SWR (latched)", "outside
+  the amateur band" or "test FPGA, not allowed yet".
+
+**Turning it off again**
+
+SET > Function > Transmit: touch the row so it reads OFF. Turning it off
+during a transmission ends the transmission. For bench work, step Max TX
+Power round to 1 % again.
+
+If anything looks wrong (the power, spurs, a refusal you did not expect,
+a transmission that did not stop), turn Transmit OFF and report it with
+the **Beta bug report** form:
+<https://github.com/bwattendorf/ShackBox/issues/new?template=beta-bug.yml>.
+
+### Band and legal notes
+
+- **Transmit band plans by country.** ShackBox has five transmit plans:
+  **US**, **Japan**, **UK**, **EU (CEPT)** and **Narrowest** (only what
+  the US, UK and EU plans all allow). At start it reads the radio's own
+  destination code. A Japanese (J) radio gets Japan's plan, locked. An
+  export (E) radio whose code is known gets that country's plan; so far
+  only a US radio's code is known. **Any other radio gets the Narrowest
+  plan.** A radio whose region cannot be read at all transmits nothing.
+  SET > Function > TX Band Plan shows the plan in force; a touch moves to
+  a narrower one. A wider plan can be chosen only from the USB console,
+  with Transmit OFF (`tx region us`, `uk`, `eu` or `jp`). Whatever the
+  plan, **keep to your own licence**: the plans do not know your licence
+  class. The plan you choose is kept for the next start. Status:
+  PC-tested, radio check pending.
+  **Own a European, UK or other non-US IC-705?** Help it get its own plan:
+  run `python ic705_update.py --cmd region` (firmware/tools) with the
+  radio on USB (it only reads) and send the "sub-CPU" and "EEPROM code"
+  lines with GitHub's "Region code" issue form. Do not send the "EEPROM
+  tag" line or your serial number. Maintainers turn the two lines into a
+  table entry with `tools/region_code_line.py`.
+- **4 m (70 MHz).** In the UK plan only, and locked until it has been
+  checked on the bench ("4 m: not bench-checked yet").
+- **Online services send data about you.** PSKReporter spotting sends
+  your call and a 4-character grid square to a public website, but only
+  if you turn it ON (it starts OFF; see [PSKReporter](#pskreporter)). The
+  WEATHER app, while it is open with Wi-Fi joined, sends your position to
+  the US National Weather Service.
+- **Automatic control (BBS, digipeater).** A packet mailbox that answers
+  calls unattended runs under automatic control (FCC 97.221 in the US),
+  which is allowed only on certain bands and sub-bands. ShackBox's BBS answers only after you turn it on and Transmit is ON, and it refuses any frequency outside its band list, which by default allows 6 m and up
+  only. The ShackBox library's `docs/PART97.md` is a programmer's reading
+  of the rule, not legal advice: read the rule yourself.
+- **Scanner and airband listening.** Laws on listening differ by country
+  and by US state. Some states restrict scanners in vehicles (often with an
+  amateur licence exemption); some countries forbid listening to public
+  safety radio, or passing on what you hear. **Listening to ACARS
+  (aircraft data) is an offence in the UK and in Germany without
+  authority**, and Japan forbids divulging or using what is heard. Paging
+  (POCSAG) other than amateur paging is restricted in many countries. You
+  are responsible for how you use these pages.
+- **US cellular frequencies.** Any receive range that is ever opened beyond
+  the radio's bands must block the US cellular segments (824-849 and
+  869-894 MHz). This release receives about 30-200 MHz and 400-470 MHz above
+  HF; it does not reach 700/800 MHz at all.
+- **Encrypted traffic is never decrypted.** The scanner shows "ENCRYPTED:
+  skipped" and moves on. A DMR call can be heard as noise until it has said
+  that it is encrypted (see "DMR networks").
+- **DTMF home control is not secure.** DTMF digits go over the air in the
+  clear: never use the HOME page for locks, doors, alarms or anything that
+  must stay safe.
+
+---
+
+## 3. Installing and updating
+
+This chapter is a short version of the full guide, `docs/INSTALL.md` in the
+ShackBox repository. Read that guide once before you start.
+
+### What you need
+
+- An IC-705 with a full battery or a steady DC supply.
+- A **microSD card of 32 GB or less, formatted FAT32.** Cards over 32 GB
+  usually come as exFAT, which the radio cannot boot from. The simplest way
+  is to format the card in the radio under Icom's firmware: MENU > SET >
+  SD Card > Format (this erases the card).
+- A computer with **Python 3.8 or newer** from
+  <https://www.python.org/downloads/> (for `shackbox-setup` and the update
+  tool; on Windows tick "Add python.exe to PATH"), or Chrome or Edge for
+  the web installer.
+- **Icom's official firmware package** for your radio, downloaded from
+  Icom: `705E140.dat` (1.40). Check your radio's version under Icom's
+  firmware: MENU > SET > Others > Information > Version.
+- The ShackBox card files: the v0.6.0-beta.0 release zip (or the web
+  installer, below).
+
+**Check what you downloaded.** The Downloads section of
+<https://shackbox.app/#get> gives the SHA-256 of the zip and of each
+Windows tool, and `SHA256SUMS.txt` in the zip lists every file. Compare:
+
+- Windows, Command Prompt: `certutil -hashfile ShackBox-VERSION.zip SHA256`
+- Windows, PowerShell: `Get-FileHash ShackBox-VERSION.zip -Algorithm SHA256`
+- macOS: `shasum -a 256 ShackBox-VERSION.zip`; Linux: `sha256sum ShackBox-VERSION.zip`
+
+If they differ, download it again.
+
+### Back up first
+
+Do this before anything else (`docs/BACKUP.md` has the details):
+
+1. **Icom's settings:** under Icom's firmware, MENU > SET > SD Card > Save
+   Setting. Copy the saved file to your computer.
+2. **A full chip backup, if you can.** The ic705-backup-firmware tool
+   (Curium-3391) reads every chip to the card and writes nothing, but at the
+   time of writing it supports Japanese radios only.
+3. **Your EEPROMs (calibration).** ShackBox copies both EEPROMs to the card
+   by itself at its first start (`EEPR705.BIN`, `EEPR706.BIN`), and adds a
+   dated copy when a chip changes (at most once a week). After the first
+   start you can also read them over USB with `tools/eeprom_backup.py`
+   (on Windows, `ShackBox-EEPROM-Backup.bat` in the release zip). Both
+   were checked on a real radio (2026-12-16) and gave the same bytes. The
+   backup is private to your radio: never share it.
+4. **ShackBox's own files:** copy the card's `\IC-705` and `\SHACKBOX`
+   folders to your computer before every update.
+
+Keep backups off the card, in two places, and never post them anywhere:
+they hold your radio's own calibration.
+
+### Making the card
+
+There are two ways. Both build the one file that comes from Icom's
+package, the hook package `705SDB40.dat`, on your own computer, from your
+own copy. ShackBox never ships an Icom file. `FPGA.BIN` is no longer made
+or needed: the card carries ShackBox's own FPGA (`FPGATEST.BIN`, from VA3BPF's MIT
+design), and stock's FPGA is loaded from the radio's own memory when you
+choose it (see [Choosing the FPGA](#choosing-the-fpga)).
+
+- **shackbox-setup** (in the release zip). On Windows, double-click
+  `ShackBox-Setup.bat` (it finds Python, runs the tool and keeps the
+  window open; no admin rights, nothing downloaded), or run
+  `ShackBox-Setup.bat --package 705E140.dat --card E:\` or
+  `py -3 shackbox-setup.py --package 705E140.dat --card E:\` (your card's
+  drive). `README-WINDOWS.txt` in the zip explains the three launchers. On macOS or Linux, `python3 shackbox-setup.py --package
+  705E140.dat --card /path/to/card`. `--gui` gives file pickers,
+  `--dry-run` shows what it would do. It checks your package, makes the
+  hook package, checks it again, checks the card (FAT32, size) and writes
+  the card, asking before it replaces anything. It never touches your own
+  files on the card (EEPROM backups, settings, `WIFI.TXT`, logs,
+  recordings).
+- **The web installer** (`https://shackbox.app/install/`). You pick your
+  own `705E140.dat`; the page does everything inside your browser (nothing
+  is uploaded) and gives you a zip, or writes the files straight to the card
+  in Chrome or Edge. It lays out the same files as `shackbox-setup`.
+
+`705SDB40.dat` contains Icom's code: it is for your radio only. Do not pass
+it on. A `FPGA.BIN` you made with an older release can stay on the card
+(it is used when you choose Stock); never pass it on either.
+
+**The FPGA in this release.** `\IC-705\FPGATEST.BIN` is ShackBox's
+**"fixed2"** build of VA3BPF's Open705 FPGA design (MIT), 333,579 bytes,
+SHA-256 `32ef302512a9a48f152bff6956151a8b2de36223ab05cf54f911d240a879a13a`.
+VA3BPF wrote the design. ShackBox changed two files: `rtl/sport_in.sv`
+pairs each transmit I sample with the same frame's Q, and `rtl/tx.sv`
+re-phases and clears its CIC filters only while unkeyed. VA3BPF's original
+puts the opposite sideband only 14 to 34 dB down; fixed2 puts it -110.1 dB
+down in simulation (-14.0 dB before). This was checked in simulation; the
+bench measurement is pending. On the radio (dummy load, 1 %) its transmit
+level matched VA3BPF's on every band. The source is on branch
+`fpga-fixed2` of the ShackBox repository. With that file on the card it is
+the default; SET > Function > FPGA picks Stock or Open705 for the next
+start. **To transmit, use Stock** until the bench measurement is done (see
+[Safety first](#2-safety-first)).
+
+The card also carries **VA3BPF's original** as a spare,
+`\IC-705\FPGA\VA3BPF.BIN` (unchanged: the `FPGATEST.BIN` of Open705 v0.3.0,
+the same in 0.4.0 to 0.6.0, 332,684 bytes, SHA-256
+`64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65`). The
+radio only ever loads `\IC-705\FPGATEST.BIN`. To compare, put the spare in
+as `FPGATEST.BIN` and restart: over USB
+`python3 tools/ic705_update.py IC-705/FPGA/VA3BPF.BIN=FPGATEST.BIN --restart`,
+or copy it over `\IC-705\FPGATEST.BIN` with a card reader. To go back, do
+the same with the release's `IC-705/FPGATEST.BIN` (fixed2).
+Stock's `FPGA.BIN` is never shipped, and is not needed: stock's FPGA loads
+from the radio's own memory.
+
+### The hook (once)
+
+1. A full battery or steady DC supply. Do not touch the radio, its power
+   or the card while it updates.
+2. Card in, start Icom's firmware normally.
+3. MENU > SET > SD Card > Firmware Update, choose **`705SDB40.dat`** and
+   confirm. The radio writes it and restarts into Icom's firmware, which
+   looks just as before.
+4. **Now power down fully** (below). The restart after the update does not
+   start ShackBox: the hook starts the card only after a switch-on with
+   POWER.
+
+This is Open705's procedure, done on real radios with `705E140.dat`. A card
+made by `shackbox-setup` has not itself been tried on a radio yet.
+
+### Power down fully, then power up into ShackBox
+
+Do this after installing the hook, after every update by card reader or
+`shackbox-setup`, and whenever a tap of POWER starts Icom's firmware.
+
+1. **Switch the radio off.**
+2. **Unplug the USB cable and the DC supply.** Icom's firmware never fully
+   switches off while either is plugged in, and then the next switch-on
+   does not go through the hook.
+3. **Tap POWER** (a short press; do not hold it). ShackBox starts: its
+   start screen, then the ShackBox radio.
+4. **If Icom's firmware starts instead, do a cold start:** switch off, take
+   the battery off for about 30 seconds (USB and DC still unplugged), put
+   it back, and tap POWER again.
+
+**Holding POWER for about half a second at switch-on starts Icom's
+firmware instead.** That is your way back; Icom's firmware is never
+removed. The normal hook shows nothing on the POWER LED; the
+[diagnostic hook](#the-diagnostic-hook-and-its-led-codes) blinks why it did
+not start the card.
+
+### First start
+
+1. Power down fully and tap POWER, as above. ShackBox starts.
+2. **Check your way back once:** switch off, then switch on holding POWER
+   for about half a second: Icom's firmware starts. Then power down fully
+   and tap POWER again to return to ShackBox.
+3. **Transmit is OFF** (SET > Function > Transmit) and Max TX Power is
+   1 %. Leave them so until you have read [Safety first](#2-safety-first).
+4. **Copy your EEPROM backup off the card:** `\IC-705\EEPR705.BIN` and
+   `EEPR706.BIN`, made at this first start.
+5. Set the basics: SET > Time Set (your UTC offset, or Auto (GPS)), SET >
+   My Station (your call sign and grid), SET > DV My Station (your digital
+   voice call and IDs), and Wi-Fi (below).
+
+### Wi-Fi
+
+Set it on the radio at SET > WLAN Set (WLAN ON, SCAN, pick your network,
+type its password), or write `\IC-705\WIFI.TXT` on a PC:
+
+```
+WLAN=ON
+SSID=YourNetworkName
+PASSWORD=your-wifi-password
+NAME=IC705
+CONSOLE_PASSWORD=pick-one
+```
+
+**`CONSOLE_PASSWORD` is required.** Without it the web page only says it
+is closed, every request for its data is refused, and the network console
+(port 7050) and the update tool over Wi-Fi turn you away. Why: anyone on
+the same network (an RV park's or a hotel's Wi-Fi, say) could otherwise
+see the radio's screen, hear its audio and drive it. Pick a password of
+your own, not the Wi-Fi one. It is set in `WIFI.TXT` only: SET > WLAN
+Set has no row for it.
+
+The radio is then found as `ic705.local` (the `NAME` plus `.local`), and a
+browser at `http://ic705.local/` asks for the console password, then shows
+its web page. The passwords are stored in plain text on the card:
+**never share `WIFI.TXT`**, and never paste it into a bug report. Joining
+Wi-Fi is **Tested on the radio**.
+
+### Console password
+
+`CONSOLE_PASSWORD=` in `WIFI.TXT` protects the radio's network console
+(TCP port 7050) and its web pages. **Set it before you use the radio over
+Wi-Fi: without it the web pages are closed** (they say only "No console
+password is set, so this page is closed"), every request for their data is
+refused, and the network console and the update tool over Wi-Fi are turned
+away. With it, the update tool over Wi-Fi needs `--password` (or the
+`IC705_CONSOLE_PASSWORD` environment variable). Over the USB cable no
+password is needed, and the console's `md` (memory read) works only there.
+
+**Choose a strong console password.** It is the whole lock on the web
+pages: anyone on the same network who has it can read the screen and the
+received audio and drive the radio as if standing at it (keying still needs
+Transmit ON at the radio and the other transmit guards). Pick a long,
+unguessable password, not a word or a short number. After a wrong password
+the radio makes the next guess wait, and the wait grows with each wrong
+guess (1 second, then 2, 4, … up to a minute), so guessing is slow; but
+that is a backstop, not a substitute for a good password. A browser that is
+already logged in is never slowed or locked out by someone else's wrong
+guesses. The password is stored in plain text in `WIFI.TXT`, never logged,
+and `WIFI.TXT` itself is never sent off the radio by `get`.
+
+### Updating
+
+New ShackBox versions only change files on the card; the hook stays. A
+release also brings `FPGATEST.BIN` (ShackBox's FPGA): copy it too.
+
+Copy the card's `\IC-705` and `\SHACKBOX` folders to your computer first.
+
+- **By card reader:** switch off, take the card out, copy `BOOT.BIN`,
+  `APP.BIN` and `DSPPROG.BIN` (and `WORLD.MAP` from a release) to
+  `\IC-705\`, or run the new release's `shackbox-setup` again with the
+  same package and card. Put the card back, then
+  [power down fully and tap POWER](#power-down-fully-then-power-up-into-shackbox).
+- **Over USB, card in the radio** (`pip install pyserial` once; on
+  Windows `py -3 -m pip install --user pyserial`, then
+  `ShackBox-Update.bat` takes the same options as below), with ShackBox
+  running and the USB cable in:
+
+  ```
+  python3 tools/ic705_update.py IC-705/BOOT.BIN IC-705/APP.BIN IC-705/DSPPROG.BIN --restart
+  ```
+
+  The tool sends the files, then restarts ShackBox with them. (Or start
+  the tool first with `--run` instead of `--restart`, then switch the radio
+  on with the USB cable in.)
+
+  The tool checks every file (name, header, checksum and size) before it
+  sends any, so a refusal leaves the card as it was, and the radio writes a
+  file only if its checksum is right. A `BOOT.BIN` or `APP.BIN` built
+  before 2026-12-17 takes at most 1.5 MB of either, so the first update to
+  a bigger build goes by card reader. Updating over USB is **Tested on the
+  radio**.
+- **Over Wi-Fi:** `python3 tools/ic705_update.py --host ic705.local
+  IC-705/BOOT.BIN IC-705/APP.BIN IC-705/DSPPROG.BIN --restart` (add
+  `--password` followed by your `CONSOLE_PASSWORD`).
+
+After a USB or Wi-Fi update the radio restarts by itself. If it then shows
+Icom's firmware, or nothing,
+[power down fully and tap POWER](#power-down-fully-then-power-up-into-shackbox).
+
+### Online update (radio check pending)
+
+**Not yet checked on a radio, and no update is published yet.**
+SET > Online Update updates ShackBox over Wi-Fi from shackbox.app, only
+when you touch it:
+
+1. Join Wi-Fi (SET > WLAN Set) and turn Transmit OFF (SET > Function >
+   Transmit): the page refuses to download, install or go back while
+   Transmit is ON or the radio is keyed, or on a low battery, and says why.
+2. **CHECK** shows what shackbox.app offers: its version, size, whether it
+   is newer than yours, and a line of notes.
+3. **DOWNLOAD** fetches the files to temporary names on the card, with
+   progress. Every file is checked against the signed list before
+   anything changes; a download that is cut (Wi-Fi lost, the server)
+   or does not match is removed and your version keeps running.
+4. **INSTALL** swaps the files in and restarts. The version before is kept
+   on the card, also at your first online update.
+5. **GO BACK** puts the kept version back and restarts. If a kept file is
+   missing or damaged it says so and changes nothing.
+
+**Keep a card reader at hand** until this has been checked on a radio.
+
+**The first minute.** A new version is on trial until it has run for about
+a minute with the screen and the radio working. You need do nothing.
+Switching off with POWER, restarting or opening an app is fine, but not
+while a file is being sent to or from the radio: that counts as a bad
+start.
+
+**If the new version crashes or hangs,** the radio waits with the reason on
+its screen, or stands still. Hold POWER for 1 second to switch off, then
+switch on again. After three bad starts in a row, the next start puts the
+old version back by itself and restarts. Pulling the power in the first
+minute also counts as a bad start.
+
+**When you must help yourself:**
+
+- The screen stays dark or frozen, but the radio switches off normally: the
+  old version does not come back by itself. Use a card reader.
+- The new version stops at once at every start, and four or five starts
+  change nothing: use a card reader.
+- It crashes later than the first minute: use GO BACK.
+
+**With a card reader:** look in `\IC-705\`. Delete `APP.BIN` only if
+`APP.PBI` is there, then rename `APP.PBI` to `APP.BIN`. If there is a
+`DSPPROG.PBI`, do the same with `DSPPROG.BIN`. Apps and FPGATEST stay new
+until you touch GO BACK. Or copy a full ShackBox release to the card.
+
+If you copy your own `APP.BIN` or `DSPPROG.BIN` to the card, no start
+replaces it. Only INSTALL and GO BACK do.
+
+Only ShackBox's own files are changed (APP.BIN, DSPPROG.BIN, FPGATEST.BIN,
+maps, languages, its apps). **BOOT.BIN is never updated over Wi-Fi**, only
+by copying it to the card. An update made for another radio model is
+refused. Never touched: the radio's flash or EEPROM, Icom's files, your
+settings, backups, WIFI.TXT or logs. If the radio is switched off in the
+middle, the next start mends the card and says so. If the page says a newer
+app or map may be left, INSTALL again. If the card cannot be read, nothing
+is changed and the next start tries again. Updates are signed by ShackBox's
+release key; anything else is refused.
+
+### Going back to stock
+
+- **For one session:** switch on holding POWER, or take the card out.
+- **For good:** under Icom's firmware, MENU > SET > SD Card > Firmware
+  Update, and choose Icom's own `705E140.dat` (`shackbox-setup` put your
+  copy in `\IC-705\`), or any newer official package. It writes
+  the stock bootstrap back and the hook is gone. Your calibration and
+  Icom's settings were never changed.
+
+### If ShackBox will not start: the cold start
+
+If a tap of POWER starts Icom's firmware though the ShackBox card is in, or
+the radio seems stuck after a lockup:
+
+1. Switch off if you can. Unplug the USB cable and the DC supply.
+2. Take the battery off for **about 30 seconds**.
+3. Put it back and give POWER a **short tap**.
+
+If it still starts only Icom's firmware, check the card: `\IC-705\BOOT.BIN`
+on a FAT32 card (run `shackbox-setup` again; it re-reads every file).
+
+### The diagnostic hook and its LED codes
+
+`shackbox-setup --diag` makes a diagnostic hook package, `705SDB4D.dat`,
+which you install the same way instead of `705SDB40.dat` (the normal hook
+shows nothing on the LED). At each switch-on it shows on the **POWER LED**
+what it does:
+
+- **A tap of POWER:** the LED stays on for about 3 s, then ShackBox starts.
+  If it cannot start the card, it blinks a code instead (a group of flashes
+  for each number, the code shown twice), then starts Icom's firmware.
+- **Two short flashes:** a restart that was not a POWER switch-on (right
+  after an update, say). Icom's firmware starts:
+  [power down fully and tap POWER](#power-down-fully-then-power-up-into-shackbox).
+- **POWER held for half a second:** Icom's firmware at once, no flashes.
+
+Install `705SDB40.dat` again afterwards.
+
+| Code | Meaning |
+|---|---|
+| 1, 1 | No card found |
+| 2, s, e | The card would not start, at step s (1 card detect, 2 clock, 3 CMD0, 4 ACMD41, 5 CMD2, 6 CMD3, 7 CMD7, 8 CMD16, 9 transfer clock), error e (1 no card, 2 time-out, 3 card error, 4 busy, 5 unusable) |
+| 3, e | No FAT16/FAT32 file system (6 none, 7 FAT12) |
+| 4, 8 | No `\IC-705` folder |
+| 5, 8 | No `BOOT.BIN` |
+| 6, n | `BOOT.BIN` header: 1 size, 2 read, 3 magic or CRC, 4 load range |
+| 7, n | Loading failed: 1 read, 2 image CRC |
+| 8 | An exception |
+
+### If the radio does not start at all
+
+With or without the card, with or without POWER held: the bootstrap is
+damaged (for example the power failed while the hook was written). Only a
+flash programmer on the opened radio, with a full backup, can fix that
+(Open705's `docs/install.md`, "If the radio does not start"). This has not
+happened so far.
+
+---
+## 4. The main screen and controls
+
+ShackBox's main screen keeps the stock IC-705's layout: the status bar at
+the top, the frequency and the mode, the meter, the band scope, and the
+soft keys along the side. The knobs and keys work as on the stock radio
+where ShackBox has the feature; keys it does not have yet give a short
+"not yet" note, never nothing.
+
+### The status bar
+
+Along the top: the clock (the GPS's UTC with your offset from SET > Time
+Set), the radio's state, and ShackBox's own tags. Two tags matter for
+safety:
+
+- **TX** while the radio transmits.
+- **TEST FPGA** (amber) while the radio runs on another FPGA design than
+  stock's or this release's own (a different `FPGATEST.BIN` on the card).
+  Transmit is refused there until you allow it.
+
+![SET > Function, with the amber TEST FPGA tag in the status bar](../site/manual/img/function-test-fpga.png)
+
+The right of the bar carries the small icons, as the stock screen does:
+the GPS fix, the Wi-Fi signal, headphones, the battery with its charge (a
+percentage or four bars, SET > Battery; a bolt while it charges; amber low,
+a red cross with no battery) and, after it, the power source (DC or USB).
+A **card app** that fills the screen (such as NAVTEX, WEATHER or any app
+started from APPS) draws the same bar, so the battery and the Wi-Fi sign
+are there too while the app runs. The Wi-Fi sign shows only in an app that
+uses Wi-Fi (for example WEATHER); an app that has no network draws none.
+
+When the scanner runs with its page closed, a chip at the top says SCANNER
+(or the channel's name on a signal); touch it, or press any key, to stop
+the scanner.
+
+![The SCANNER chip on the main screen while the scanner runs](../site/manual/img/scanner-chip.png)
+
+### The frequency, mode and filter
+
+- **Touch the MHz digits** of the frequency: the **BAND** popup (the band
+  keys, in the stock order).
+- **Touch the kHz digits:** the tuning step (TS) on or off. **Hold them:**
+  the TS popup, to pick the step.
+- **Touch the mode:** the **MODE** popup (with SHAPE, SOFT or SHARP, for
+  the filter shape).
+- **RTTY-R** (RTTY on the upper sideband, next to RTTY on the MODE popup's
+  first page) is a receive mode for the stations that send mark-high: it
+  hears the mark tone where RTTY would hear space. It never transmits (the
+  screen says "no transmit in this mode"); send RTTY in LSB or USB as
+  before. CW-R (CW's other sideband) is on the popup but still greyed out.
+- **Touch the filter chip:** the **FILTER** popup.
+- In LSB or USB the mode chip shows DSB, ISB, ISB-U or ISB-L when that
+  receive choice is made on the QUICK MENU (see
+  [DSB and ISB receive](#dsb-and-isb-receive)).
+
+### Keys and knobs
+
+| Control | What it does |
+|---|---|
+| MAIN dial | Tunes; on a list page, moves the selection or a value |
+| MULTI dial | Push: the MULTI popup (RF POWER, MIC GAIN, COMP, KEY SPEED, CW PITCH, BK-IN delay and the like, by mode); turn: the value picked. **MONITOR** sets the transmit monitor level (heard while transmitting) and RTTY's **TPF** turns the twin-peak filter on or off; both are live. With the scope's REF or grid picked, it sets them |
+| AF knob | Volume. Push: RF GAIN / SQL (see [The squelch](#the-squelch)). It works on the menu pages too |
+| MENU | The MENU pages (three pages of tiles) |
+| FUNCTION | The FUNCTION popup (or closes a popup) |
+| M.SCOPE | The band scope on or off |
+| QUICK | The QUICK MENU (again: closed) |
+| EXIT | Closes a popup, otherwise hides the scope; on a page, goes back one step. While an instant replay plays, EXIT stops it first |
+| SCAN, MPAD | Open the SCAN and MPAD pages |
+| RIT | RIT on or off |
+| MIC UP/DN | Tuning steps |
+| SPEECH | Instant replay: press and let go to play the last seconds heard; hold 1 s to save them (see [Instant replay](#instant-replay)) |
+| CALL | "not yet", unless SET > Function > Emergency Key is set (see [EMERGENCY](#emergency)) |
+| MIC V/M | To a memory channel (the one recalled last, else the first stored) and back to the VFO, each with its repeater shift, tone and FM width |
+| TWIN PBT push, MIC 4th key | "not yet" |
+| XFC | Held: listen on the transmit frequency; with SPLIT on, turn the dial to move it |
+| VOX | VOX ON / OFF ([VOX](#vox-the-vox-key)) |
+| AUTO TUNE | "not yet" |
+
+Pressing EXIT again and again always ends on the main screen, in four
+presses at most.
+
+![The main screen, the band scope in its 3D view](../site/manual/img/main-3d-scope.png)
+
+### The band scope
+
+The scope shows the band around the frequency. Its header chip shows which
+of four views is in use; **touch the chip** for the SCOPE VIEW popup, or
+hold EXPD/SET to step to the next view:
+
+- **SP+WF:** the spectrum with a waterfall under it.
+- **SPEC:** the spectrum only.
+- **WF:** the waterfall only.
+- **3D:** the last sweeps drawn in perspective, newest at the front.
+  Steady signals show as ridges, a quiet band as a dark floor. A peak trace
+  runs along the front, and the receive passband is drawn as a lane with
+  the tuning line.
+
+The span key steps the scope's width; its popup (SPAN) sets the WIDTH with
+MULTI, CENTER or FIX, and START, STOP or FULL for a fixed range. REF (the
+reference level) and the grid's dB per division are set with MULTI.
+
+![The MULTI popup over the main screen](../site/manual/img/multi-popup.png)
+
+The FT8 and FT4 decodes are written over their signals on the scope while
+the radio sits on the FT8 page's dial frequency in USB (CQs green, calls to
+you red, others cyan). With SET > Function > **Mode Labels on Scope** ON
+(OFF by default) the mode detector writes its guess over each signal;
+touching a label opens that mode's receive page tuned to it. It only
+suggests: it never changes mode by itself, and never transmits.
+
+Status: the scope, its four views and the 3D view are **Tested on the
+radio** (earlier build). Mode labels on the scope: **PC-tested,
+radio check pending**.
+
+### Touch
+
+Every page is worked by touch, like the stock radio: touch a row to pick
+it, touch a key to press it. Lists scroll with the MAIN dial. Where a page
+needs text (a call sign, a reference, a password), an on-screen keyboard
+opens; ENT accepts, DEL deletes, and EXIT or the page's return key closes
+it first.
+
+### Themes
+
+SET > Display > **Theme** changes every screen's colours at once, with no
+restart. `<` and `>` step through the built-in themes, then the themes on
+the card:
+
+| Theme | For |
+|---|---|
+| Classic | ShackBox's usual look (the default) |
+| Night | Dark-adapted eyes: dim reds and ambers on black; transmit stays bright red |
+| High contrast | Sunlight: white, yellow and pure colours on black |
+| Phosphor | Greens on black, like an old terminal |
+| Card themes | Your own `NAME.THM` files in `\SHACKBOX\THEMES\` (up to 12 listed) |
+
+**EDIT** on the Theme row opens a simple editor: MULTI picks the colour
+role, touch R, G or B and MAIN changes it, SAVE writes it to the card (a
+theme with too little contrast is not saved; the return key drops what was not
+saved). See [Themes on the card](#themes-on-the-card)
+for the file.
+
+**Tiles** is a card theme: a clean, flat look with navy
+screens, white text, rounded tiles and each list row its own tile. Copy
+`TILES.THM` to `\SHACKBOX\THEMES\` and pick it with `>` past Phosphor.
+
+![The main screen in the Tiles theme](../site/manual/img/tiles-main.png)
+
+Status: the four built-in themes, the editor and the Tiles theme:
+**PC-tested, radio check pending.**
+
+### Fonts and icon packs
+
+A **pack** is a folder on the card that carries something swappable, with a
+small `PACK.TXT` beside it that says what it is (its name, version, author,
+licence and kind). ShackBox reads `PACK.TXT` before it uses a folder; a
+missing, damaged, oversize or wrong-kind `PACK.TXT` is simply ignored and the
+built-in default stays, so a bad pack never stops the radio starting. What it
+found (used, or why not) goes in the log.
+
+- **A font pack** (`\SHACKBOX\FONTS\`): put a `PACK.TXT` with `KIND=fonts` and
+  a `UI.FNT` font file (made by `tools/lang_font.py`) in the folder. Its faces
+  are added to the built-in text fonts as extra coverage: the usual Latin
+  letters look the same, and characters the built-in fonts lack come from the
+  pack. A translation that brings its own font takes priority over a font pack.
+  To ignore font packs and keep only the built-in fonts, set the UI-font byte
+  (`SETTINGS.BIN` byte 1017) to 1.
+
+- **Icon packs** (`\SHACKBOX\ICONS\<name>\`, one subfolder each with a
+  `PACK.TXT`, `KIND=icons`): this version finds and lists the valid icon packs
+  on the card and names them in the log, so you can see they are recognised.
+  Drawing the icons from a pack comes next (the radio's icons are drawn in
+  code today); until then the built-in icons are shown.
+
+Status: the pack reader and the font pack: **PC-tested, radio check pending.**
+Icon-pack drawing: **not built yet.**
+
+### Who is this station?
+
+Touch a callsign and its **station page** opens: name, place, grid, distance
+and bearing, IDs, when it was heard, your past contacts, and any saved online
+answer. Each line says where it came from and how old it is, or why there is
+nothing. EXIT goes back to the page you were on.
+
+- **Tap** a call in RX HISTORY's details, CW text, your POTA and CONTEST
+  contacts, the hotspot's lists, or a station on the CLOCK map, the APRS radar
+  or HAMCLOCK's map.
+- **Hold** a row where a tap already does something: the caller on the call
+  screen (a tap opens RX HISTORY), FT8 (a tap answers it), RX HISTORY, WSPR,
+  APRS, SCOUT, and POTA and SOTA spots.
+- In the card apps: a call in the text of RTTY, PSK, OLIVIA and JS8, a
+  message in JT9, a spot in CWSKIM; hold a row in WINLINK and WL GATEWAYS.
+- On the web pages `/hamclock` and `/hotspot`, touch a station or a call.
+
+While you type a call in CONTEST, POTA or the EMERGENCY log, the name and state
+are shown beside it. They are never typed in for you.
+
+**SAVED** shows the saved online answers. **LOOK UP** does not look anything up
+yet: a QRZ or HamQTH login may only be sent over a link whose server was
+checked, and this version has none. The page says so and sends nothing.
+
+The station page never tunes and never transmits. While it is open the keys and
+dials (but AF) do nothing to the page under it. It does not open while the radio
+is sending or a transmission is armed, and closes when one starts, so STOP stays
+in sight. Status: **PC-tested, radio check pending**.
+
+### The radio's web page
+
+With Wi-Fi joined, a browser at `http://ic705.local/` (your `NAME` from
+`WIFI.TXT` plus `.local`) shows the radio's front panel: its screen as it
+changes (touch and drag with the mouse; the wheel turns the main dial), its
+keys and knobs, the receive audio (AUDIO, in the speaker grille) and, below,
+the console. The BBS mail is shown read-only at `/bbs` and the hotspot's
+dashboard at `/hotspot`; the top bar links them, and **Keyboard** opens
+the [phone keyboard](#phone-keyboard) at `/kbd`. The page is plain HTTP on
+your own network, so it needs `CONSOLE_PASSWORD` in `WIFI.TXT` (see
+[Console password](#console-password)). Without one, every page (the front
+panel, the keyboard `/kbd`, HamClock, the BBS and the hotspot) says only
+"No console password is set, so this page is closed", and none of their
+data is sent. It refuses requests made by other web sites (a page you
+visit cannot drive the radio) and gives each open page its own random
+token. A PTT key can be added (see [Web PTT](#web-ptt)).
+
+---
+
+## 5. The menus, page by page
+
+Press **MENU**. MENU has three pages of tiles; turn the MAIN dial, press
+MENU again, or touch a page number for the next page.
+
+- **MENU 1:** SCOPE, AUDIO, VOICE, METER, SWR, MEMORY, SCAN, MPAD, RECORD,
+  SET.
+- **MENU 2:** DV MEMORY, CS, CD, DV A-RPLY, DV GW, PICTURE, GPS, DTMF,
+  DIGITAL, SET.
+- **MENU 3** (ShackBox's own): the DIGITAL pages used most, a touch each:
+  FT8, APRS, CW, CW MEM, MORSE, CLOCK, SCOUT, POTA, SAT, SET. A page opened
+  here goes back to MENU 3 (CLOCK still goes to the main screen).
+
+![MENU, page 2](../site/manual/img/menu-page2.png)
+
+The VOICE tile opens the voice memories, DIGITAL's
+[VOICE MEM](#voice-mem) page, and goes back to MENU 1. In CW it is a KEY
+SET tile instead (KEYER SET: the keyer's settings). CW MEM (MENU 3 and
+DIGITAL) is the [KEYER](#keyer) page's CW memories.
+Every page has a return key (usually
+bottom right or in the right column); EXIT does the same. Paths below are
+written as you touch them, for example MENU > SET > Function.
+
+### SET: the settings groups
+
+MENU > SET (on any MENU page) lists, in order: Tone Control/TBW,
+Function, My Station, DV Set, DV Repeater Monitor Set, QSO/RX Log,
+Connectors, Display, Time Set, Bluetooth Set, WLAN Set, SD Card, Others,
+Battery, DV Modes, DV My Station, Voice Modes, Setup Wizard, Online
+Update ([Online update](#online-update-radio-check-pending)). Each goes
+back to SET on its own row.
+
+![MENU > SET, the first of its groups](../site/manual/img/set-list.png)
+
+ShackBox saves its settings to `\IC-705\SETTINGS.BIN` (and `SETTINGS.BAK`,
+written in turn) about 5 s after your last change, and when it switches
+off; a change of Transmit at once, to both files. Pulling the battery loses only a change
+of the last few seconds.
+
+#### SET > Function
+
+The rows, top to bottom:
+
+| Row | What it does | Status |
+|---|---|---|
+| REF Adjust | Opens REF ADJUST: trims the radio's frequency reference against the strongest station (START, STOP, SAVE) | Tested on the radio (earlier build) |
+| MAIN Dial Auto TS | The dial's speed-up | Tested on the radio (earlier build) |
+| Auto Power OFF | Switches off after a time with no use | Tested on the radio (earlier build) |
+| Beep Level, Screen Capture | Greyed: "not yet" | - |
+| **Transmit** | The master transmit switch, OFF until you turn it on, then kept as you left it ([Safety first](#2-safety-first)) | Transmit: bench only |
+| **Max TX Power (DC)** | The power ceiling: 100 % on a new install (a saved value is kept); steps 1, 2, 5, 10, 25, 50, 100 % | Transmit: bench only |
+| **Max TX Power (Batt)** | The ceiling without external DC: 50 % (5 W) at most and by default; steps 1, 2, 5, 10, 25, 50 % | Tested on a computer only |
+| PTT Lock | While ON, the mic, Bluetooth PTT and the key jack key nothing. OFF at every start | Tested on the radio (earlier build) |
+| Busy Lockout | FM and DV: the PTT refused while the channel is busy, OFF by default ([FM repeaters](#fm-repeaters-duplex-tones-split-and-busy-lockout)) | Transmit: bench only |
+| Time-Out Timer | 3 minutes by default, 1 to 30 | Tested on the radio (earlier build) |
+| TX Delay HF, 50, 70, 144, 430 | A wait of 10 to 30 ms before the RF, for an external amplifier; OFF by default ([TX Delay](#tx-delay-for-an-external-amplifier-set--function--tx-delay)). No amplifier before the scope check | Tested on a computer only |
+| VOX Gain, Anti VOX, VOX Delay | VOX's settings ([VOX](#vox-the-vox-key)); VOX itself is the VOX key | Transmit: bench only |
+| **Auto TX minutes** | A time limit for what the radio sends by itself (FT8, the CW keyer, RTTY, Web PTT): with no touch on the radio for this long it stops. **OFF by default**; a touch steps OFF, 1, 2, 3, 5, 10, 15, 20, 30, 45, 60 | Transmit: bench only |
+| TX Protection | Shows a latched SWR trip or fault, and clears it (let go of the PTT first) | Transmit: bench only |
+| TX Band Plan | The transmit band plan in force: US, Japan, UK, EU (CEPT) or Narrowest, from the radio's own code at start ([Band and legal notes](#band-and-legal-notes)). A touch moves to a narrower plan; a wider one only from the USB console with Transmit OFF (`tx region us`, `uk`, `eu`, `jp`). On a Japanese radio: "Japan (locked)" | Transmit: bench only |
+| RDS | WFM broadcast station names (needs Open705's FPGA) | Tested on the radio (earlier build) |
+| FT8 in Background | Keeps the FT8 receiver running with its page closed | PC-tested, radio check pending |
+| Log FT8 without asking | OFF by default: a finished FT8/FT4 contact (73) pops up the log entry card for one touch. ON: it is logged at once with no card | Simulator-tested, radio check pending |
+| Mode Labels on Scope | The mode detector's labels on the scope, OFF by default | PC-tested, radio check pending |
+| SSB Filter Shape, CW Filter Shape | SOFT or SHARP | Tested on the radio (earlier build) |
+| **Instant Replay** | OFF, 10 s, 20 s, 30 s, 60 s ([Instant replay](#instant-replay)) | PC-tested, radio check pending |
+| **CI-V USB** | A CI-V serial port for PC programs, OFF by default ([CI-V over USB](#ci-v-over-usb)) | PC-tested, radio check pending |
+| **CI-V Address** | A4h (the IC-705's, the default), or 94h, A2h, 98h, 88h, 70h | PC-tested, radio check pending |
+| **USB Audio** | The receive audio to the PC, OFF by default ([USB audio](#usb-audio)) | PC-tested, radio check pending |
+| **Web PTT** | A PTT key on the web page, OFF by default and at every start; leave it OFF ([Web PTT](#web-ptt)) | Transmit: bench only |
+| **PSKReporter** | Reports the stations your decoders hear to the PSKReporter map over Wi-Fi, OFF by default ([PSKReporter](#pskreporter)) | PC-tested, radio check pending |
+| Heard Map | Greyed: "not yet". Meant to draw on the CLOCK map the stations that reported your call; its fetch is not built yet, so the row cannot be turned ON (an ON saved by an earlier beta acts as OFF) | - |
+| **FPGA** | Stock or Open705 ("Open705 (test)" when the card's `FPGATEST.BIN` is not this release's), used at the next start; it offers a restart. Open705's is the default when `FPGATEST.BIN` is on the card (a saved Stock stays Stock). Transmit works on Stock and on this release's Open705 design. The USB console's `fpga stock` does not switch a running radio: it answers with a pointer to this row and a restart | Tested on the radio (receive, December 2026 builds) |
+| **FPGA Running** | Which FPGA runs now; a touch offers the restart | Tested on the radio (December 2026 builds) |
+| **TX on Test FPGA** | Greyed ("-") on Stock and on this release's Open705 design, which need no question. On any other `FPGATEST.BIN`: allows transmit until the next start (asks you to confirm), for a dummy-load test only, never on the air | Transmit: bench only |
+| **Emergency Key** | OFF (the default), CALL x5, CALL x4 ([EMERGENCY](#emergency)) | PC-tested, radio check pending |
+| **GPS Logger** | The GPS track log, OFF by default ([GPS logger](#gps-logger)) | PC-tested, radio check pending |
+| **GPS Log Interval** | Auto (the default), 1, 5, 10, 30, 60 s | PC-tested, radio check pending |
+| **GPS Log Format** | GPX (the default) or CSV | PC-tested, radio check pending |
+| **Auto Repeater** | FM on 2 m and 70 cm: DUP- or DUP+ set by itself from the US band plan, ON by default ([FM repeaters](#fm-repeaters-duplex-tones-split-and-busy-lockout)) | Works (bench) |
+| **Duplex Offset** | The tuned band's repeater offset; a touch says how to change it (the USB console's `dup offset`) | Works (bench) |
+| **Sleep** | OFF (the default), 1, 2, 5, 10, 30 min: the backlight off after that long with no input ([Power save](#power-save-sleep-dim-modules-off)) | PC-tested, radio check pending |
+| **Backlight Dim** | OFF (the default), 15, 30, 60 s: the backlight at its darkest after that long | PC-tested, radio check pending |
+| **Wi-Fi / BT / GPS Off Asleep (Batt)** | Each OFF (the default) or ON: that module off while the radio sleeps on its battery and nothing uses it | PC-tested, radio check pending |
+| **Call Alert** | A digital voice call addressed to your own call sign or ID: ON (note, beep, list), NO BEEP or OFF. ON by default ([Calls to you](#calls-to-you-call-alert)). It never transmits | PC-tested, radio check pending |
+
+All of these are saved in `SETTINGS.BIN` except PTT Lock and VOX (OFF at every
+start), Web PTT's ON (OFF at every start until you turn it on again) and TX
+on Test FPGA (asked again at every start).
+
+##### Power save: sleep, dim, modules off
+
+The last five rows of SET > Function make the battery last (issue #127).
+Each is OFF until you pick it, so nothing changes until you do; each is
+saved at once (bytes 934..938 of the settings). A touch on a row steps to
+its next value.
+
+- **Sleep**: OFF, 1, 2, 5, 10 or 30 minutes with no touch, key or dial,
+  then the backlight goes off. Receive and the audio carry on. The LCD
+  panel itself stays on: switching it off would restart the sub-CPU, so
+  only the backlight is used.
+- **Backlight Dim**: OFF, 15, 30 or 60 seconds, then the backlight drops
+  to its darkest until the next input. A dimmed screen can still be read,
+  so the touch that brightens it also acts. If the dim time is not shorter
+  than the sleep time, it goes straight to sleep.
+- **Wi-Fi Off Asleep (Batt)**, **BT Off Asleep (Batt)**, **GPS Off Asleep
+  (Batt)**: while the radio sleeps on its battery (not on USB or DC
+  power), the modules set ON are switched off, unless something is using
+  them, and come back on as it wakes or as external power comes. In use
+  means: Wi-Fi, a browser on the radio's web page, a network console or
+  TCI client, the hotspot's or Field Day's link, or a Winlink /
+  gateway-list connection; Bluetooth, a headset connected or a search or
+  pairing under way; GPS, the GPS logger or the APRS beacon timer running,
+  or the hotspot linked. Your own switches (SET > WLAN Set, Bluetooth Set,
+  GPS) and `WIFI.TXT` are never changed, and a module you switched off
+  stays off. Wi-Fi joins its network again after waking, which takes a few
+  seconds.
+
+It wakes on any touch, key or dial, on PTT or any other key-up, and when
+the receiver hears something: the squelch opening, or a DV call coming
+in (a squelch left open does not keep it awake). The first touch, key or
+dial step only wakes the screen; it does not press anything on the page.
+It never dims or sleeps while transmitting. Power save never keys, never
+changes Transmit, Max TX Power or RF POWER, and does not touch the
+receiver. SET > Display's Screen Saver (15, 30, 60 min) still works as
+before; whichever comes first turns the backlight off.
+
+Not done yet: a receiver power saver like stock's (its SET > Function >
+Power Saver) is not in ShackBox; the DSP words stock uses for it are only
+partly known (docs/ic705/DSP.md, "The power saver cycle"). The current
+drawn and the time to wake are not measured yet.
+
+#### SET > Tone Control/TBW
+
+SSB RX HPF and LPF (the receive passband's edges in SSB, with "Passband now"
+shown) and TX Bandwidth. RX Bass/Treble, AM/FM HPF/LPF and TX Bass/Treble
+say "not yet". Status: **Tested on the radio** (earlier build).
+
+#### SET > My Station
+
+Your call sign (My Call: 3 to 11 of A-Z, 0-9 and /) and your grid locator
+(4 or 6 characters), with EDIT; **Use GPS grid** copies the GPS's square.
+FT8, APRS, the BBS, CLOCK, CONTEST, KEYER, POTA and the repeater pages use
+them. Status: **Tested on the radio** (earlier build).
+
+#### SET > DV My Station
+
+Your digital voice identity: My Call Sign, My Call Note (D-STAR), DMR ID,
+NXDN ID, P25 Unit ID. A DV mode refuses to transmit without the one it
+needs ("No DMR ID: SET > DV My Station"). From Open705.
+
+#### SET > DV Set and SET > DV Repeater Monitor Set
+
+DV Set: Digital SQL (OFF, CSQL, CODE), the RX History choice and what was
+last received; several stock rows say "not yet". Sending needs SET > Function > Transmit ON. DV Repeater Monitor Set listens on
+a repeater's input (Input shift, LISTEN INPUT, BACK TO OUTPUT). Status:
+**PC-tested, radio check pending**.
+
+#### SET > QSO/RX Log
+
+The RX History Log (every digital voice call heard): its entries, the file
+(`\SHACKBOX\CONFIG\CALLLOG.BIN`), VIEW, and CLEAR LOG (touch SURE? to
+confirm). There is no log of your own contacts here (see CONTEST and POTA).
+Status: **Tested on the radio** (earlier build).
+
+#### SET > Connectors
+
+What the USB port carries: the serial console, CI-V (OFF, or "USB, address
+A4h"), USB Audio (OFF, or "receive audio to the PC, 16 kHz"), the USB
+status and traffic, and where the audio goes (chosen at SET > Bluetooth
+Set). Status: **Tested on the radio** (earlier build); the CI-V and
+USB Audio lines: PC-tested, radio check pending.
+
+#### SET > Display
+
+LCD Backlight (a level, or AUTO from the light sensor), Screen Saver (OFF,
+15, 30, 60 min), Opening Msg., **Start screen** (shows `SPLASH.BMP` for 2 s
+at start; OFF leaves it out), Meter Peak Hold, **Theme** with EDIT (see
+[Themes](#themes)), **Start-up Morse**, and **Language** (English, or the
+card's `LANG.TXT`: see [Japanese language pack](#japanese-language-pack)).
+Status: **Tested on the radio** (earlier build); themes and Language:
+PC-tested, radio check pending.
+
+**Start-up Morse** (ON by default): from 24 December to 1 January (the
+radio's local date, from the GPS), a greeting in Morse at switch-on,
+through the **speaker only**, at 20 WPM. The default text is
+`HAPPY HOLIDAYS DE {MYCALL}` (your call from SET > My Station; with no
+call set, just "HAPPY HOLIDAYS"); the text key changes it. Any key, dial
+(but AF, the volume), touch or PTT stops it. It never keys the radio. Status: **Tested on
+the radio** (heard after a power-on, December 2026).
+
+![SET > Display](../site/manual/img/set-display.png)
+
+#### SET > Time Set
+
+- **UTC Offset Mode:** Manual, or **Auto (GPS)**: the time zone and
+  daylight saving are worked out from the GPS position (coarse near
+  borders: switch to Manual if it is wrong).
+- **UTC Offset:** set with the MAIN dial in quarter hours (Manual only).
+- Time Zone, Local Time, Date (UTC), Time (UTC), GPS Time Sync: read only.
+  GPS Time Sync says where the time shown comes from: *from the GPS*; *runs
+  on, GPS lost 60 s* (up to 12 hours); *from the clock chip* (the radio's own
+  battery-backed clock, used from power-on until the GPS has the time); or
+  *clock chip, zone unknown* (the first time, until the GPS has had a fix
+  once: the time is then not shown). After you change the clock in the stock
+  firmware, the clock chip's time is wrong until the next GPS fix.
+  The radio has no clock of its own: the time comes from the GPS.
+- NTP Function: "not yet".
+
+Status: Time Set **Tested on the radio** (earlier build); Auto (GPS):
+PC-tested, radio check pending.
+
+#### SET > Bluetooth Set
+
+Bluetooth ON/OFF, its status, AF Output (AUTO, SPK, HEADSET, BOTH), and the
+paired devices (touch a headset to use it; the MAIN dial scrolls the list).
+Status: **Tested on the radio** (earlier build).
+
+**SEARCH and PAIR** (new in this release) find and pair a new device from
+ShackBox itself, with the frames the stock firmware uses: SEARCH lists what
+it hears (FOUND), PAIR pairs the one you pick, and YES / NO answer the
+module when it asks to confirm a PIN or passkey; PAIRED shows the list.
+The console's `bt scan`, `bt found` and `bt pair` do the same. On a radio
+a search found a Bluetooth keyboard and paired it, but this module will
+not connect to a keyboard (it has no keyboard profile): use the
+[phone keyboard](#phone-keyboard) instead. Pairing a new headset this way
+has not been tried yet: if it fails, pair it in Icom's firmware as
+before. Status: search and pairing **Tested on the radio** with a
+keyboard; pairing a new headset not yet tried.
+
+#### SET > WLAN Set
+
+WLAN ON/OFF, Status, SSID (SCAN lists the networks heard; touch one),
+Password (EDIT; 8 to 63 characters, empty for an open network), IP Address,
+MAC Address and the Console's port. A change is written back to
+`WIFI.TXT`. Status: **Tested on the radio** (Wi-Fi joined, December 2026).
+
+**Root certificates** (OFF as delivered, and after a settings reset): touch
+**CHANGE** to read what it does and to switch it. ON writes seven public root
+certificates (about 7 kB) to the Wi-Fi chip's own storage, once, so that the chip can
+check that a server is the real one. They are used for weather, propagation,
+LOG SEND and the Winlink gateway list. The row then says how many are in
+the chip, or the number of the chip's error if it did not take them. If the
+chip does not keep them, the radio stops writing after three tries; touch OFF
+and then ON, or switch the radio off and on, to let it try again. OFF: none
+is used; those already written stay in the chip. Status: **Not tested on the
+radio yet.**
+
+This page shows your network's name, your radio's address and its MAC
+address: leave them out of screenshots you share.
+
+#### SET > SD Card
+
+The card's size, volume, free space and cluster size (Refresh), and:
+
+- **Save copy:** writes the settings now to `\IC-705\SETBAK.BIN`.
+- **Load copy:** makes `SETBAK.BIN` the settings ("Sure? Load"); switch off
+  and on to use it.
+- **Speed test:** writes and reads a test file, checks the data and leaves
+  no file.
+
+Keys are greyed while the card is busy or missing. Status: **Tested on the
+radio** (earlier build).
+
+#### SET > Others
+
+The version lines: the build, the radio's firmware, region, DSP, FPGA, GPS,
+SD card, uptime and free memory. **Quote these in a bug report.** Touch
+Cal., Clone and Reset say "not yet". Status: **Tested on the radio**
+(earlier build).
+
+#### SET > Battery
+
+What the charger reports: its state, the battery, charge and discharge
+current, the source and its kind (USB port, 1 A, 1.5 A or 2 A charger, 2.8 A
+source), and charging while the radio is on.
+
+**Time left (issue #86).** While the radio runs on its battery, the **Power
+Source** row shows about how much run time is left on the pack, after the
+word **Battery**, for example "Battery  ~2 h 10 m". It is an estimate from
+the charger's own readings (the pack voltage and the current the radio
+draws), smoothed so a transmit does not throw it off, and marked with a "~"
+because it is approximate; a trailing "?" means the reading is a rough one
+(the flat middle of the battery's curve, or too little data yet). The radio
+waits until it has enough steady readings before it shows any figure
+("measuring..." until then), and it shows no figure at all while charging or
+on external power (DC jack or USB), where there is no pack run time to give.
+The pack is taken to be the BP-272 (the smaller battery), so a BP-307 lasts
+longer than the figure says. Nothing here keys the radio. Status of the
+time-left line: **PC-tested only, radio check pending** (the rest of the
+page: tested on the radio, an earlier build).
+
+#### SET > DV Modes
+
+The digital voice modes' receive settings, a page each: DMR (Colour Code,
+Time Slot, Talk Group), YSF (DG-ID), P25 (NAC), NXDN (RAN), M17 (CAN), each
+with ANY (or BOTH, ALL), - and +, and **USE HEARD** (take the value from the
+last call heard). The transmit settings are below; a PTT sends them once Transmit is ON ("open, not bench-checked"). The last row opens [dPMR](#set--dv-modes--dpmr). Status: **PC-tested,
+radio check pending**.
+
+#### SET > Voice Modes
+
+ShackBox's own group: the AGC and the filter kept for each of LSB, USB, AM
+and FM, WFM stereo or mono, and the SSB transmit bandwidth. MONITOR (the
+transmit monitor level) is live; tones, offset and VOX say "not yet".
+
+**Mic EQ** shapes the transmit microphone with a tone curve: **Flat** (off,
+no change), **Presence** (cuts the lows, lifts the 1.5-3 kHz presence) or
+**Warm** (fuller lows). The key cycles the three. Flat is the default and
+is kept over a power-off. A curve only ever cuts: no frequency comes out
+louder than it went in, so it cannot overdrive the transmitter or widen
+the signal. It shapes digital-voice transmit (D-STAR, DMR, YSF and the
+rest); SSB/FM voice shaping is still to come. It keys nothing by itself.
+Status: **PC-tested, radio check pending**.
+
+#### SET > Setup Wizard
+
+A few screens that get a new radio going. It opens by itself once, at the
+first start with a settings file that has not seen it (a fresh card, and
+once after updating from a build without it), when the radio is up; SET >
+Setup Wizard runs it again. What the radio already holds is filled in and
+only what is missing gets a screen:
+
+- **Welcome**: what it is for. SKIP leaves it.
+- **Language** (only when a translation is on the card, `\IC-705\LANG.TXT`):
+  **English** or that file's language, the same choice as SET > Display >
+  Language. It takes effect at the next start. No password or any other
+  text is typed here. An English-only radio skips this screen.
+- **Your station** (only if the call sign or grid is missing): the saved
+  call and grid and the GPS's locator. **Use GPS grid** saves the GPS's
+  square; **Use** *call* takes DV My Station's MY CALL; **EDIT** opens SET >
+  My Station and comes back here.
+- **Clock** (only while the UTC offset is still Manual): the GPS's UTC and
+  your local time, and the offset in force. **Auto (GPS)** sets your time
+  zone from the GPS position in one touch; **TIME SET** opens SET > Time
+  Set for a manual offset and comes back here. The clock is always the
+  GPS's time; there is no separate clock to set.
+- **Transmit band plan** (always): the radio's region, the band plan
+  transmit keeps to, and why (the radio's destination code, your choice,
+  or "code not known yet: the narrowest"). **NARROWER** picks a smaller
+  plan, as SET > Function > TX Band Plan does. A wider plan is never offered
+  here: it is set only from the USB console (`tx region us|uk|eu|jp`) with
+  Transmit OFF.
+- **Wi-Fi** (only if no network is chosen): **WLAN SET** opens SET > WLAN
+  Set, where you pick the network and type its password, then comes back
+  here; or edit `WIFI.TXT` in `\IC-705` on the card from a PC.
+- **SD card** (always): that the card is in and that ShackBox reads and
+  writes its settings, with the card's size. If there is no card, or the
+  settings could not be saved, it says so and suggests another card (a
+  fake or failing card loses logs). It only reads this; it makes nothing,
+  formats nothing and never scans the whole card.
+- **All set**: a summary. **FINISH** closes it.
+
+The wizard never turns Transmit on, never changes Max TX Power or RF
+POWER, and never widens the band plan: it leaves Transmit as it is
+(OFF until you turn it on in SET > Function > Transmit). FINISH, SKIP or EXIT mark it seen (byte
+939 of the settings). Status: **PC-tested, radio check pending**.
+
+### MENU 1 pages
+
+#### MEMORY
+
+MENU > MEMORY. The memory channels: touch one to tune to it; **WRITE**
+stores the frequency and mode now (its name stays), with its repeater
+shift (DUP-/DUP+ and the offset), its CTCSS or DCS tone and squelch and
+its FM-N width on FM and the digital voice modes; **CLEAR** empties a
+channel (SURE? to confirm). Tuning to a channel sets all of these on the
+radio, the way you would by hand -- it never keys up by itself (the
+transmit check still decides when PTT is pressed). The list shows a short
+tag for each channel's shift and tone (`-`, `+`, `T`, `TSQL`, `DCS`, `N`).
+The frequency, mode and name are kept in `\SHACKBOX\CONFIG\MEMORY.CSV`;
+the shift, tone and width beside them in `\SHACKBOX\CONFIG\MEMEXT.CSV`,
+the same file the CHIRP import writes. Status: **Not yet tested on the
+radio** (the extras are new in this build; earlier builds held frequency,
+mode and name only).
+
+#### MEMORY > CHIRP
+
+The **CHIRP** key on MEMORY opens a panel that brings channel lists in from
+and out to CHIRP's generic CSV file, `\SHACKBOX\CONFIG\CHIRP.CSV`. (On a
+card from an older build, `\IC-705\CHIRP.CSV` is moved there once at
+start; the old copy is kept as `CHIRP.OLD`.)
+
+- **IMPORT** reads the file and changes nothing yet. It says how many rows
+  there were, which channels would be written (`1-12, 100`) and how many of
+  them hold a channel now (they are replaced), the rows refused with their
+  line and the reason (`line 15: mode`), the channels marked
+  **receive-only** (Duplex off, or the receive or transmit frequency outside
+  the amateur bands of the plan in force), and what was not kept (Power is
+  never imported; D-STAR calls are not kept).
+- **IMPORT again** writes them. First it copies `MEMORY.CSV` to
+  `MEMORY.OLD` and `MEMEXT.CSV` to `MEMEXT.OLD`. If a copy cannot be made,
+  nothing is changed and the panel says so. Then the channels go in. Only
+  the channels the file names are written; the others stay.
+- **CANCEL** changes nothing.
+- **EXPORT** writes every channel to `CHIRP.CSV` (REPLACE or CANCEL if the
+  file is there).
+- **BACK** (or EXIT) closes the panel.
+
+What the file had is kept beside the channel in
+`\SHACKBOX\CONFIG\MEMEXT.CSV`. The radio now uses the repeater shift
+(duplex and offset), the CTCSS/DCS tone and squelch and the FM-N width
+when a channel is recalled; the skip, the receive-only mark and the
+comment are kept in the file but the radio does not act on them. The
+receive-only mark is a note, not a lock; the transmit check decides when
+PTT is pressed, as for any frequency. When you re-store a channel with
+WRITE, its line is written fresh from the radio (any comment the import
+had on it is dropped); channels you do not re-store keep their line as it
+was.
+
+An import never touches the transmit switch, the power cap or the band
+limits, and never tunes the radio. CHIRP itself does not support the
+IC-705, so this uses CHIRP's generic CSV (File > Export to CSV in CHIRP).
+See [CHIRP.CSV](#chirpcsv) for the columns. Status: **Tested on the
+radio** (2026-12-22): a made-up 4-channel file, sent over USB with
+`ic705_update.py CHIRP.CSV` (it lands in `\IC-705`; the next start moves
+it to `\SHACKBOX\CONFIG`), was imported: the preview named channels
+97-100, none in use, and one receive-only; IMPORT again kept `MEMORY.OLD`
+and wrote them. Not yet tried with a file from a real CHIRP.
+
+![MEMORY > CHIRP: what IMPORT would do, before anything is written](../site/manual/img/chirp-import.png)
+
+#### Browser tools on the site
+
+A few jobs are easier on a big screen with a keyboard. ShackBox puts four
+browser tools on its website at `https://shackbox.app/tools/`, the same
+tools the radio serves from its own Wi-Fi page, so you can use them with no
+radio. Each runs entirely in your browser: your files are read with a file
+picker and leave as downloads; nothing is uploaded and nothing is fetched.
+
+- **Code plug builder.** One code plug for every mode (FM, D-STAR, DMR,
+  YSF, P25, NXDN, M17). Drop in your AnyTone, OpenGD77, Icom or CHIRP
+  exports and it merges them into the card files. It also exports back to
+  CHIRP, AnyTone, OpenGD77, an Icom D-STAR repeater list, an **Icom memory
+  CSV** (CS-705 / the IC-705's `Csv\MemoryCh`) and a **Yaesu FTM-6000 ADMS
+  CSV** (analog FM/AM), plus a plain report of what each radio's file cannot
+  hold. The two Yaesu/Icom-memory exports are written from the published
+  file descriptions; they have not been checked against a real CS-705, IC-705
+  or ADMS, so load the result into the radio's own software and look before
+  you rely on it.
+- **Map maker.** Turns an OpenStreetMap `.osm.pbf` extract into a ShackBox
+  offline map file for the MAP app.
+- **Presets editor.** Edits your `PRESETS.TXT` one-tap presets.
+- **Theme editor.** Designs a theme file for a card pack, previewed at the
+  radio's real screen size.
+
+The card files these make go in `\SHACKBOX\CONFIG` (or `\SHACKBOX\MAPS` for
+a map). Nothing a code plug or preset holds lets the radio transmit where it
+may not: the transmit guard checks every channel again at key-up.
+
+#### The squelch
+
+SQL is 0 to 100 %. In FM (FM and FM-N), with ShackBox's own SHARC program
+(DSPPROG.BIN), it is a noise squelch, as stock's: the SHARC measures the
+noise above the voice band (the hiss of an empty channel) and the squelch
+opens when a signal quiets it.
+
+- 0 %: always open.
+- 1 to 49 %: the noise squelch alone. Low settings open on weak, noisy
+  signals; at 49 % it wants a fairly clean signal (about 20 dB SINAD). It
+  opens about 30 ms after a signal comes and closes about 150 ms after
+  it goes, with 3 dB between the opening and closing points so a weak
+  signal does not chatter. A strong station's speech never closes it.
+- 50 % and up: the noise squelch at its tightest and the S-meter squelch
+  too: 50 % any S-meter reading, about 75 % S9, 100 % about S9+60 dB.
+
+The audio fades out over 5 ms when it closes, with no click. In WFM, AM,
+SSB and CW, SQL is the S-meter squelch only (open below 50 %). With
+stock's SHARC program FM is the same (no noise reading). Built and tested
+on the PC on synthetic FM; not yet checked on the radio.
+
+#### SCAN
+
+MENU > SCAN, or the SCAN key: PROGRAM SCAN and MEMORY SCAN, with HOLD, SCAN
+and RESUME; a scan runs on the main screen and any key stops it. Turn SQL up
+until the noise is quiet first: with the squelch open the scan stops at
+once. Status: **Tested on the radio** (earlier build).
+
+#### SCAN > SCANNER
+
+A scanner for public safety, weather and other channels, receive only.
+SCAN's **SCANNER** key opens it and starts scanning.
+
+- It scans your list, `\SHACKBOX\CONFIG\SCANNER.CSV` (see
+  [SCANNER.CSV](#scannercsv)), in up to 8 groups; with no file, the memory
+  channels in FM, AM or a digital mode, as one group.
+- The top line says SCANNING, RECEIVING, PRIORITY, HOLD, ENCRYPTED: skipped,
+  or ALL GROUPS OFF; under it the channel's name, frequency, mode and
+  group, and for a DMR, NXDN or P25 call the IDs ("TG 100 from 1234567").
+  On a digital channel it also shows the code heard (`NAC 293`, `CC 1 TS 2`,
+  `RAN 5`) and what the signal is: VOICE, DATA, or NO SYNC (a carrier
+  without the mode's frames).
+- One key per group: touch it to turn the group off (grey) or on.
+- **STOP / START**, **HOLD** (stay here), **SKIP** (leave it for a minute),
+  **LOCKOUT** (never stop here again), **UNLOCK n** (clear every lockout).
+- The priority channel is looked at every 2 s. A carrier open for 60 s is
+  skipped for 60 s. After a signal ends, scanning resumes in 2 s. These
+  times, and the time each channel is listened to, can be changed with
+  `SET` lines in the file.
+- A channel with a **CODE** stops only for calls with that code; a call
+  with another code is passed by (OTHER CODE: skipped, not logged).
+- A channel whose mode is **AUTO** tries the radio's decoders in turn (P25,
+  DMR, NXDN, NXDN-N, YSF, D-STAR) when its squelch opens, and keeps the
+  first one that hears the mode's frames. The page shows, for example,
+  `AUTO DMR`. If none is found in about 4 s, it plays the signal as FM
+  and shows NO SYNC. The mode found is tried first next time.
+- 824-849 and 869-894 MHz (US cellular) are never scanned: such a line in
+  the file is skipped, and memory channels there are left out.
+- Encrypted P25 calls are never decoded. DMR's are muted as soon as the
+  call's own mark is received; a few radios may not set it (see "DMR
+  networks").
+- Leaving the page leaves the scanner running (a chip at the top of the
+  main screen); touch the chip or press any key to stop it.
+- What was heard is logged to `\SHACKBOX\LOGS\SCANLOG.CSV`.
+- Groups turned off and lockouts are kept while `SCANNER.CSV` stays the
+  same.
+
+No frequencies ship with ShackBox: you write your own list. A trunked
+system (one control channel moving its calls around a pool of frequencies)
+is followed by a separate trunk-following mode, not by this plain scan: P25
+Phase 1 and Phase 2, DMR Tier III and NXDN Type-C. That following is built
+and tested on the PC (receive only, clear calls only) but not yet wired into
+a page on the radio; see [SCANNER.md](SCANNER.md). Check the law where you
+are (see
+[Band and legal notes](#band-and-legal-notes)). Status: **PC-tested,
+radio check pending**: the groups, the CODE column, the SET lines, AUTO
+and the cellular block have not yet been checked on a radio. Receive only.
+
+![SCAN > SCANNER receiving a made-up channel](../site/manual/img/scanner-receiving.png)
+
+#### MPAD
+
+MENU > MPAD, or the MPAD key: a memo pad of frequencies; **WRITE** adds the
+current one, **CLEAR** removes one (SURE?). Kept in
+`\SHACKBOX\CONFIG\MPAD.CSV`. Status: **Tested on the radio** (earlier build).
+
+#### METER
+
+MENU > METER: the meters. Po, SWR, ALC and ID read while transmitting; the
+page marks which work now (RX only, TX only). TEMP is the final amplifier's
+sensor, in its own numbers, with marks where the power goes down and where
+transmit stops ([What else protects the
+transmitter](#what-else-protects-the-transmitter)). Status: **Tested on the
+radio** (earlier build); TEMP on a computer only.
+
+#### SWR
+
+MENU > SWR: the SWR and output power of the last transmission ("No
+transmission since power-on" until then). **START** sweeps the band and draws the SWR; **STOP** ends it. **The sweep transmits**, at its own 5 % of full power whatever the Max TX Power rows say, and needs Transmit ON. STEP and BAR say "not yet". Status: the page **Tested on the
+radio** (earlier build); the sweep: **Transmit: bench only**.
+
+#### AUDIO
+
+MENU > AUDIO: an audio scope of the receive audio, with SPAN, REF, TIME and
+NOTCH, and PEAK and RMS in dBFS ("squelch closed" when the squelch is
+shut). Status: **Tested on the radio** (earlier build).
+
+#### RECORD
+
+MENU > RECORD: records the receive audio as 16 kHz mono WAV files,
+`RECnnnnn.WAV` in `\SHACKBOX\RECORD\`. **REC** starts, **STOP** stops,
+**DELETE** (press again to confirm) deletes. Free space is shown. Playback
+on the radio: "not yet" (copy the files to a PC). Instant replay's saves go
+here too. Status: **Tested on the radio** (earlier build).
+
+#### SCOPE
+
+MENU > SCOPE closes the menu and shows the band scope.
+
+### MENU 2 pages
+
+#### DV MEMORY
+
+MENU > DV MEMORY: your D-STAR repeater list, `\SHACKBOX\CONFIG\RPT.CSV`
+(you write it; none ships). **USE** sets R1 and R2 (and UR CQCQCQ) and
+tunes the receiver; **GROUP** filters by group; **NEAR** sorts by distance
+(a GPS fix and LAT/LON in the file needed). Nothing transmits from this
+page. See [RPT.CSV](#rptcsv). Status: **PC-tested, radio check pending**.
+
+#### CS
+
+MENU > CS: the D-STAR call sign settings UR, R1, R2, MY and Note, with EDIT,
+CQ, RX>CS (the last caller heard) and DIRECT (simplex). Status: **PC-tested, radio check pending**.
+
+#### CD (RX HISTORY)
+
+MENU > CD, or QUICK > RX History: the last 100 digital voice calls (mode,
+caller, name or message, to whom, how long, how long ago). Touch one for
+DETAIL, hold one (or **STATION**) for [its station page](#who-is-this-station); CLEAR empties the list. Kept in `\SHACKBOX\CONFIG\CALLLOG.BIN`.
+Status: **Tested on the radio** (earlier build).
+
+#### Calls to you (call alert)
+
+When somebody calls **your** call sign or ID in a digital voice mode, a note
+comes up over whatever page is open ("Q0ABC is calling you", the mode and the
+time), with a short beep, and **CALL** stays on the status bar until you have
+looked. Touch the note for the caller's [station page](#who-is-this-station);
+touch CALL, or QUICK > Calls to You, for the last 6 callers. Calls off the air
+and over the hotspot count alike. SET > Function > Call Alert: ON (by
+default), NO BEEP or OFF. **It never transmits and never answers.**
+
+| Mode | You are told of |
+|---|---|
+| D-STAR | a call with your call sign in UR |
+| DMR | a private call to your DMR ID. Not the "Call Alert" button of a handheld: each maker sends its own and it is not in the published standard |
+| P25 | a unit-to-unit call to your ID. Not P25's own call alert message (not decoded) |
+| NXDN | an individual call to your ID |
+| M17 | a call to your call sign, off the air |
+| YSF | a call to your call sign, off the air; most Fusion radios send ALL, so seldom |
+| dPMR, FreeDV | nothing: no address of yours to compare |
+
+Set your call sign and IDs first (SET > My Station, SET > DV My Station).
+Talk group calls are not calls to you. A caller who keys again and again
+beeps once; there are at most 5 beeps in 10 minutes. An encrypted call shows
+only that it came. While a card app runs there is no alert. More:
+[docs/CALL_ALERT.md](CALL_ALERT.md). Status: **PC-tested, radio check
+pending**.
+
+#### DV A-RPLY
+
+MENU > DV A-RPLY: D-STAR auto reply (OFF, ON, VOICE, POSITION) and the
+calls to you in the RX HISTORY. With Transmit ON it answers a call to you by itself, so turn it on only while you are at the radio. Status: **PC-tested, radio check pending**; sending: **Transmit: bench only**.
+
+#### DV GW (HOTSPOT)
+
+MENU > DV GW: the built-in hotspot. A handheld talks to the IC-705 on one
+simplex frequency, and the IC-705 talks to a network over Wi-Fi. Half
+duplex: one call at a time.
+
+- **LINK** links to the network chosen in SETUP; HEARD and RECENT show who
+  was heard; network calls play through the radio's own receive path. A
+  dashboard is at `/hotspot` on the web page (it needs `CONSOLE_PASSWORD`,
+  see [Wi-Fi](#wi-fi)). The hotspot needs Wi-Fi and SET > My
+  Station's call (and DMR ID for DMR). LINK is refused while SCOUT runs
+  (one receiver).
+- **SETUP**, network page: NET (DExtra for D-STAR, DMR, YSF, M17, P25 or
+  NXDN), SERVER, PORT, PASSWORD (shown as stars, never logged; the DMR
+  password can also come from `\SHACKBOX\CONFIG\HOTSPOT.TXT`), OPTIONS (DMR
+  talk groups as the network takes them), SLOT, CC, ESSID, FREQ (the
+  hotspot frequency), MODULE (M17), POSITION (NONE by default, or the GPS
+  position sent to the DMR network) and TG (the DMR talk group, and the
+  NXDN reflector's talk group).
+- **The three keys under LINK** belong to the network you chose. They only
+  open or set what that network keeps; none of them links, unlinks or turns
+  RF TX on, and EXIT leaves everything as it was.
+
+  | NET | second key | MOD | HOST |
+  | --- | --- | --- | --- |
+  | DExtra (D-STAR) | the reflector, typed: `XRF012` or `XLX307` | the next module | its host, typed |
+  | YSF, P25 | REFL: the list of rooms or reflectors | none: it says so | SERVER, typed |
+  | M17 | REFL: the list | the next module | SERVER, typed |
+  | NXDN | REFL: the list; its number becomes the TG | none | SERVER, typed |
+  | DMR | TG: DMR has no reflector, so you type the talk group | none | SERVER (the master), typed |
+
+  The list is `DVDIR.BIN` on the card (as SETUP > LIST); without that file
+  the page says so. In HOST you can also type a name from your own
+  `REFLECT.CSV`.
+- **D-STAR reflectors.** With NET = DExtra, REFLECTOR takes an **XRF** name
+  (XRF + three digits, such as `XRF012`) or an **XLX** name (XLX + three
+  characters, such as `XLX307`), and MODULE the module letter. XLX
+  reflectors run the DExtra protocol, so the radio links them the same way;
+  an XLX reflector has no `xreflector.net` name, so give its HOST (typed, or
+  in `\SHACKBOX\CONFIG\REFLECT.CSV`). In DV GW SETUP's **LIST** (the DV
+  network directory), XRF and XLX reflectors are pickable; **REF** and
+  **DCS** are shown greyed. ShackBox does not link **REF** (DPlus): a DPlus
+  reflector links only a call sign registered in the D-STAR "US Trust"
+  gateway system, which the radio cannot arrange on its own ("REF: needs
+  D-STAR registration"). It does not link native **DCS** either: no openly
+  published description of the DCS link exists to build it from ("DCS: no
+  open link protocol"). An XLX reflector's **DMR** or **Fusion (YSF)** side
+  can still be reached by setting NET to DMR or YSF and pointing it at the
+  XLX reflector's DMR / YSF address and module.
+- **P25 and NXDN** reflectors use no password: LINK joins the reflector
+  over Wi-Fi (type its SERVER and PORT, and for NXDN a TG; no server list
+  is shipped) and HEARD/RECENT show who is talking.
+  - **P25 has sound**, from the reflector to the speaker, and to a P25
+    handheld when RF TX is on. A call is heard only once it has said that
+    it is not encrypted; encrypted calls are shown but never played.
+    A handheld's call is **not sent to a P25 reflector** yet: some bytes
+    of those packets are not explained anywhere, so it says "not proven on
+    this network yet". The sound is checked on the computer, not yet with
+    a live reflector.
+  - **NXDN shows who is talking and the talk group, with no sound**: no
+    published source says where the voice is in the packet. It is never
+    relayed to RF. A recording of a real reflector can settle it
+    (`tools/dv_capture.py`, docs/HS_NETWORKS.md).
+- **SETUP**, RF page (the key left of return): each DV mode on or off,
+  RELAY, RF TX, TX MODE, TOT (1 or 2 min) and HANG (1 to 20 s).
+- **RELAY ON** sends the calls the radio hears on FREQ to the network:
+  D-STAR to DExtra, DMR to DMR, YSF to YSF, M17 to M17, and NXDN reframed
+  to DMR or YSF. This is not a transmission on the air. Anything else needs XCODE.
+- **XCODE ON** converts the voice between modes, so a DMR handheld can talk
+  on a D-STAR, YSF or M17 network and hear it back. All of D-STAR, DMR,
+  YSF, NXDN, P25 and M17 handhelds are built. It is OFF by default, and
+  whether the radio is fast enough is **not yet checked on a radio**.
+- **RF TX** puts network calls on the air to the handheld. It is **OFF until you turn it on** in SETUP > RF, and not yet checked on a radio: first a dummy load, 1 % and a second radio decoding. DV GW shows "RF TX ON" while it may send. It
+  goes through the transmit check like everything else: Transmit ON, Max TX Power, band plan, 2 minutes a call, 60 an
+  hour, and Transmit OFF stops it at once.
+- **SETUP > LINKS** (the third SETUP page), both OFF until you choose them
+  and tested on the PC only:
+  - **RF MODE AUTO**: with LINK ON the radio goes to FREQ and steps through
+    the RF page's modes until it hears your handheld, then holds that mode
+    for the call and the hang time. Turn on only the modes you use: each
+    extra one can cost about half a second of a first call. LINK OFF gives
+    you back your own frequency and mode. Turning the dial takes the radio
+    back at once. FIXED: you set the mode, as before.
+  - **NETWORKS 2 or 3**: more networks at the same time, from `NET2=` and
+    `NET3=` lines in `\SHACKBOX\CONFIG\HOTSPOT.TXT`, for example
+    `NET2=DMR,tgif.example.net,TG=31075,PREFIX=310`. Your talk group, then
+    your mode, chooses the network. One call at a time; a call from one
+    network never goes to another.
+- **TERM** (Network Terminal) talks to the linked network on the radio's
+  own microphone, never on the air.
+
+Settings from an older build load with NET DExtra, RELAY off and RF TX
+off, one network and RF MODE FIXED. Status: **Page checked on the radio** (2026-12-22: SETUP's network
+and RF pages open, RF TX and RELAY off). Linking and relaying:
+**PC-tested, radio check pending**; no network has been linked from a
+radio yet. RF transmit: **Transmit: bench only**. Details:
+`firmware/docs/HOTSPOT.md`, `firmware/docs/HOTSPOT_AUTO.md`.
+
+##### Using the hotspot, step by step
+
+1. Set your call and DMR ID in SET > My Station, and join Wi-Fi in SET >
+   WLAN Set.
+2. DV GW > SETUP: choose NET, type SERVER (and PORT if it is not the
+   network's usual one). For DMR also the PASSWORD and TG.
+3. Touch **LINK**. When it says linked, network calls play on the speaker.
+4. To use a handheld: set FREQ (and CC for DMR) as the handheld's simplex
+   channel, tune the radio there in the handheld's mode, and turn **RELAY**
+   ON. Your calls now go to the network. Nothing is transmitted yet.
+5. To hear the network on the handheld, turn **RF TX** ON and choose TX
+   MODE. **This transmits**, at SETUP > LINKS > **TX POWER**: 1 % (about 0.1 W)
+   until you change it, never above Max TX Power. Transmit ON, dummy load first, handheld on low
+   power a few feet away. Never connect the handheld to the radio with a
+   cable.
+6. For a handheld in one mode and a network in another, turn **XCODE** ON.
+
+##### DMR networks
+
+BrandMeister, TGIF, FreeDMR and DMR+ hotspots use the same kind of login,
+and SETUP has every field it needs. **None has been linked from a radio
+yet.** One DMR network at a time, or up to three with NETWORKS.
+
+- Use the **hotspot password** or security key from your account on that
+  network, not the password you log in to its web site with.
+- Several networks: give each server its own `DMR_PASSWORD@server=` line
+  (see [Network Terminal mode](#network-terminal-mode)).
+- Follow each network's own rules for hotspots.
+
+- **Encrypted DMR calls are blocked**, from the network and from your
+  handheld: not sent on the air, not sent to the network. The
+  call shows **ENC**, and for a handheld's call the page says "not sent:
+  encrypted".
+  - ShackBox can only see it if the call says so (its privacy bit, or a
+    privacy header). **Some radios' simple "basic privacy" may not say it.**
+    Such a call looks like any other: it is passed on, and sounds like
+    noise.
+  - Do not use encryption on a handheld that talks to the hotspot: amateur
+    rules in most countries forbid it.
+  - A normal call is not delayed. If the hotspot comes in after a call has
+    started, it passes nothing on for up to half a second, until the call
+    has said that it is not encrypted. A very weak handheld can take longer,
+    or not be passed on at all: go closer.
+  - When you just listen to DMR, the speaker plays every call, a weak one
+    too, until ShackBox knows that it is encrypted. Then it goes quiet to
+    the end of the call. If you come in late you can hear a moment of noise
+    first; on a weak signal it can last longer.
+  - Tested on a computer only, not yet with a real encrypted radio.
+- A network's call is ended after 4 minutes, so that one that never stops
+  does not hold the channel.
+
+##### Parrot: hear yourself first
+
+A parrot records your call and plays it back, so nobody else has to
+listen. On BrandMeister it is usually number 9990 as a private call: type
+`9990P` in TG for Network Terminal, or call 9990 as a private call from the
+handheld. Some networks want a talk group call instead: `9990`. Talk for a
+few seconds, let go, and wait.
+
+#### PICTURE
+
+MENU > PICTURE: D-STAR pictures received (CAPTURE: OFF, FAST, ANY; VIEW; the
+viewer's CLOSE), kept in `\SHACKBOX\PICTURE\`. Sending pictures is not built ("not yet"). Status: **PC-tested, radio check pending**.
+
+#### GPS
+
+MENU > GPS: the fix (NO FIX, 2D FIX, 3D FIX), position and altitude, HOT and
+COLD start, the raw NMEA, and the **Track** row (the GPS logger on or off,
+its file and point count). This page shows your position: leave it out of
+screenshots you share. Status: **Tested on the radio** (earlier build); the Track row: PC-tested, radio check pending.
+
+#### DTMF
+
+MENU > DTMF: DTMF memory channels (EDIT, DEL, CLEAR, OK, CANCEL; SPEED),
+kept in `\SHACKBOX\CONFIG\DTMF.CSV`. **SEND** sends the chosen memory: FM only, with Transmit ON. This page has no DTMF decoder (HOME has one).
+Status: **PC-tested, radio check pending**; SEND: **Transmit: bench only**.
+
+### MENU 2 > DIGITAL
+
+MENU 2 > DIGITAL holds the digital modes and ShackBox's own pages as seven
+pages of tiles, a group a page (turn the MAIN dial or touch a page number
+for the next):
+
+| Page | Tiles |
+|---|---|
+| 1 Decoders | FT8, CW, RTTY, PSK, OLIVIA, WSPR, HELL, SSTV, NAVTEX, ACARS |
+| 2 Data and links | APRS, AIS, POCSAG, BBS, ARDOP, WINLINK, WL GW, PC TX, XARA, HOME |
+| 3 Maps and field | CLOCK, SAT, POTA, SCOUT, FOX, HAMCLOCK, CONTEST, FIELD DAY, EMERGENCY, WEATHER |
+| 4 Tools | CW MEM (the KEYER page), MORSE, VOICE MEM, DMM, APPS, PRESETS, WWV, CODE PLUG |
+| 5 More decoders | JS8, JT9, CW SKIM, WEFAX, CUBESAT, PACKET, DSC, SELCAL, NWR SAME, ALE |
+| 6 Digital voice | FREEDV, dPMR, DR, RPT DIR, P25 TRUNK |
+| 7 Planning and awards | MAP, ROUTE, PROP, DX CLUSTER, AWARDS, MESSAGES, NETS, BEACONS |
+
+A tile that is a card app says **not installed** when its file is not in
+`\IC-705\APPS` on the card; touch it and the page says which file to copy.
+
+Each page goes back to its DIGITAL tile page, except CLOCK, which goes
+straight back to the main screen. The most used ones are also on MENU 3.
+OLIVIA, JS8, ARDOP, WINLINK, WL GW, PC TX, FIELD DAY and APPS have not run on a
+radio yet: treat them as coming (see their sections below). Anything on
+them that could transmit goes through the same transmit guard (Transmit OFF until you turn it on, a touch on the radio after every
+power-on, and the Max TX Power ceiling: 100 % on a new install; set it to 1 % for the bench). All are open in this release, and most have never been measured on a radio: dummy load first.
+
+Most digital pages decode the receive audio as the speaker gets it, before
+the volume knob: **the squelch must be open** (SQL to 0 for SSB work). Many
+need the GPS's UTC time (FT8, WSPR, the logs). Pages that tune the radio
+for themselves put it back where it was when you leave, where the text
+says so.
+
+#### FT8 (and FT4)
+
+DIGITAL > FT8. Receives FT8, or FT4 (7.5 s cycles, receive only). **TUNE**
+goes to the band's FT8 (or FT4) dial frequency in USB. Decodes are listed,
+with a waterfall; the GPS's time sets the slots ("No UTC time: the GPS on"
+otherwise). **CQ**, **REPLY** and **STOP** are the transmit keys: they send once Transmit is ON. CQ, or your call to a station, goes on every other slot until it is answered or you touch **STOP**: the radio does not stop it for you, so stay with it. A finished contact ends by itself. A time limit with no touch on the radio is OFF unless you set one (SET > Function > Auto TX minutes). SET > Function > FT8 in Background keeps decoding with the page closed.
+Status: receive **Tested on the radio** (earlier build); transmit: **Transmit: bench only**.
+
+#### CW
+
+DIGITAL > CW: a CW decoder with a waterfall (the radio in CW or SSB).
+**PITCH** sets the tone, **AUTO** follows the strongest tone (200-1400 Hz),
+**LOCK** keeps the pitch (touch a signal on the waterfall, or MULTI),
+**CLEAR** clears the text. Status: **Tested on the radio** (the page;
+earlier build); the decoder was checked on recordings, not yet on the
+air.
+
+#### RTTY
+
+DIGITAL > RTTY: an RTTY decoder (the radio in RTTY, USB or LSB). **SHIFT**,
+**BAUD** (45.45, 50, 75, 100), **REV** (reverse), **UOS** (unshift on
+space), **CLEAR**. **TX** opens a line to send (A-Z, 0-9 and a few signs,
+63 at most; OK sends it): HF only, USB or LSB, with the page's mark, shift,
+baud and REV. A card app (`RTTY.BIN`), from `\IC-705\APPS`. Status: receive **Tested on the radio** (the page; earlier
+build). RTTY transmit: **Transmit: bench only**.
+
+#### PSK
+
+DIGITAL > PSK: PSK31 and PSK63 receive (the radio in USB or LSB). **MODE**
+(PSK31 or PSK63), **AFC**, **SQL**, **CLEAR**; IMD and quality shown.
+A card app (`PSK.BIN`), from `\IC-705\APPS`. Status: **PC-tested, radio check pending**.
+
+#### WSPR
+
+DIGITAL > WSPR: WSPR receive in 2-minute slots. **TUNE** goes to the band's
+WSPR frequency in USB; decodes show the call, grid, power, SNR and drift.
+**MARS** shows MarsChat text carried in WSPR frames. FT8 and WSPR share the
+receiver's memory: close one to use the other. Status: **Tested on the
+radio** (the page; earlier build); the decoder read real stations from
+a band recording.
+
+#### APRS
+
+DIGITAL > APRS: APRS receive on 144.390 MHz FM (**TUNE** goes there).
+**LIST** and **RADAR** (the stations around your GPS position; **IN** and
+**OUT** set its range). On the radar you can show an offline street map
+behind the dots, so you see where stations are on the roads around you: put
+an OpenStreetMap map for your area in `\SHACKBOX\MAPS` (make it on the
+website's map maker, the same files the MAP app uses) and touch the view key
+again: it goes from **LIST** to **RADAR** to **MAP** and back, and the choice
+is saved (USB console: `aprs map on|off`). It draws in the same window as the radar — your place at
+the centre, the same range — and shows "(c) OpenStreetMap contributors" as
+the map's licence asks. Receive only: the map never keys the radio. With no
+GPS fix, no map for where you are, or the overlay off, the radar looks as
+before. **BEACON** (one position beacon) and **TIMER**
+(a beacon every 5 to 60 minutes) send your position on the air once Transmit is ON.
+**TX+** opens a small transmit panel with two more:
+
+- **Smart beacon** (on/off): instead of a fixed timer, it sends your
+  position when you are moving and holds back when you are parked, with an
+  extra beacon on a sharp turn (the usual SmartBeaconing rule). It uses the
+  GPS speed and heading, your call and beacon text from SET, and the same
+  guarded transmit path as the beacon.
+- **Digipeater** (Off / Fill-in / Wide): repeats the frames it hears by the
+  new-N rule (Fill-in handles `WIDE1-1`; Wide handles `WIDEn-N` up to 2). It
+  only keys in band (6 m and up) and in FM, only when the channel is free
+  and the frame is new, and it answers to your call (SET > My Station). It
+  is a station under automatic control: it goes on, at most 30 frames an
+  hour, until you turn it or Transmit OFF, so follow your country's rules
+  for a station left alone. SET > Function > Auto TX minutes (OFF by
+  default) makes it stop after that long with no touch.
+
+One automatic transmit runs at a time: starting a beacon stops the
+digipeater, and the other way round. Both are **OFF at every power-on**; you turn them on, with Transmit ON. The page closing stops them. The page
+also points out:
+
+- **A frequency heard** in a beacon or a "QSY" message: a note, and for 2
+  minutes the TUNE key reads **QSY** (amber); touch it to listen there (the
+  shift and tone are shown, not set).
+- **A message to your call** (SET > My Station's): shown. No
+  acknowledgement or answer is sent.
+- **A station nearby** (within 5 km; a GPS fix needed): said once.
+
+The same notice is not repeated within 30 minutes. Status: the page
+**Tested on the radio** (earlier build); the notices and QSY: **PC-tested,
+radio check pending**; BEACON, TIMER, **Smart beacon** and the
+**Digipeater**: **Transmit: bench only**, not yet tried on a radio.
+
+#### BBS
+
+DIGITAL > BBS: your personal packet mailbox. Today it monitors: HEARD
+(frames heard), CONNECTS (connect requests to your call), MAIL (messages
+kept on the card in `\SHACKBOX\BBS\`: READ, BACK, VIEW, DEL), MON ON/OFF,
+SSID. Answering calls is OFF until you turn it on ("BBS OFF"), needs Transmit ON, refuses frequencies outside its band list and sends its station ID. It answers by itself: read [Band and legal notes](#band-and-legal-notes) first. Status: the page **Tested on the radio** (earlier build);
+answering: **Transmit: bench only**.
+
+#### HELL
+
+DIGITAL > HELL: Feld Hell and FM Hell (FSK) receive, printed as a strip.
+**MODE** (FELD, FSK, FSK-R), **AUTO**, **SLIP**, **CONTRAST**, **CLEAR**.
+The radio in USB or LSB. Status: **Tested on the radio** (the page; earlier
+build). **TX** sends a typed line once Transmit is ON (**Transmit: bench only**). A card app (`HELL.BIN`), from `\IC-705\APPS`.
+
+#### SSTV
+
+DIGITAL > SSTV: SSTV picture receive in Martin, Scottie, Robot 36/72 and PD.
+**SAVE**, **AUTO SAVE**, **CLEAR**, **VIEW** (the saved pictures, in
+`\SHACKBOX\SSTV\`). The radio in USB, LSB or FM. **SEND** sends the picture shown: USB only, with Transmit ON (**Transmit: bench only**). Status: Martin: **Tested on the radio** (the page;
+earlier build); the other modes: **PC-tested, radio check pending**; none yet checked on a real SSTV signal.
+A card app (`SSTV.BIN`): save a picture you want before EXIT.
+
+#### HOME
+
+DIGITAL > HOME: DTMF home automation. You key `*`, a PIN, a code and `#` on
+your handheld; the radio decodes it and tells your home system over Wi-Fi
+(an HTTP request or an MQTT message), as set in
+`\SHACKBOX\CONFIG\HOME.CSV`. **ON** listens (not kept over a restart),
+**TEST** sends the picked code's action, **RELOAD** reads the file again.
+Wrong PINs lock it for a while. Receive only. **DTMF is not secure**:
+anyone listening can copy and replay it, so never use it for locks, doors
+or alarms. Status: **Tested on the radio** (the page; earlier build).
+
+#### CLOCK
+
+DIGITAL > CLOCK: a world map with the grey line (day and night), the time,
+and the stations heard, placed by their locator: FT8, FT4, WSPR, APRS and
+digital voice calls (D-STAR callers by prefix), and the hotspot's state.
+After a SCOUT scan, its squares are drawn by band. The map is `WORLD.MAP`
+(Natural Earth, public domain). There is no solar or propagation data. Its
+return key goes straight back to the main screen. Status: **Tested on the
+radio**.
+
+#### MAP
+
+DIGITAL > MAP: an offline street map from the SD card, your own place and
+the stations you know, receive and display only (it never tunes or keys
+the radio). A card app (`MAP.BIN`). It is on the Planning and awards page (7).
+
+- The map is a baked street map in `\SHACKBOX\MAPS\*.O7M`, made on a PC
+  from OpenStreetMap data with `tools/mapbake` (roads in three widths,
+  water and coastline). The app opens every map file on the card and draws
+  the one that covers the centre. The **(c) OpenStreetMap contributors**
+  credit (ODbL) is always on the map.
+- Your own place is a white cross, from the GPS fix, or from the SET > My
+  Station grid's middle when there is no fix.
+- The stations are dots, coloured by where they were heard (FT8, FT4,
+  WSPR, APRS, digital voice), read from `\SHACKBOX\CONFIG\STATIONS.CSV`
+  (the same list the HamClock app uses: `CALL,GRID` or `CALL,LAT,LON`).
+- **MAIN** zooms in and out; a **drag** pans; **MULTI** steps the station
+  in focus (a ring), and the panel then shows its call, the distance and
+  the bearing from your place; **CENTRE** returns to your place. The panel
+  shows the map file in use (or **No map on the card** / **No map for this
+  place** / **map damaged**), the scale (metres per pixel) and a scale bar.
+- A missing, empty or damaged map file is a plain message, never a crash
+  or a blank page; a damaged tile shows what was drawn and says **map
+  damaged**.
+
+Status: **PC-tested (the drawing and the geometry); not yet run on a
+radio.**
+
+#### DMM
+
+DIGITAL > DMM: a Bluetooth multimeter's reading through a small Wi-Fi
+bridge (an ESP32-C3 that talks to the meter; the radio's own Bluetooth
+cannot). **HOLD**, **RESET** (MIN, MAX, AVG), **LOG** (to
+`\SHACKBOX\LOGS\DMM\`), **ALARM** with **HI** and **LO** limits, and a
+2-minute trend. The bridge's address can be set in
+`\SHACKBOX\CONFIG\DMM.TXT` (`HOST=` and `PORT=`). Status: **PC-tested,
+radio check pending**.
+
+#### NAVTEX
+
+DIGITAL > NAVTEX: NAVTEX marine safety messages on 518, 490 or 4209.5 kHz,
+receive only. **TUNE**, the **MSGS**, **KINDS** and **STATIONS** views,
+**FILTER**, **AUTO SAVE** (to `\SHACKBOX\NAVTEX\`), **CLEAR**. A card app
+(`NAVTEX.BIN`): the list is empty when you open it again, the files stay.
+Status: **PC-tested, radio check pending**.
+
+#### SAT
+
+DIGITAL > SAT: satellite passes, receive only. A card app (`SAT.BIN`).
+
+- **Passes** (right): up to 8, soonest first: UP for a pass on now, then
+  AOS (UTC), the highest elevation and the time to AOS. Grey names:
+  elements over 30 days old. Touch a row to pick it.
+- **Sky plot** (left): north up; the horizon, 30 and 60 degrees; the pass
+  from AOS (green) to LOS (red); the satellite now in amber.
+- **Now:** azimuth, elevation, range and range rate; RX (the downlink as
+  heard here), the nominal downlink and the Doppler shift.
+- **TRACK:** keeps the receiver on the downlink plus Doppler during the pass
+  (from 10 minutes before AOS). Turn the main dial to fine-tune; the offset
+  is kept. Picking another satellite or leaving the page turns TRACK off.
+
+It needs `\IC-705\SAT\TLE.TXT` (element sets such as CelesTrak's amateur
+group, refreshed weekly) and, optionally, `SATS.TXT` (which satellites, and
+their downlinks); see [The SAT files](#the-sat-files). It uses the GPS's
+time and position (or SET > My Station's grid); the position is never
+logged. There is no uplink and no transmit. Status: **Tested on the radio**
+(the pass list and Doppler from real elements; no real pass heard yet,
+TRACK during a pass not yet checked).
+
+![SAT: the passes and the sky plot](../site/manual/img/sat-passes.png)
+
+#### POTA
+
+DIGITAL > POTA: Parks on the Air and Summits on the Air, both sides of the
+contact, receive and logging only.
+
+- **POTA / SOTA** picks the program; **ACTIVATE / HUNTER** picks your side.
+- **Activator:** touch MY PARK (or MY SUMMIT) and type your reference (POTA
+  like `US-1234`, SOTA like `W1/AM-001`; only the form is checked). **LOG**
+  asks for their call and logs the contact with the radio's frequency and
+  mode and the GPS's UTC time (no GPS time: not logged, the page says so).
+  The count shows today's (UTC) contacts out of **10** (POTA) or **4**
+  (SOTA); a dupe is logged but does not count. Your own call is refused.
+  **SPOT** writes a self-spot line to a queue file: nothing sends it yet.
+- **Two-fer** (POTA): type two parks in MY PARK joined by `/`
+  (`US-1234/US-1235`; the keyboard has no comma; 16 characters at most).
+  Each contact counts for both parks and goes in both parks' files. The big
+  count is the park with fewer; the line under the contacts shows each
+  park's count.
+- **P2P** (POTA, the activator's fifth key): their park, or two joined by
+  `/`, for the next contact only. It is logged as park to park, and the
+  recent line shows `P2P US-0005`. An empty entry clears it.
+- **Park names:** if `\SHACKBOX\LOGS\POTA\PARKS.CSV` is there (your own list,
+  sorted by reference; none ships with ShackBox), the line under the
+  contacts shows each park's name and location, "(not in PARKS.CSV)", or
+  why the file could not be read. Format:
+  `reference,name,location,grid,latitude,longitude`, one park a line.
+- **Hunter:** the spot list from the card (`POTASPOT.JSN`, `SOTASPOT.JSN`,
+  copied there by hand for now), newest first; **MORE** pages, **READ**
+  reads the file again. **Touch a spot to tune to it**; LOG logs their call
+  with their reference.
+- Logs go to `\SHACKBOX\LOGS\POTA\` as ADIF, ready to upload, one file per
+  park per UTC day: `A<yymmdd><k>.ADI` for an activation (`k` is A for the
+  day's first park, B the second ...), `H<yymmdd>.ADI` for the day's
+  hunted contacts. Each contact is written as it is logged.
+
+No network code yet: spots over Wi-Fi and sending self-spots are a later
+phase (POTA's permission first; nothing connects to SOTA until the SOTA
+team approves). Status: **Tested on the radio** (the page opens with
+sensible data, earlier build). The two-fer, P2P and park names: **Page
+checked on the radio** (2026-12-22: a two-fer taken, the park names line
+shown, P2P set and cleared). LOG: **Tested on the radio**
+(2026-12-22: a made-up contact counted 1/10 and written to the park's ADIF
+file; the same call again marked a dupe and not counted). SPOT:
+**PC-tested, radio check pending**.
+
+![POTA, activator side, before a park is typed](../site/manual/img/pota-activator.png)
+
+#### SCOUT
+
+DIGITAL > SCOUT: which bands are open, and to where, receive only. The
+radio hops FT8's dial frequencies band by band (160 m to 2 m), listens a
+few 15-second slots on each, decodes what it hears and puts the stations on
+the CLOCK map in each band's colour.
+
+- A row a band: DEC (decodes), FAR km and CALL (the farthest station), SL
+  (slots listened to), LAST (UTC). Touch a row to tick or untick the band.
+- **START / STOP**, **SLOTS** (1, 2, 3 or 4 a band), **MAP** (the CLOCK
+  page).
+- Scout keeps running with the page closed. At STOP the frequency and mode
+  from before START come back. Opening FT8 or WSPR, or tuning the radio
+  yourself, stops it. It cannot start while the hotspot is linked.
+
+It needs the GPS's time. Status: **Tested on the radio** (decoded FT8
+stations on 80 m and gave the frequency back).
+
+![SCOUT after a scan (made-up stations)](../site/manual/img/scout-scanned.png)
+
+#### PROP
+
+DIGITAL > PROP: an HF propagation **estimate**, a
+band-by-hour chart of where the bands are likely open from your grid to a
+place, receive and display only. A card app (`PROP.BIN`). It never tunes or
+keys; it only draws.
+
+The chart is ten rows (160 m at the bottom up to 10 m at the top) by
+twenty-four UTC hours. A cell is green (**open**), amber (**absorbed**: the
+daytime D layer soaks up the low bands) or grey (**closed**: above the
+highest usable frequency). A cyan frame marks the current hour.
+
+- **FROM**: your grid square. It starts from SET > My Station's grid, or
+  from the GPS fix when none is set; touch it to type another.
+- **TO**: the destination. Touch it, or turn **MAIN**, to step through the
+  regions (NE US, Europe, Japan, Australia and so on); the last choice,
+  Custom, lets you type any grid.
+- **SFI** and **Kp**: the 10.7 cm solar flux and the K index. You type these
+  in (there is no internet fetch here); the line under the chart shows them
+  with how long ago they were entered, or "default values" until you set
+  them. **MULTI** turns the solar flux.
+- **PATH**: short or long path round the great circle.
+
+The line under the chart also gives the maximum and lowest usable
+frequencies for the hour now, and day or night at the path's mid-point.
+
+It is an **estimate** from textbook/ITU relations (the secant law, a Chapman
+layer, Covington's flux-to-sunspot number, D-region absorption), with
+ShackBox's own round-number coefficients, not measured data: use it as a
+hint and check it against what SCOUT actually decodes. It needs the clock
+(the GPS, or ShackBox's time) to place the hours and mark "now".
+
+Status: **not tried on a radio.**
+
+#### FOX
+
+DIGITAL > FOX: fox hunting, the hound's side, receive only. A card app
+(`FOX.BIN`).
+
+- **RUN / PAUSE:** a reading a second: the S-meter, the scope's level at the
+  tuned frequency, the GPS position and time, ATT and the RF gain.
+- **The map:** you in the middle (the green cross), north up, the readings
+  as dots from blue (weak) to red (strong); the 8 strongest ringed.
+  **MULTI** changes the range.
+- **The best guess** (the violet cross): the strength-weighted centre of
+  the 8 strongest readings. It only ever lands among the places you have
+  been: walk round the transmitter, not past it.
+- **Bearings:** the MAIN dial sets a bearing, **MARK** drops it from where
+  you are (a GPS fix needed); where two or more cross, a red square.
+- **ATT** (HF only so far) and **RF** (100, 50, 25, 13, 6 %), for close in.
+- **CLEAR** (twice within 3 s) starts over, with a new file.
+- Tracks go to `\SHACKBOX\LOGS\FOX\FOXnnnn.CSV`. Leaving the page ends the
+  run.
+
+Status: **Tested on the radio** (the page opens and runs; not yet used on a
+real hunt). The fox (transmitter) side is not built.
+
+#### ACARS
+
+DIGITAL > ACARS: aircraft text messages on the VHF airband (AM), receive
+only. Opening it tunes the last ACARS channel (131.550 MHz at first) in AM;
+leaving puts the radio back. A card app (`ACARS.BIN`): the list is empty when
+you open it again.
+
+- The list, newest first: UTC, registration, flight, label, text. Amber
+  "BCS!" marks a message that failed its check; cyan, one with a position.
+- Touch a row (or MULTI and READ) for the whole message; LIST or BACK
+  returns.
+- **CHAN:** 131.550, 131.725, 130.025, 129.125, 130.450, 131.125 MHz.
+- **SAVE** (on at start): each message to `\SHACKBOX\ACARS\ACARS.TXT`.
+- Positions are shown as text, marked UNCONFIRMED, not drawn on a map.
+
+**Check the law where you are**: listening to ACARS is an offence in the UK
+and Germany. Airband transmit is impossible: the band plan refuses it.
+Status: **Tested on the radio** (the page opens and runs).
+
+#### SELCAL
+
+DIGITAL > SELCAL: an aircraft **SELCAL** (selective-calling) alert, receive
+only. SELCAL lets a ground station call one aircraft's crew without their
+listening all the time: it sends a short burst of two tone pulses, two tones
+each, that spell the aircraft's four-character code (for example `AB-CD`).
+SELCAL works on the aeronautical HF and VHF channels, which use SSB or AM. A
+card app (`SELCAL.BIN`): the list is empty when you open it again.
+
+- The page keeps the radio where ShackBox left it. **Tune the aeronautical
+  channel yourself** with the MAIN dial, in AM or USB; the top line shows the
+  frequency, mode and S-meter.
+- **Heard:** the four-character codes decoded, newest first. A code that
+  matches your alert code is marked with `!` and in amber, and a note flashes
+  up ("SELCAL for `ABCD`").
+- **Alert code and tone set** come from `\SHACKBOX\CONFIG\SELCAL.TXT`, a plain
+  text file you make: a line `target=ABCD` (your aircraft's code) and a line
+  `tones=16` or `tones=32`. Without the file the page still lists every code
+  it hears, with no alert. Two tone sets are supported: the original 16 tones
+  (SELCAL-16, A–S) and the 32-tone expansion (SELCAL-32, adding T–Z and 1–9).
+- **TONES:** switch SELCAL-16 / SELCAL-32 on the radio (this clears the list).
+  **CLEAR:** forget the list. **EXIT:** back to DIGITAL, radio unchanged.
+- On the USB console: `selcal` shows the state and the codes heard, `selcal
+  clear` empties the list, and `selcal watch` reads `SELCAL.TXT` again.
+
+**Check the law where you are**: airband listening is allowed in the US; in
+the UK (Wireless Telegraphy Act 2006 s.48) and Germany it is an offence, and
+Japan forbids divulging or using what is heard. Airband transmit is
+impossible: the band plan refuses it, and nothing on this page can transmit.
+Status: **Not tried on a radio** (built and checked in the screen simulator
+and against synthetic signals only). The decode thresholds want checking
+against a real off-air SELCAL recording.
+
+#### DSC
+
+DIGITAL > DSC: marine Digital Selective Calling (ITU-R M.493), the short
+digital bursts ships and coast stations send to start a distress, urgency,
+safety or routine call. Receive only: nothing is transmitted. Opening it
+tunes a DSC frequency (2187.5 kHz, USB, at first) and starts the decoder;
+leaving puts the radio back. A card app (`DSC.BIN`): the list is empty when
+you open it again.
+
+- The list, newest first: UTC, the call's format (DIST, ALL, GRP, AREA,
+  INDV), the sender's MMSI, and the nature of a distress (or the category).
+  A distress call is drawn in amber.
+- Touch a row (or MULTI and READ) for the whole call; LIST or BACK returns.
+  The reader shows the format and category, who it is from and to, the
+  nature of distress, the position and time, the telecommands, the raw
+  frequency/channel digits and the end-of-sequence.
+- **CHAN:** the DSC calling/distress frequencies — 2187.5 (MF), 4207.5,
+  6312, 8414.5, 12577, 16804.5 kHz (HF, USB with the carrier 1.7 kHz below
+  the assigned frequency so the tones land in the audio) and VHF channel 70
+  (156.525 MHz, FM). MF/HF use the 100-baud 170 Hz-shift mode, VHF the
+  1200-baud channel-70 mode.
+- **SAVE** (on at start): each call to `\SHACKBOX\DSC\DSC.TXT`.
+- The status line shows hunting / in step, the AFC's correction, the number
+  of calls decoded and the decoder's CPU use.
+
+Positions and MMSIs are shown as the call sent them. DSC on MF/HF is best
+received in a quiet SSB passband; on VHF the squelch must be open. Status:
+**PC-tested and shown in the simulator; not yet tried on a radio or on real
+DSC audio.**
+
+#### CONTEST
+
+DIGITAL > CONTEST: a contest log on the radio, logging only (it never tunes
+or keys; the CW keyer's memories are on the KEYER page).
+
+- **The contest** (top left; touch to step; only while the log is empty):
+  FIELD DAY, RST + SERIAL, RST + STATE, RST + ZONE, GRID SQUARE.
+- **MY:** your exchange (Field Day: your class and section, for example
+  `1B CT`); locked while the log has contacts.
+- **Power** (Field Day): 5W batt x5, 5W mains x2, 100W x2, over 100W x1.
+- **LOG:** type their call and exchange on one line (`K1ABC 3A CT`); the
+  keyboard's title shows DUPE (red), EXCH? (amber), NEW or NEW MULT
+  (green); ENT logs it with the radio's frequency and mode and the GPS's
+  time.
+- **MODE:** logs FT8, FT4, RTTY or PSK31 by hand, for data sent on SSB.
+- **BONUS** (Field Day only): your Field Day bonus points. It opens the
+  keyboard with the current claims as short codes (`EMERG 4 MEDIA
+  YOUTH 3 ...`); the score and the Cabrillo claimed score follow. The codes
+  are in [CONTEST](../firmware/docs/CONTEST.md).
+- **DEL** (twice within 4 s) removes the last contact. **NEW** (twice)
+  keeps this log and starts another. **EXPORT** writes Cabrillo 3.0 and
+  ADIF.
+- The score (Field Day: points x power + bonus), QSO count and rate (the
+  last 10 and 60 minutes) are shown.
+
+The log is `\SHACKBOX\LOGS\CONTEST.TXT`, appended a line at a time and read
+back when the page opens; 500 contacts a log. Status: **PC-tested, radio
+check pending**. (The FIELD DAY page, DIGITAL page 3, is separate and not
+described here yet.)
+
+![CONTEST with three made-up Field Day contacts](../site/manual/img/contest-logged.png)
+
+#### EMERGENCY
+
+DIGITAL > EMERGENCY: the 705 as an ARES or emergency go-kit receiver. It
+never transmits and never turns transmit on.
+
+- **Starting it:** from the DIGITAL list, or with the **Emergency Key**
+  (SET > Function > Emergency Key set to CALL x5 or CALL x4): press CALL
+  quickly that many times (each press under 0.4 s, all within 3 s) from any
+  page.
+- **The confirm screen** ("EMERGENCY MODE?") comes first. Nothing changes
+  until you touch **CONFIRM**; CANCEL, EXIT or 10 s with no answer close
+  it. A CONFIRM in the first second is ignored, so presses in a pocket are
+  harmless.
+- **What CONFIRM does:** dims the backlight to 15 % and turns the screen
+  saver on at 15 minutes (not saved: yours come back when you leave);
+  loads your nets from `\IC-705\EMNETS.CSV` (MULTI picks one; a touch, TUNE
+  or a MULTI push tunes the receiver to it); shows the battery's voltage
+  and current and, with your own `\IC-705\EMBATT.CSV` table, the time left;
+  starts the net log.
+- **The net log:** **LOG** asks for the station's call, then a note (up to
+  16 characters); **KIND** picks CHECK-IN, CHECK-OUT, ROUTINE, WELFARE,
+  PRIORITY, EMERGENCY or NOTE. Entries go to `\IC-705\EMLOG.TXT` and
+  `EMLOG.ADI` at once, with the GPS's UTC time ("No time yet" without it).
+- **Leaving** (EXIT or the return key) ends emergency mode and puts the
+  backlight, screen saver, frequency and mode back.
+
+No nets ship: you write your own list (see [EMNETS.CSV](#emnetscsv)). A
+repeater's shift and tone are shown, not set. Status: **PC-tested, radio
+check pending**.
+
+Sending from this page — an **APRS emergency beacon** (your position with a
+precedence word and a short message) and **ICS-213 / radiogram forms over
+packet** — is built but **closed** for now: the EMERGENCY page waits for a
+safety review before it may key. For now, write and read forms in
+[MESSAGES](#messages-radiogram-and-ics-213), and send APRS and packet from
+their own pages.
+
+#### POCSAG
+
+DIGITAL > POCSAG: pager messages on an FM channel, receive only (every
+keying refused while it is open). If the radio was in FM the page stays on
+that frequency; otherwise it tunes DAPNET's amateur paging channel,
+439.9875 MHz. A card app
+(`POCSAG.BIN`), from `\IC-705\APPS`.
+
+- The list: UTC, RIC (the pager's address), F (function), BAUD, the text;
+  amber ERR! where codewords could not be put right; TONE for a tone-only
+  page. Touch a row (or MULTI and READ) for the whole page.
+- **CHAN** (the frequency found, or DAPNET's), **BAUD** (ALL, 512, 1200,
+  2400), **RIC** (type an address to keep only its pages), **SAVE** (to
+  `\SHACKBOX\POCSAG\POCSAG.TXT`), **READ / LIST**.
+
+It needs ShackBox's `DSPPROG.BIN` on the card. Pager messages can be
+personal: the file is private, and listening to non-amateur paging is
+forbidden in many countries. Status: **PC-tested, radio check pending**.
+
+#### AIS
+
+DIGITAL > AIS: ships' AIS messages on 161.975 MHz (channel A) or 162.025 MHz
+(B), as a list and a radar, receive only. **Not for navigation.** A card app
+(`AIS.BIN`), from `\IC-705\APPS`.
+
+- The list: MMSI, NAME, POSITION, COG SOG, AGE (grey: not heard for 10
+  minutes). Touch a row for the ship's details.
+- **CHAN** (A or B), **RADAR / LIST**, **IN** and **OUT** (the radar's
+  scale), **SAVE** (NMEA sentences to `\SHACKBOX\AIS\AIS.TXT`).
+
+**It will hear little yet:** AIS needs a 25 kHz channel and the DSP gives
+ShackBox's digital modes 12.5 kHz, so at best strong, near ships decode. It
+needs `DSPPROG.BIN`. Status: **PC-tested, radio check pending**; it
+has not heard a real ship.
+
+#### PACKET
+
+DIGITAL > PACKET: a packet monitor, receive only (every keying refused while
+it is open). It listens on the flat FM discriminator where the radio is
+tuned (2 m APRS, 144.390 MHz, is a good place) and shows every frame it
+hears. A card app (`PACKET.BIN`), from `\IC-705\APPS`.
+
+- At 1200 baud it reads plain **AX.25**, **FX.25** (AX.25 with error
+  correction, shown `FX`, with the bytes it repaired) and **IL2P** (shown
+  `IL`). At 9600 baud it reads **G3RUH** FSK.
+- **MON**: the frames, newest first, as `SRC>DST,path:text`, with a tag for
+  the connected-mode type (`[SABM]`, `[UA]`, `[I]`, `[RR]`, `[DISC]` ...);
+  FX.25 and IL2P frames are green.
+- **LINKS**: the connected-mode links it has seen on the air, each as
+  `A <-> B  state  frames` (linking / up / closing / down). This watches
+  other stations' links; it does not make your own.
+- **BAUD** (1200 / 9600), **FLT** (type a call to show only frames that
+  name it), **CLR**. MULTI scrolls the list.
+
+**1200 works on the 12.5 kHz discriminator; 9600 does not yet:** G3RUH needs
+a wider discriminator (about ±7 kHz) than ShackBox's FM path gives, so 9600
+decodes nothing until that DSP work is done. The frames are kept in RAM and
+are gone when you EXIT. It needs `DSPPROG.BIN`.
+
+This release monitors only; it does not transmit. An operator's own
+transmitting terminal over several links is a later step (it needs a
+half-duplex transmit path on the app kit). Status: **PC-tested, radio check pending**.
+
+#### RPT DIR
+
+DIGITAL > RPT DIR: the repeaters nearest you from **your own list**,
+`\SHACKBOX\CONFIG\REPEATER.CSV` (none ships; see
+[REPEATER.CSV](#repeatercsv)). Receive only.
+
+- From the GPS's position (or SET > My Station's grid): up to 16
+  repeaters, nearest first: output, shift, tone, mode, distance and
+  bearing, call and name.
+- **RANGE** (25, 50, 100, 250 km, Any), **BAND** (All, 2 m, 70 cm, 6 m,
+  10 m), **AHEAD** (only those ahead of you while moving), **RELOAD**.
+- Touch a row to tune to the repeater's **output** in its mode. The shift
+  and tone are shown, not set: tuning there sets the frequency and mode
+  only. Set the tone with FUNCTION > TONE and MULTI > TONE; Auto Repeater
+  sets the shift on 2 m and 70 cm (see
+  [FM repeaters](#fm-repeaters-duplex-tones-split-and-busy-lockout)).
+- **SAVE** puts the picked repeater in the first empty memory channel.
+
+Status: **PC-tested, radio check pending**. Seen in the simulator:
+a made-up list showed no repeaters there; to be checked on the radio.
+
+#### ROUTE
+
+DIGITAL > ROUTE (card app, `\IC-705\APPS\ROUTE.BIN`): the repeaters along
+a **route you load**, in travel order, from the same list RPT DIR uses
+(`\SHACKBOX\CONFIG\REPEATER.CSV`; none ships). Good for a drive: the
+repeaters you will pass, in the order you will pass them. Receive only;
+nothing here keys or transmits.
+
+- Put a **route** on the card in `\SHACKBOX\CONFIG`: either a GPX track
+  `ROUTE.GPX` (a track, route or waypoint file from a map or sat-nav
+  program) or a plain `ROUTE.TXT` with one `lat,lon` a line (decimal
+  degrees, north and east positive). ROUTE.GPX is used if it is there,
+  otherwise ROUTE.TXT. See
+  [ROUTE.GPX and ROUTE.TXT](#routegpx-and-routetxt).
+- The list shows, for each repeater near the route: output, shift, mode,
+  tone, how far it is **from the route**, and how far **along the route**
+  its nearest point is (km). They are sorted by that along-route position,
+  so the top of the list is where you are starting and the bottom is the
+  far end.
+- The top lines give the repeater count, the route's points and length,
+  and (second line) how many passed the range and how many list lines were
+  skipped.
+- **RANGE** (5, 10, 25, 50 km, any) is how far from the route a repeater
+  may be and still be kept; **RELOAD** reads the files again (for when you
+  swap the card's route). The list scrolls.
+- Touch a row to **tune** to that repeater's output in its mode — the same
+  tuning as RPT DIR (the shift and tone are shown, not set). It never keys.
+
+Limits: a route file of at most 256 KB and 2000 points (a longer track is
+refused or cut; decimate it first). The distance from the route is the
+distance to the nearest point of your route.
+
+Status: **PC-tested, radio check pending**. Seen in the simulator: a
+made-up track and list showed the repeaters along it in travel order, and
+a row tuned the receiver.
+
+#### VOICE MEM
+
+DIGITAL > VOICE MEM: eight short clips of what you hear (up to 20 s each),
+kept on the card and played through the speaker.
+
+- Touch a row (or MULTI) to pick a memory. **REC** records the receive
+  audio into it, **STOP** ends; **PLAY** plays it; **DELETE** (twice within
+  3 s) removes it.
+- **SEND** puts the clip on the air once Transmit is ON (**Transmit: bench only**, not yet checked on a radio). There is no microphone recording.
+- Files: `VMEM1.SBV` to `VMEM8.SBV` in `\SHACKBOX\RECORD\`.
+
+Status: **PC-tested, radio check pending**.
+
+#### DR
+
+DIGITAL > DR: D-STAR DR (repeater) routing, as far as this radio can.
+
+- **FROM:** DIRECT (simplex), or a DV repeater from
+  `\SHACKBOX\CONFIG\RPT.CSV` (nearest first with a GPS fix). A touch or
+  MULTI picks; **USE** takes it: R1 and R2 are set, UR goes to CQCQCQ and
+  the receiver tunes to the repeater's output in DV.
+- **TO:** CQ, GW CQ, CALL (call sign routing), LINK (a reflector such as
+  `REF001C`), UNLINK, ECHO, INFO. The route is kept as MENU > CS's UR, R1
+  and R2.
+- **RX:** the last D-STAR call heard and its repeater.
+
+The page keys nothing; the microphone PTT keys D-STAR as before, through
+the same transmit guard. With duplex set (DUP- or DUP+, or Auto
+Repeater), the call goes out on the repeater's input.
+Status: **PC-tested, radio check pending**; transmit: **Transmit:
+bench only**.
+
+#### KEYER
+
+DIGITAL > KEYER: eight CW messages, M1 to M8, for a contest or Field Day
+run, with fields filled in from the contact.
+
+- Each row shows the memory as it would be sent now (or why it cannot be).
+  A touch or MULTI picks one.
+- **CALL** (their call) and **NR** (the serial number) are typed; **RST**
+  steps 599, 579, 559, 339; **CUT** steps off, `0=T 9=N`, all.
+- **SEND** sends the picked memory as CW at KEY SPEED, in CW or CW-R
+  only. KEY SPEED (MULTI knob) goes from 6 to 48 WPM, and SEND works at
+  all of them. The line under the keys says what came of the last SEND:
+  "sending at N WPM", or why it was refused (Transmit OFF first, then the
+  transmit guard's own reason). Earlier builds refused SEND above 40 WPM
+  and could show the wrong reason: fixed, radio check pending. The log
+  (`LOG.TXT`) also has the reason. SEND goes through the transmit guard: Transmit OFF
+  refuses first, and the power cap, band plan, SWR trip, time-out timer
+  and watchdogs all apply.
+- **LOAD** reads `\SHACKBOX\CONFIG\KEYER.TXT` again; **SAVE** writes all
+  eight out. Edit the memories in that file on a PC (see
+  [KEYER.TXT](#keyertxt)).
+
+Status: SEND has **keyed CW on the radio** into a dummy load at 1 %
+(December 2026); **Transmit: bench only**. Seen in the
+simulator: the key row runs off the right edge of the screen.
+
+#### MORSE
+
+DIGITAL > MORSE (also on MENU 3): a Morse trainer and game. It plays a
+side tone through the speaker only and **never keys the radio**. A card app
+(`MORSE.BIN`).
+
+- **GEN:** practice text: random groups, the Koch lesson's characters,
+  made-up call signs, common words, abbreviations and Q-codes, or your own
+  file (**FILE**). Each item is shown once it has played.
+- **ECHO:** it sends an item; you key it back. Right answers raise the
+  speed; a wrong one is sent again, then the answer is shown.
+- **KOCH:** the lesson, its new character and the level reached; LESSON
+  + and - (or MULTI); START plays the lesson.
+- **GAME:** falling letters. Key each one before it reaches the red line;
+  they fall faster as you score.
+- **BOOK:** a plain-text book played in Morse, sentence by sentence, with
+  PLAY / PAUSE and BACK. Where you stopped is kept. Turn a PDF or EPUB
+  into text on a PC first.
+- **SET:** keyer type, speed, Farnsworth, weight, pitch, tone volume, Koch
+  lesson, group length, characters, and the echo trainer's choices.
+
+Key with DIT and DAH on the screen, or with a paddle or straight key on
+the KEY jack while the page is open. Files: `\SHACKBOX\MORSE\` (your
+`.TXT` training files and books, up to 16 listed; the settings in
+`TRAINER.SET`, progress in `PROGRESS.BIN` and `SCORES.TXT`). Copy them
+with a card reader. Status: **PC-tested, radio check pending** (simulator
+only so far).
+
+#### MESSAGES (radiogram and ICS-213)
+
+MENU 2 > DIGITAL > MESSAGES writes two kinds of message form and keeps them
+on the card, so you can prepare traffic at the bench and read it on the air,
+or hand it to Winlink or packet. It never sends anything itself: you read
+the finished form over your own microphone or key.
+
+- **New radiogram** starts an ARRL (NTS) radiogram: the preamble (number,
+  precedence, handling, station of origin, check, place, time, date), the
+  address and telephone, the text (in groups) and the signature.
+- **New ICS-213** starts a FEMA ICS-213 General Message: who it is to and
+  from, the subject, the date and time, the message, and the reply block.
+
+Tap a field to type its value on the on-screen keyboard; the MULTI dial
+scrolls the field list. The keys at the bottom:
+
+- **CHECK** says whether the form is complete, and for a radiogram the
+  number of groups in the text and the check you have set (the group count
+  should match the check). It names the first field that is missing or not
+  valid.
+- **SET CK** (radiogram) sets the check from the text's group count.
+- **VIEW** shows the form wrapped for reading on the air (the plain layout
+  a receiving station would copy down).
+- **SAVE** writes the form to the card as plain text, `MSGnnnnn.TXT` in
+  `\SHACKBOX\MESSAGES`. That file is the "export": copy it off with a card
+  reader, over USB (`msg` is receive-only), or feed it to a Winlink message
+  or a BBS. SAVE needs a complete form; CHECK first if it refuses.
+
+The list shows the saved messages and any **drafts**. While you edit, the
+form is kept as a draft on the card (`RGDRAFT.TXT` or `ICSDRAFT.TXT`), so a
+power cut does not lose it; tap the draft to pick the form up again. Tap a
+saved message to read it; there **DELETE** (a second touch confirms) removes
+it and **EDIT** opens it in the form. A missing or damaged file gives a
+plain message, never a crash.
+
+No card means no saving: the editor still works, but SAVE says so.
+
+The forms are the ARRL radiogram (NTS) and the ICS-213 General Message, both
+public standards; ShackBox builds and checks them in its own code
+(`docs/cloud/ics-radiogram.md`). Status: **PC-tested (host and simulator),
+radio check pending**. On the radio, with Transmit OFF: start it, type a few
+fields, CHECK, VIEW, SAVE, reopen from the list, EDIT and DELETE, and check a
+draft survives a power-off. Japanese and English screens are both included.
+
+#### PRESETS
+
+DIGITAL > PRESETS: one-tap presets such as "FT8 40m" or "2m APRS". A touch
+on a row checks the preset against the receiver's range, tunes the
+frequency, mode and filter, and opens that mode's page. What else a preset
+carries (FT8 offset, keyer speed and pitch, APRS path, repeater shift,
+CTCSS tone, DCS) is shown, not set, when you tune it. **A preset never
+turns transmit on, never keys and never changes the power.** Your list is
+`\SHACKBOX\CONFIG\PRESETS.TXT`; with no file, 5 shipped presets are shown.
+Refused lines are shown with their line number.
+
+Edit the list on the radio. Turn the MULTI dial to pick a preset (the row
+highlights) without tuning it, then:
+
+- **NEW** makes a preset; **EDIT** opens the picked one. The editor shows
+  Name, Frequency, Mode, Filter and the page it opens, and the mode
+  settings that bear on it: FT8 offset on an FT8 preset; keyer WPM and
+  pitch on CW or the KEYER page; APRS path on an APRS preset; repeater
+  shift, CTCSS tone and DCS on FM. Touch Name or a number to type it;
+  touch Mode, Filter, the page, the shift, the tone or the path to step
+  it (the MULTI dial steps the last one you touched, both ways).
+- **SAVE** keeps the preset (a bad name, frequency or setting is refused
+  and said) and writes the whole file; **CANCEL** or the return key goes
+  back to the list without saving.
+- **DELETE** drops the picked preset and writes the file.
+- **ADD RPT** adds the nearest repeaters as presets, named like
+  `N0CALL 146.940` with the output, shift and tone, from your last search
+  on the **RPT DIR** page (open it first so it has a search to use).
+
+Status: **simulator-tested, radio check pending** (the list, the editor,
+SAVE, DELETE and ADD RPT run in the screen simulator; not yet on a radio).
+
+#### NETS
+
+DIGITAL > NETS: a net finder and calendar. It reads your list of nets from
+`\SHACKBOX\CONFIG\NETS.CSV` (the columns are in docs/NETS.md: name,
+frequency, mode, offset/tone, the days and start time, a time zone, net
+control and notes). A net's days are counted in its own time zone, so
+"Monday 20:00 America/New_York" shows at the right local and UTC time
+wherever you are.
+
+The list shows what is **On now** and then the **Next** meetings, each with
+its start in your local time and in UTC (a `+1d`/`-1d` note when the UTC
+day differs), the frequency and the mode. Turn the **MULTI** dial to
+scroll. The top line shows the clock; with no GPS time yet it says
+**Waiting for the time (GPS)** and lists every net with its schedule
+instead.
+
+**FILTER** opens a day and band filter: touch **Day** to step through All,
+Today and each weekday, and **Band** to step through All and each band;
+the list shows only the nets that match.
+
+Touch a net to open its details: the frequency and band, the schedule, the
+next start (local and UTC), the time zone, net control, notes and whether
+you follow it. **TUNE** tunes the main receiver to the net's frequency and
+mode. **Joining a net only tunes: NETS never keys the radio and never
+transmits** (checking in is your own PTT, through the transmit guard as
+always). With no list on the card the page says so; a damaged or empty
+file gives a plain message, never a blank page. Status: **PC-tested, radio
+check pending** (simulator only so far).
+
+#### WEATHER
+
+DIGITAL > WEATHER (or the **WX** tile on the FUNCTION popup): the forecast,
+alerts (the worst first, in red or
+amber), the conditions now and space weather (solar flux, K index). In the
+US the forecast comes from the National Weather Service; **outside the US**
+it comes from Open-Meteo, giving the conditions now, the next few hours and
+a daily outlook (the page then credits "Weather data by Open-Meteo.com").
+Space weather (NOAA SWPC) is shown everywhere. A card app
+(`WEATHER.BIN`), from `\IC-705\APPS`. While it is open, with Wi-Fi set up and
+the GPS's time known, it fetches the data; **this sends your position to the
+weather service** (4 decimals) and nothing that names you. It keeps the last
+answer in `\SHACKBOX\CONFIG\WEATHER.BIN` and says why when there is no fresh
+data. Status: **PC-tested, radio check pending** (simulator only so far; the
+Open-Meteo answer and the FUNCTION tile have not run on a radio).
+
+#### DX CLUSTER
+
+DIGITAL > DX CLUSTER: DX spots from a telnet cluster over Wi-Fi, the
+newest first, with the band, mode and continent of each and the solar
+indices (SFI, A, K). A card app (`DXC.BIN`), from `\IC-705\APPS`. **Receive
+only**: a spot is information, not a contact; a touch on a row TUNEs the
+receiver to it (and ShackBox comes back there), and nothing here ever keys
+the radio or posts a spot.
+
+It starts **off**: nothing connects until you set a server. Press **SETUP**,
+then **SERVER**, and type a DX cluster's host (or `host:port`; the usual
+telnet port, 7300, is assumed). ShackBox tells you plainly that **your call
+sign (SET > My Station) is sent as the login** — that is the only thing ever
+written to the server. Press **DONE**, then **CONNECT**. Wi-Fi must be set
+up in ShackBox and joined.
+
+The list filters by **BAND**, **MODE** and **CONTINENT** (each key cycles).
+With a worked list loaded, spots you still need are shown in green with a
+`*`; **NEED** (in SETUP) then shows only those. The server and filters are
+kept in `\SHACKBOX\CONFIG\DXC.TXT`. The console `dxc feed <line>` puts a
+line straight into the parser (for a quick try with no server), and
+`dxc worked <dxcc>` marks an entity worked — both receive only.
+
+Status: **PC-tested, radio check pending** (simulator only so far; the
+telnet link and Wi-Fi have not run on a radio). The worked list for the
+needed marks is set by hand for now (the console, or a future link to the
+QSO log).
+
+#### OLIVIA
+
+DIGITAL > OLIVIA: an Olivia receiver. Put the radio in USB; the decoded
+text runs in the box, newest at the bottom. The top line shows the mode,
+the audio band, and whether the receiver is locked or searching. A card
+app (`OLIVIA.BIN`), from `\IC-705\APPS`: FT8 does not decode while it is open.
+
+- **MODE** steps 8/250, 8/500, 16/500, 32/1000, 4/250 and 16/1000 (tones
+  and bandwidth in Hz).
+- **CENTRE** puts the centre back at 1500 Hz; MULTI moves it 10 Hz a step
+  (300 to 2700 Hz). MODE and CENTRE are kept for next time.
+- **CLEAR** empties the text.
+- **TX** opens a keyboard for one line (up to 48 characters), sent in the
+  page's mode, USB and HF only. **STOP** ends a line being sent; closing
+  the page does too.
+
+TX needs Transmit ON. Our transmitter sends its own constant-envelope waveform, and
+receiver and transmitter have been tested only against each other, not
+against other Olivia programs. Status: **PC-tested, radio check
+pending**; TX: **Transmit: bench only**.
+
+#### JS8
+
+DIGITAL > JS8 (page 5, More decoders): JS8 keyboard chat. JS8 runs as a card
+app, `\IC-705\APPS\JS8.BIN`, because its receiver needs 0.2 to 1.6 MB
+of memory, more than ShackBox has free. The tile hands
+the radio over to JS8.BIN (checked whole first, as APPS does), and
+**EXIT** in JS8.BIN brings ShackBox back on DIGITAL, on the same band and mode.
+JS8.BIN is built with the firmware (`build/apps/JS8.BIN`); copy it to
+`\IC-705\APPS` on the card.
+
+In JS8.BIN: put the radio in USB. Slots follow the GPS's UTC time (none
+without it). Each slot's frames are listed, newest at the bottom: the
+time, SNR, audio Hz and the text; a message's last frame shows the whole
+message. The top line shows the speed, the band searched and the TX
+offset.
+
+- **SPEED** steps Normal (15 s slots), Fast (10 s), Turbo (6 s) and Slow
+  (30 s).
+- **OFFSET** puts the TX offset back at 1500 Hz; MULTI moves it 10 Hz a
+  step (300 to 2650 Hz).
+- **CLEAR** empties the list.
+- **TX** opens a keyboard for one message (up to 40 characters), sent a
+  frame a slot, USB and HF only. **STOP** ends it; EXIT does too.
+
+**Inbox and relay (store-and-forward).** JS8 can carry a short note to a
+station that is not on the air now. When another station sends you
+`YOURCALL MSG some note`, or leaves one for a third station with
+`YOURCALL MSG TO:THIRDCALL some note`, the note is kept on the card
+(`\SHACKBOX\CONFIG\JS8INBOX.BIN`). When a station sends `YOURCALL QUERY MSGS?`, the
+notes you hold for it are offered, ready for you to send. Relaying (a
+`A>B text` message asking you to pass it on one hop) is **off until you
+turn it on, and off again at every start**; even on, it never keys on its
+own — it queues the text for you to send. Nothing here transmits by
+itself: a delivery or a relay goes out only when you send it, through the
+usual transmit path (Transmit ON). Over the USB console the `inbox`
+command lists the notes, `inbox relay on` / `inbox relay off` turns
+relaying on and off, and `inbox clear` empties the box. (The on-screen
+inbox view and a SEND key come with the radio testing.)
+
+Heartbeats, CQs, directed commands, compound calls and plain text are
+read. JSC-compressed text needs JS8's dictionary, the file
+`\IC-705\JS8JSC.BIN` (3.7 MB, in the release's zip when it carries it;
+the web installer and the online update do not). The app loads it at its
+start, and the line under the messages says how far it is, or why there
+is none. With it, compressed text is read and every speed can send plain
+text. Without it JS8 works all the same: such frames show as "[JSC text:
+dictionary not loaded]", and only Normal can send plain text. To be
+without it, delete the file.
+
+The dictionary is JS8Core's, MIT by JS8Core's own statement. JS8Core asks
+for a review of third-party rights in it; we asked the JS8Call team on
+2026-12-24 and have no answer yet, so we take it out if they object.
+
+Our own JS8, ported from JS8Core (MIT): it decodes our frames and
+JS8Core's on a PC (about 1.5 to 2 dB less sensitive than JS8Core's
+decoder); Turbo follows JS8Core's test tool only. Not tried on the air or
+against other JS8 programs yet. TX needs Transmit ON. Status: **PC-tested, radio check
+pending**; TX: **Transmit: bench only**.
+
+#### ARDOP
+
+DIGITAL > ARDOP: one ARDOP ARQ session (a link to one other station), an app
+of its own (`ARDOP.BIN`, from `\IC-705\APPS`).
+Opening it starts the receiver; EXIT ends a session in order (its DISC and CW
+ID first, up to 20 seconds), then ShackBox comes back.
+It never answers calls by itself.
+
+- **CALL** types the station to call (`CALL` or `CALL-SSID`).
+- The second key steps the bandwidth asked: 200, 500, 1000 or 2000 Hz.
+- **CONNECT** calls that station; while a session runs it reads **DISC**
+  and ends it (DISC, then a CW station ID).
+- **STOP** ends everything at once, without the ID: identify by hand.
+
+The page shows the state (idle, calling, connected, ending), who
+answered, the bandwidth, the frames heard and sent, the last frame's
+quality and S/N, and the last refusal. It needs your own call (SET > My
+Station); without one it only receives.
+
+**CONNECT transmits**, and needs Transmit ON. Every frame goes through the transmit guard, up to 240 frames an hour while your session runs. Our
+ARDOP has been tested on a PC against ardopcf, never against a station on
+the air. Status: **PC-tested, radio check pending**; transmit: **Transmit: bench only**.
+
+#### WINLINK
+
+DIGITAL > WINLINK: Winlink mail, kept on the card in `\SHACKBOX\WINLINK`
+(one file a message; the folder is private: it is your mail). An app of its
+own (`WINLINK.BIN`, from `\IC-705\APPS`); it joins your Wi-Fi itself.
+
+- **INBOX**, **OUTBOX**, **SENT**: the box listed, newest first. A touch
+  on a row opens the message: **DELETE** removes it; on a reply to a
+  gateway list request, **LIST** reads its gateways into WL GW.
+- **NEW** writes a message: **TO** (up to 4 calls or addresses, `;`
+  between), **SUBJ**, **TEXT**, then **SEND** puts it in the outbox (it
+  needs the GPS time). **REQ** puts a gateway list request in the outbox
+  instead.
+- **ROUTE**: the Winlink server (CMS) over Wi-Fi, or an RMS gateway over
+  ARDOP (its call typed).
+- **PASS** types your Winlink password. It is kept in memory only: never
+  on the card, never in the log, gone at EXIT. An empty one forgets
+  it.
+- **CONNECT** starts the session (**STOP** while it runs): the outbox
+  goes and new mail comes in. Messages over 64 KB are left at the server.
+
+Over Wi-Fi nothing is keyed: it is a network connection. Over ARDOP the
+CONNECT is ARDOP's own and transmits (see
+[ARDOP](#ardop)). Status: **PC-tested, radio check pending** (host tests
+and the simulator; never connected to Winlink from a radio); ARDOP route: **Transmit: bench only**.
+
+#### WL GW
+
+DIGITAL > WL GW (WL GATEWAYS): Winlink gateways, nearest first (from the
+GPS, else your grid), with distance, bearing, mode and the list's age. An app
+of its own (`WLGW.BIN`, from `\IC-705\APPS`).
+
+- A touch on a row **tunes** the receiver to that gateway (USB data, or
+  FM). It never keys, and ShackBox stays there after EXIT.
+- **BAND** and **MODE** filter the list.
+- **REFRESH** fetches the list over Wi-Fi with your own Winlink API key
+  (HTTPS; refused before the key is sent if the server cannot be
+  checked). Not yet tried from a radio.
+- **IMPORT** reads `\SHACKBOX\CONFIG\WLGW.JSN`, the same list saved on a
+  PC.
+- **SETUP**: **KEY** types your API key (masked, saved in
+  `\SHACKBOX\CONFIG\WINLINK.TXT`, never shown again; **FORGET** removes
+  it), **AUTO** ON or OFF (OFF by default), and how often AUTO refreshes
+  the list while the page is open: 12, 24 (the default), 48, 72, 168 or
+  720 hours.
+
+ShackBox ships no API key: ask Winlink for your own. Receive and Wi-Fi
+only. Status: **PC-tested, radio check pending**.
+
+#### PC TX
+
+DIGITAL > PC TX: sends what a PC program (VARA, WSJT-X and the like)
+plays into the radio's USB sound card, in USB or LSB.
+
+- **TX**: one touch, one transmission, 30 s at most. Start the PC's sound
+  first. It ends when the PC goes quiet, when its sound sits at full
+  scale (turn the PC's level down), when the level cannot be watched, on
+  **STOP** (the same key), or when the page closes.
+- **CAT ON / CAT OFF**: with CAT ON, the PC's PTT over the USB CI-V port
+  keys PC TX (each key-up 30 s at most); PTT off, the PC going quiet or the
+  USB link going ends it at once. No other CI-V command keys.
+
+The page shows on the air or not and the PC's level. **A program on the PC can now key the radio** while Transmit is ON and PC TX is on. Every key-up goes through the transmit guard (Transmit ON, the
+power cap, the band plan, the SWR trip). Status: **PC-tested, radio check
+pending**; **Transmit: bench only**.
+
+#### FIELD DAY
+
+DIGITAL > FIELD DAY: one Field Day log shared over Wi-Fi by every
+ShackBox radio on the same network. A contact logged on one shows on the
+others within a few seconds.
+
+- **NODE**: this radio's number, 1 to 255, a different one on each radio.
+  Set it first. Setting it again starts this radio's log over (the others
+  send it back).
+- **CHECK**: type a call; it says if it is a dupe on this band and mode.
+- **LOG**: type a call, then the class and section (`2A CT`). It is
+  logged with the radio's frequency and mode and the GPS time.
+- **STRIKE**: strikes out this radio's newest contact.
+
+The top lines show the node, frequency and mode, the network state, and
+the totals (contacts by CW, phone and digital, dupes, struck, points).
+The log is in memory only: a radio that restarts gets it back from the
+others, but if every radio is off, it is gone. Keep a paper log too. The
+page only reads the frequency and mode: it never tunes or keys the radio.
+Status: **PC-tested, radio check pending** (never tried on two radios).
+
+#### AWARDS
+
+DIGITAL > AWARDS (the operator's tools) is a card app
+(`\IC-705\APPS\AWARDS.BIN`) that reads the radio's own ADIF logs off the
+card and shows how far you have got toward the main awards, and writes an
+ADIF file of your newest contacts for you to upload from a PC. It only
+**reads** the log; it never changes it, and nothing here tunes, keys or
+transmits.
+
+When it opens it reads `\SHACKBOX\LOGS\APPLOG.ADI` (the contacts the card
+apps log), the POTA/SOTA logs in `\SHACKBOX\LOGS\POTA`, and the emergency
+net log, and counts them. The page then shows, for the slot you pick:
+
+- **DXCC entities** worked and confirmed (current entities toward 100;
+  deleted entities are shown apart in the detail view), **WAS** states
+  (toward 50), **VUCC** grids (6 m and up, and satellite), **POTA** parks
+  hunted and valid activations, and **SOTA** summits chased and valid
+  activations.
+- **W/C** switches between *worked* and *confirmed* (a contact counts as
+  confirmed when the log marks it QSL'd by a card or by LoTW).
+- **SLOT** (or **MULTI**) steps the mode slot: Mixed, CW, Phone, Data,
+  which changes the DXCC and WAS counts.
+- **MAIN** picks an award; **DETAIL** opens it to show the count by mode
+  slot and, for DXCC and WAS, a *still needed* list (turn **MAIN** to page
+  through it). **BACK** returns to the summary.
+
+If you copy an [AD1C Country Files](https://www.country-files.com)
+`cty.csv` to `\SHACKBOX\CONFIG\CTY.CSV`, the app uses it to name the DXCC
+entities still needed and to place calls that carry no DXCC field;
+without it, DXCC is counted from each contact's own `DXCC` field and the
+built-in entity list (no names in the needed list). The Country Files are
+MIT-licensed; the file is not shipped, you supply your own.
+
+**EXPORT for upload (SYNC).** The **SYNC** key opens a page that shows the
+last contact number already exported and how many are new. **EXPORT**
+writes those new contacts to `\SHACKBOX\LOGS\EXPORT.ADI` (replacing the
+last one) and records the new marker in `\SHACKBOX\LOGS\AWARDS.CFG`, so the
+next export holds only what is newer. The file is written whole and then
+named (a power cut leaves the old file in place; at worst the same
+contacts export again), and only contacts the card apps numbered are
+exported. Copy `EXPORT.ADI` to a PC and upload it to LoTW, Club Log, QRZ
+or eQSL yourself; ShackBox sends nothing and signs nothing.
+
+**What counts, and the LoTW file.** The AWARDS app and the main program
+count by one set of award rules, so a contact is credited the same way
+everywhere. In short: a contact made through a repeater, the internet,
+EchoLink or IRLP counts for nothing; the District of Columbia counts for
+WAS as Maryland; a satellite contact counts only toward the satellite
+award (not toward Mixed or the mode awards); 60 m is in no ARRL award (but
+it counts for POTA and SOTA); SSTV, FAX and ATV are image modes, not Data;
+and a ship (/MM) or aircraft (/AM) station counts for nothing except that
+/MM counts for VUCC. The LoTW file written for ARRL's TQSL leaves out the
+relayed contacts above, and carries a propagation mode only when it is one
+ARRL's Logbook of the World knows (so LOS and GWAVE, which it does not
+take, are left off the contact rather than making TQSL reject the file).
+
+Status: **PC-tested, radio check pending** (built and tested on a PC; not
+yet run on a radio).
+
+#### APPS
+
+DIGITAL > APPS: programs that run in ShackBox's place, from
+`\IC-705\APPS` on the card. Each row shows an app's name, version and
+size, or why it is refused (each file is checked whole before it is
+listed). Touch one, then **START**: ShackBox saves its settings and hands
+the radio to the app. **EXIT** in the app brings ShackBox back on the
+same frequency, mode and page. **RELOAD** reads the folder again. More apps
+than fit: turn **MULTI**. Nothing is written to the radio's flash: an app is
+loaded into memory each time.
+
+**Pages that are apps.** NAVTEX, ACARS, FOX and SAT are now files of
+their own in `\IC-705\APPS`. Their tiles are where they were: touch one and
+the page opens after a few seconds, while the radio loads it; EXIT comes back
+to the tile. Every other app in the release has its tile too: XARA in DIGITAL 2,
+HAMCLOCK in 3, JS8, JT9, CW SKIM, WEFAX and NWR SAME in 5, FREEDV in 6 (Digital voice).
+HAMCLOCK in 3, JS8, JT9, CW SKIM, WEFAX and ALE in 5, FREEDV in 6 (Digital voice).
+Keep the files on the card, from the
+same release as APP.BIN. While such a page is open, the rest of ShackBox stops
+(FT8 decoding, the web page, the hotspot, APRS beacons), and none of what
+keys by itself runs when you come back: start it again by hand. Transmit is
+as you left it. Status: **PC-tested, radio check pending**.
+
+The first app is **XARA.BIN**, the XARA ARQ modem (it needs more memory
+than ShackBox can spare beside its other pages). An app marked "may
+transmit" can key only through the transmit guard, with Transmit ON. XARA's transmit is open but has never been tried on a radio. Status:
+**PC-tested, radio check pending**.
+
+#### CWSKIM, WEFAX and JT9 (card apps, receive only)
+
+Three more card apps, started from DIGITAL > APPS as above: **CWSKIM**
+(`\IC-705\APPS\CWSKIM.BIN`, the CW skimmer), **WEFAX** (`WEFAX.BIN`,
+weather fax) and **JT9** (`JT9.BIN`, JT9 receive). They
+are in the release's `IC-705\APPS` folder; copy them to the card if your
+card does not have them. **EXIT** in the app comes back to APPS. None of them can transmit: they have no
+transmit path at all. The receive audio is the speaker's, before the
+volume knob: **the squelch must be open**. Status of all three:
+**PC-tested, radio check pending**.
+
+- **CWSKIM**: the CW signals in the passband (up to 16 at once) with
+  their offset, speed and text; the calls heard calling, newest first,
+  with the RF frequency the dial and mode give. Calls you want are
+  alerts (in amber): put them in `\SHACKBOX\CONFIG\SKIMCALL.TXT`, one
+  or more a line, `#` starts a comment, then **WATCH** reads the file
+  again. **NEXT** shows the next best signal not looked at yet (it does
+  not tune), **CLEAR** forgets what was heard (the watch list stays),
+  **PAUSE**. New-country alerts are not there yet. Console: `skim`.
+- **WEFAX**: HF weather fax charts. Tune USB **1.9 kHz below** the
+  station's published frequency at the time of its schedule, and set
+  **LPM** to the schedule's line rate (120 at start; 120, 90, 60, 240).
+  The chart is drawn as it comes, kept shaped as sent (up to about 4800
+  lines); **LATEST/TOP** shows its newest rows or its top; **NEW CHART**
+  drops the one coming in; **SLANT AUTO/OFF**. The line above the chart
+  says the state, IOC, LPM, line, how far off tune you are and the slant.
+  Charts are shown, not saved to the card yet. Console: `wefax`.
+- **JT9**: JT9 receive in 60 s slots, the sync tone searched from 1000
+  to 2757 Hz audio. The slots need UTC: the app takes ShackBox's time at
+  the start and the GPS's once it has it (shown at the top). The minute
+  you start in is not decoded; the next whole one is. Decodes are listed
+  newest first (UTC, dB, DT, Hz, message). **CLEAR** clears the list.
+  MSK144 and FST4W are not offered: ShackBox's own versions of them
+  cannot decode real signals yet. Console: `weak`.
+
+#### CUBESAT (card app, receive only)
+
+A card app, started from DIGITAL > APPS (or its tile in DIGITAL's
+"more decoders" page): **CUBESAT** (`\IC-705\APPS\CUBESAT.BIN`),
+1200 bit/s BPSK satellite telemetry. The usual amateur cubesat downlink
+is phase-shift keying at 1200 bit/s carrying AX.25 frames (NRZI, and on
+most satellites G3RUH-scrambled). It cannot transmit: it has no transmit
+path at all. The audio is the SSB receiver's, before the volume knob, so
+**the squelch must be open**. Status: **PC-tested, radio check pending**
+(never run on a radio or against a real satellite).
+
+Tune the radio to the satellite in **USB** so the telemetry carrier sits
+near the audio centre (1500 Hz by default; the page searches it out up to
+600 Hz away and then follows the Doppler). The top line shows **LOCK**
+(green) with the carrier's offset, or **hunting**; the next line the audio
+centre, G3RUH or NRZI, and the loop bandwidth; then the counts (frames,
+dropped, locks, and the decode time per second of audio). Frames come in
+newest first as TNC2 text (`SRC>DST,PATH:info`).
+
+- **SATS** opens a list read from `\IC-705\SAT\SATS.TXT` (the same file
+  the SAT page uses: `NORAD  downlink-MHz  mode  name`, one a line). Turn
+  **MAIN** to a satellite and press **TUNE** (or push **MULTI**) to tune
+  the dial in USB so its downlink is at the audio centre. If there is no
+  `SATS.TXT` the view says so.
+- **MULTI** moves the audio centre 10 Hz a step; pushing **MULTI** cycles
+  the carrier loop bandwidth (20 / 40 / 80 Hz: wider follows faster
+  Doppler, narrower copes with more noise). **MAIN** scrolls the frames.
+- **G3RUH** switches the descrambler on (most satellites) or off (plain
+  NRZI). **SAVE** keeps each frame to `\SHACKBOX\LOGS\CUBESAT.TXT`
+  (rotated to `CUBESAT.OLD` past 256 KB); with no card it says so.
+  **CLEAR** forgets the frames on screen. The settings are kept in
+  `\SHACKBOX\CONFIG\CUBESAT.TXT`. Console: `cubesat`.
+
+The IC-705's SSB passband (about 300–2700 Hz) leaves little room for the
+2.4 kHz main lobe of 1200 bit/s BPSK, so keep the carrier near 1500 Hz
+and use a wide filter. Only the NRZI (and optional G3RUH) AX.25 framing is
+decoded, not the other cubesat framings (FUNcube, Reed–Solomon, CCSDS).
+Receive only; for full Doppler tuning through a pass use the SAT page.
+#### P25 TRUNK (card app, receive only)
+A receive-only follower for a **P25 Phase 1** trunked system, started from
+DIGITAL's **P25 TRUNK** tile (a card app, `\IC-705\APPS\P25TRUNK.BIN`; copy
+it from the release's `IC-705\APPS` if your card does not have it). It parks
+on a control channel, reads its trunking messages, and when a call is
+granted on a talk group you chose it tunes the receiver to the voice channel
+for the call and comes back to the control channel when the call ends.
+**EXIT** returns to DIGITAL and puts the radio back where it was.
+- **Receive only.** While the page is open every keying is refused; nothing
+  here keys or transmits. Encrypted calls are shown and **skipped, never
+  decoded**. The US cellular bands (824–849 and 869–894 MHz) and any
+  frequency the receiver cannot reach are refused and counted.
+- You write the system into `\SHACKBOX\CONFIG\TRUNK.CSV` (see
+  [TRUNK.CSV](#trunkcsv)): control-channel frequencies, the talk groups to
+  follow (with names, priorities and lockouts), an optional NAC and timers.
+  **No frequencies, talk groups or names ship with ShackBox.**
+- The page shows the state (IDLE, HUNTING, CONTROL, CALL, HANG), the control
+  channel and NAC, the site (WACN, system ID, RFSS, site), the counters
+  (TSBK good/bad, calls, encrypted skipped, grants refused), the active call
+  (talk group and its name, voice frequency, source unit), and a list of
+  recent events (grants, calls, encrypted, control found/lost, site, and
+  TSBKs it does not decode).
+- Keys: **HOLD** follows only the active call's talk group (touch again to
+  release); **LOCK** locks out the active talk group so it is never followed
+  (kept in memory, not written to the file); **CLEAR** drops the run-time
+  holds and lockouts and the event list; **RELOAD** reads `TRUNK.CSV` again.
+- One receiver, so while a call is followed no other grants are seen.
+  **Phase 2 (TDMA)** grants are shown but not followed, and hearing the
+  decoded P25 **voice** of a followed call is a bench step in this build:
+  the follower tracks the system and shows who is talking.
+- Console: `p25t` (the state, the configured system and the counters).
+The IC-705 receives 30–200 and 400–470 MHz, so it cannot reach the 700/800
+MHz P25 systems most agencies use; a VHF/UHF P25 trunked system in range is
+needed. Check the law where you are (see
+[Band and legal notes](#band-and-legal-notes)). Status: **PC-tested, radio
+check pending** — not yet tried on a radio or against a real system.
+#### Card apps (overview)
+
+Almost every page is a **card app**: a file `APPS\NAME.BIN` in
+`\IC-705\APPS`, loaded into memory when you open it, with its own icon and
+its tile in the menu section it belongs to. A missing card file shows the
+tile dimmed ("not installed"), never a dead key; EXIT comes back to the
+section you opened it from. Nothing is written to the radio's flash. While a
+card app is open, the rest of ShackBox stops (FT8 decoding, the web page,
+the hotspot, APRS beacons), and none of what keys by itself runs when you
+come back: start it again by hand. Transmit is as you left it.
+
+Each app below has its own section earlier in this chapter, where its
+controls and its receive history are described. The table is only a
+reminder of what each one is and whether it can key the radio. As **card
+apps** they are all **radio check pending** in this form (built and tested
+on a computer; the detailed sections note where a page ran on a radio in an
+earlier build). **Every transmit feature is open once Transmit is ON, and has not been tried on the air:** dummy load first.
+
+| Card app (`APPS\…`) | What it is | Transmit |
+|---|---|---|
+| NAVTEX | NAVTEX (SITOR-B) maritime safety messages | **Receive only** |
+| ACARS | aircraft text messages on the VHF airband (AM) | **Receive only** |
+| AIS | ship AIS position reports | **Receive only** |
+| POCSAG | POCSAG pager messages | **Receive only** |
+| CWSKIM | CW skimmer: signals in the passband, calls heard | **Receive only** |
+| WEFAX | HF weather-fax charts | **Receive only** |
+| JT9 | JT9 weak-signal receive (MSK144/FST4W not offered) | **Receive only** |
+| PSK | PSK31 / PSK63 receive | **Receive only** |
+| DPMR | dPMR calls heard | **Receive only** |
+| SAT | satellite passes: list, sky plot, Doppler-tuned downlink | **Receive only** in this release |
+| FOX | fox hunting, the hound's side (signal-strength trail) | **Receive only** |
+| HAMCLOCK | full-screen clock and map of heard stations | Receive / display only |
+| WEATHER | forecast, alerts and space weather over Wi-Fi | Receive / Wi-Fi only |
+| WL GW | Winlink gateway list, nearest first | Receive / Wi-Fi only |
+| MORSE | Morse trainer and games (speaker sidetone) | Never keys the radio |
+| RTTY | RTTY decoder, with a send line | Receive; **transmit bench only** |
+| HELL | Feld Hell and FM Hell receive | Receive; **transmit bench only** |
+| SSTV | SSTV picture receive (Martin, Scottie, Robot, PD) | Receive; **transmit bench only** |
+| OLIVIA | Olivia keyboard-mode receive | Receive; **transmit bench only** |
+| JS8 | JS8 keyboard chat on FT8's modulation | Receive; **transmit bench only** |
+| ARDOP | one ARDOP ARQ session | Receive; **transmit bench only** |
+| WINLINK | Winlink mail (telnet now, ARDOP/packet later) | Receive; **transmit bench only** |
+| FREEDV | FreeDV HF digital voice (codec2) | Receive; **transmit bench only** |
+| XARA | XARA ARQ modem (VARA-compatible, free speeds) | Receive; **transmit bench only** |
+
+#### The newest card apps
+
+These apps are new in this release. Each is a **card
+app** — it has its own tile and icon in the
+menu section it belongs to and is in the firmware build's app list — but
+each has been **tested on a computer only** (host tests and the screen
+simulator), and **none of them has been tried on a radio**. Treat
+everything here as in the release but not yet proven on a radio, not as
+working. They all read their data from files on the card or from Wi-Fi;
+**none of them keys or transmits**, and the ones that tune only move the
+receiver. A tile whose `APPS\NAME.BIN` file is missing shows as "not
+installed", never a dead key.
+
+- **NETS** (branch `cloud/b4-nets`). A net finder. It reads your own net
+  list (`\SHACKBOX\CONFIG\NETS.CSV`) and shows which nets are **on now** and
+  **next**, each in your local time and in UTC, with the frequency and mode;
+  filter by day and band, or open a net for its details. **TUNE** moves the
+  receiver to a net. **Receive only** — tuning never keys. Needs the GPS
+  time; with none it lists every net's schedule instead. *PC-tested only;
+  not on a radio.*
+- **AWARDS** (branch `cloud/b4-awards`). Award progress from the radio's
+  **own** log on the card — DXCC, WAS, VUCC, POTA and SOTA, worked and
+  confirmed, by band and mode, with "still needed" lists. It can write an
+  ADIF **export** of new contacts to the card for you to upload from a PC.
+  **Read-only on the log; nothing transmits and nothing connects to any
+  service.** *PC-tested only; not on a radio.*
+- **PROP** (branch `cloud/b4-prop`). An HF **propagation estimate**: a chart
+  of the bands by UTC hour showing where each is likely open from your grid
+  to a region or a grid you type, from solar numbers (SFI, Kp) you enter by
+  hand. It is an **estimate**, receive and display only, with no internet in
+  this app (nothing is fetched). **Nothing tunes or keys.** *PC-tested only;
+  not on a radio.*
+- **MESSAGES** (branch `cloud/b4-messages`). Compose and save **ARRL
+  radiogram (NTS)** and **FEMA ICS-213** forms as plain text on the card; a
+  CHECK of the group count, a read-aloud view, and drafts that survive a
+  power cut. **Compose and save only; it never transmits** (the saved text
+  is handed to another mode). *PC-tested only; not on a radio.*
+- **MAP** (branch `cloud/b4-map`). An **offline street map** drawn from an
+  OpenStreetMap file on the card (`\SHACKBOX\MAPS\*.O7M`, made on a PC), with
+  your own position, the stations from `STATIONS.CSV`, a scale bar, and the
+  distance and bearing to a station. **Receive and display only; it fetches
+  nothing and never keys.** *PC-tested only; its on-screen graphics could
+  not even be built in the cloud session, so it is not on a radio.*
+- **ROUTE** (branch `cloud/b4-route`). The repeaters **along a route** you
+  load (a GPX track or a `lat,lon` list) from your own `REPEATER.CSV`, in
+  travel order, each with its distance from the route. A row **tunes** the
+  receiver. **Receive only — tuning never keys.** *PC-tested only; not on a
+  radio.*
+- **CUBESAT** (branch `cloud/b4-cubesat`). **1200 bit/s BPSK** cubesat
+  telemetry (AX.25 frames, usually G3RUH-scrambled) decoded from the SSB
+  audio; it can tune a satellite from `SATS.TXT`. **Receive only — the app
+  has no transmit code at all.** *PC-tested only; not on a radio or against
+  a real satellite.*
+- **DX CLUSTER** (branch `cloud/b4-dxc`). DX spots from a telnet cluster
+  over Wi-Fi. **Off by default**: nothing connects until you type a server,
+  and your call sign (from SET > My Station) is the **only** thing ever sent
+  — it is the login. A spot row **tunes** the receiver. **Receive only;
+  nothing keys.** *PC-tested only; not on a radio.*
+- **P25 TRUNK** (branch `cloud/b4-p25trunk`). Follows a **P25 Phase 1**
+  trunked system from your own `TRUNK.CSV`: it parks on the control channel
+  and tunes to the voice channel for the talk groups you chose. **Encrypted
+  calls are skipped, never decoded**, and the cellular bands are refused.
+  **Receive only; nothing keys.** Hearing the decoded voice of a followed
+  call, and Phase 2 (TDMA), are later/bench steps. *PC-tested only; not on a
+  radio or a real system.*
+- **PACKET** (branch `cloud/b4-packet`). A **packet monitor**: 1200-baud
+  AX.25, FX.25 and IL2P frames at once, and a view of the connected-mode
+  links it hears on the channel. A 9600-baud (G3RUH) path is wired but
+  **decodes nothing yet** — it needs a wider discriminator than the radio's
+  FM path gives. **Receive and monitor only; the transmitting terminal is
+  not built.** *PC-tested only; not on a radio.*
+
+Three more new items are not card apps but belong with this work:
+
+- **Battery time left** (branch `cloud/b4-battery`). On **SET > Battery**,
+  about how long the pack will last ("~2 h 10 m"), worked out from the
+  charger chip's voltage and current; shown only while on the battery, and
+  nothing is shown on USB or DC. It assumes the smaller BP-272 pack, so a
+  BP-307 lasts longer than shown. **Measure and display only; nothing
+  transmits.** *PC-tested only; not on a radio.*
+- **Setup wizard, extended** (branch `cloud/b4-wizard`). The first-run
+  wizard (SET > Setup Wizard) now also covers **language**, the **clock**
+  (one key for Auto/GPS) and an **SD-card check**, on top of the call sign,
+  grid, region and Wi-Fi it already asked. It still **never turns Transmit
+  on, never changes the power, and only narrows the band plan**. *PC-tested
+  only; the added screens are not on a radio.*
+- **Web microphone** (branch `cloud/b4-webmic`). Talking through the radio
+  using the microphone of the phone or computer that has the radio's web
+  page open, riding the existing Web PTT (same Transmit switch and password). The firmware now **accepts** the audio, but **no browser
+  audio is transmitted yet**: nothing routes it to the transmitter, and
+  browsers hand a page the microphone only on a secure (https) page, which
+  this release does not serve. *PC-tested only; not on a radio.*
+#### WWV (time signals, card app, receive only)
+
+A card app (`\IC-705\APPS\WWV.BIN`) that reads the UTC time off the air
+from the time stations **WWV** (Fort Collins, Colorado) and **WWVH**
+(Kauai, Hawaii), so you can check or set the radio's clock with no GPS and
+no Wi-Fi. It is a tile in **DIGITAL > Tools** (and in DIGITAL > APPS); a
+missing `WWV.BIN` shows the tile as not installed, never a dead key.
+Receive only: it has no transmit path, and **it never changes the clock by
+itself** — it shows you the time so you can set it in **SET > Time**.
+
+Both stations send the same NIST 100 Hz time code (one bit a second, a
+full minute a frame) on AM, on **2.5, 5, 10, 15, 20 and 25 MHz**. On start
+the app tunes **10 MHz AM**; **MULTI** steps through the six frequencies
+(pick whichever is loudest for your location and the time of day), and
+**MAIN** fine-tunes in 100 Hz steps.
+
+- A frame takes one minute to arrive and the app has to find the top of a
+  minute first, so the first reading comes after about **two minutes** of a
+  clean signal. The status line shows *Searching*, *Signal*, *Locked* then
+  *Synced* with the decode confidence.
+- Once two frames in a row agree, the big line is a **live UTC clock**
+  (run on from the last frame by the radio's own timing); until then it
+  shows the last decoded minute, or *Waiting...*. Below it: the date and
+  day of the year, the daylight-saving and leap-second flags, the UT1 − UTC
+  correction, and how many frames have been read and how long ago.
+- The S-meter and the frequency are at the top as on any page. **EXIT**
+  goes back to where the app was opened and leaves the radio on the
+  frequency ShackBox had before you started it.
+
+Console: `wwv`. Status: **PC-tested on synthetic audio; radio check
+pending** — it has not been tried against a real WWV/WWVH signal, so its
+sensitivity and real-signal behaviour are unmeasured.
+#### BEACONS (card app, receive only)
+
+**BEACONS** (`\IC-705\APPS\BEACONS.BIN`), on MENU > DIGITAL (the "card
+apps' decoders" tile page) and in DIGITAL > APPS, is a monitor for the
+**NCDXF/IARU International Beacon Project**. Eighteen beacons share five HF
+bands (20, 17, 15, 12 and 10 m); every ten seconds one beacon is on each
+band, and the set steps round a 180-second cycle aligned to the top of the
+UTC hour. The schedule and the beacons' positions are the published
+NCDXF/IARU timetable (ncdxf.org/beacon), not taken from any program.
+
+The page shows, for each band, the beacon transmitting on it **now**
+(callsign and location), and the great-circle **distance** and **bearing**
+to it from your place — your GPS fix, or SET > My Station's grid when there
+is no fix (the line below the list says which). A line gives the selected
+band's beacon frequency, the UTC time, and the slot in the cycle. Without
+a UTC time from the GPS the schedule cannot be known, and the page says so.
+
+- A touch on a band row, or **MULTI**, chooses a band; **TUNE** sets the
+  **receive** frequency to that band's beacon (14.100, 18.110, 21.150,
+  24.930 or 28.200 MHz) in CW. It never transmits — there is no transmit
+  path here at all. Console: `beacons`.
+
+Status: **PC-tested, radio check pending** (not tried on a radio).
+#### NWR SAME (card app, receive only)
+
+**NWR SAME** (`\IC-705\APPS\NWRSAME.BIN`, MENU 2 > DIGITAL page 5 or
+DIGITAL > APPS) decodes the **SAME** (Specific Area Message Encoding)
+header that **NOAA Weather Radio** and the **Emergency Alert System**
+send before a warning (47 CFR 11.31): who sent it, what it is, which
+counties it covers and when it was issued and expires. It is receive
+only — it has no transmit path at all — and it reads the FM receive
+audio, so **the squelch must be open**.
+
+- **Tune a weather channel.** **TUNE** steps through the seven NOAA
+  Weather Radio channels (162.400 to 162.550 MHz, FM); leave the radio
+  on the strongest one for your area. The app also decodes SAME on an
+  EAS broadcast (FM or AM) you are tuned to.
+- **The list** shows each warning newest first: a `!` if it covers your
+  area, the event (`TOR (Tornado Warning)`; a code the app does not name
+  is shown with its category — Warning, Watch, Emergency, Statement,
+  Test — from its last letter), the originator, how many counties it
+  covers, and the expiry time (UTC day and HH:MM). The top line counts
+  the alerts, End-Of-Messages, bad (un-voted) and filtered headers, the
+  county filter size and seconds of audio; **ALERT TONE** shows while the
+  1050 Hz attention tone is present.
+- **Your counties.** Put your FIPS county codes (`PSSCCC`, six digits, or
+  `SSCCC` for a whole county) in `\SHACKBOX\CONFIG\COUNTIES.TXT`, one or
+  more a line, `#` starts a comment; **COUNTY** reads the file again. A
+  warning that covers one of them is flagged `!` and amber. With no file
+  every warning is shown but none is flagged.
+- **CLEAR** forgets the decoded warnings and counts. Console: `same`
+  (`same tune`, `same county`, `same clear`).
+
+The expiry time is worked out from the header's issue time plus its valid
+period, assuming a 365-day year (a one-day slip only across a leap-year
+New Year; expiry is shown for information). Status: **PC-tested, not
+tried on a radio.** The whole chain is unverified on real off-air SAME
+audio.
+#### ALE (card app, receive only)
+
+**ALE** (`\IC-705\APPS\ALE.BIN`), started from DIGITAL > APPS or its tile
+in DIGITAL page 5, listens for **2G ALE** (Automatic Link Establishment,
+MIL-STD-188-141 Appendix A / FED-STD-1045A): the 8-tone FSK calling and
+sounding signals used on HF to set up a link. It is **receive only**: it
+has no transmit path at all, and never keys the radio. Tune **USB** on an
+ALE calling channel; the receive audio is the speaker's, before the
+volume knob, so **the squelch must be open**.
+
+The screen lists the stations heard, freshest first: the call, the word
+type that carried it (**TO**, **TIS** = this-is, **TWAS** = this-was,
+**FROM**, and the rest), a copy-quality figure **Q** (0..31, higher is a
+cleaner copy), how many times it was heard, and how long ago. A station
+that identified with no call to anyone (a **sounding**) is marked "snd"
+and shown in cyan. The line above the list counts the words decoded,
+soundings, call groups and seconds of audio. **CLEAR** forgets the list;
+**EXIT** comes back. Console: `ale` (`ale clear` to clear).
+
+Status: **PC-tested, radio check pending** — decoded only on synthetic
+audio, never a real ALE station; the exact bit interleave is a defined
+choice not yet checked against a real signal. AL-0 only: no link
+protection (encryption), no 3G/4G ALE, no message (AMD/DTM) parsing.
+
+### SET > DV Modes > dPMR
+
+The last row of SET > DV Modes: dPMR calls heard, receive only (every
+keying refused while it is open). It stays on the frequency if the radio
+was in FM or a DV mode, otherwise it tunes dPMR446 channel 1 (446.103125
+MHz). A card
+app (`DPMR.BIN`), from `\IC-705\APPS`; DIGITAL > Digital voice has its
+tile too.
+
+- The call now (calling ID > called ID, voice or data, frames, EMERGENCY),
+  the last 8 calls, and the channel code heard.
+- **CH** (the frequency found, or dPMR446 channels 1 to 16), **VOICE**
+  (voice to the decoder; ON by default), **POL** (NORM or INV), **CLEAR**.
+
+**Voice is untested:** if a real call gives noise, turn VOICE off; the IDs
+do not depend on it. It needs `DSPPROG.BIN`. Status: **PC-tested, radio
+check pending**.
+
+### Digital voice modes
+
+D-STAR, DMR, YSF (C4FM), P25, NXDN and M17 come from Open705: choose them on
+the MODE popup. (DMR is the open digital-voice standard used by MOTOTRBO
+and other DMR radios and repeaters; ShackBox speaks DMR, and is not a
+Motorola product.) They receive, show the caller (DMR and P25 callers by name
+from `\IC-705\IDS.BIN`, the DMR ID database, if you put one on the card)
+and keep the RX HISTORY. Their receive settings are at SET > DV Modes, your
+IDs at SET > DV My Station. Open705 reports their low-power transmit
+working into a dummy load; on ShackBox builds it has not been re-tested.
+Status: receive: from Open705, **PC-tested, radio check pending**
+on ShackBox; transmit: **Transmit: bench only**.
+
+The hotspot (MENU 2 > DV GW) links D-STAR, DMR, YSF and M17 networks; its
+RF transmit to a handheld is off until you turn it on (see [DV GW](#dv-gw-hotspot)). P25
+reflectors have sound but take no call from here yet; NXDN reflectors show
+who is talking only, with no sound and no relay to RF. The 705 as an
+MMDVM modem is not built. FreeDV is
+its own app, MENU 2 > DIGITAL > FREEDV (`APPS\FREEDV.BIN`); its transmit is open, not yet checked on a radio.
+
+### Instant replay
+
+Keeps the last seconds of receive audio, for the call sign you just missed.
+
+- **Turn it on:** SET > Function > Instant Replay: OFF (the default), 10 s,
+  20 s, 30 s, 60 s. It takes memory only while on (30 s: about 122 KB); if
+  there is not the room, the row says "30 s: no room".
+- **Play:** press and let go **SPEECH** on the main screen. **Stop:**
+  SPEECH again, or EXIT.
+- **Save:** hold **SPEECH** for 1 s: a WAV file in `\SHACKBOX\RECORD\`
+  (8 kHz), listed in MENU > RECORD.
+- Refused while transmitting, in the digital voice modes, and before
+  anything has been heard. It never transmits.
+
+Status: **PC-tested, radio check pending** (how it sounds on the
+radio is not yet checked).
+
+![SET > Function > Instant Replay set to 30 s](../site/manual/img/replay-row.png)
+
+### GPS logger
+
+Keeps the radio's GPS track on the card, like stock's GPS Logger.
+
+- SET > Function > **GPS Logger** ON (or the Track row on MENU 2 > GPS).
+- **GPS Log Interval:** Auto (a point after 25 m or a turn, a heartbeat
+  every 5 minutes when parked), or 1, 5, 10, 30, 60 s.
+- **GPS Log Format:** GPX (most map programs read it) or CSV.
+- Files: `\SHACKBOX\LOGS\TRACK\TRK0001.GPX` and on: a new file at each
+  start, at each change of interval or format, and past 1 MB. Written
+  about once a minute; a battery pull loses at most the last minute.
+
+Your track says where you have been: keep it private. Status: **PC-tested, radio check pending**.
+
+### Web PTT
+
+A PTT key on the radio's web page. It keys only when **all** of these are
+true: SET > Function > **Transmit** is ON, SET > Function > **Web PTT** has been
+turned ON on the radio since it started (it is OFF at every start), the radio
+has been touched since it started, `CONSOLE_PASSWORD` is set in `WIFI.TXT`, and the page
+has logged in (every command is signed, so it cannot be replayed).
+
+- Held down, it asks to transmit; let go, it stops. It also stops when the
+  page's keep-alives stop for 1.5 s (the page closed, the network lost),
+  after 30 s, or when Web PTT, the password or Wi-Fi changes.
+- **The audio is the radio's own microphone.** Nothing is sent from the
+  browser.
+- The page is plain HTTP: anyone on your Wi-Fi who sees the password can
+  log in. Web PTT is treated as an automatic source: with nobody touching
+  the radio for the time set in SET > Function > Auto TX minutes (OFF by
+  default), it is refused.
+- **Open in this release, not checked on a radio.** It works once Web PTT and Transmit are both ON and a console password is set. `gen_tx lock webptt` on the USB console shuts it until the next start.
+
+Status: **Transmit: bench only** (not yet tried on a radio). **Leave Web
+PTT OFF** in this release (see [Known issues](#known-issues)).
+
+### Web microphone
+
+The idea: talk with the microphone of the phone or computer that has the
+radio's web page open, instead of the radio's own microphone, so you can
+sit away from the radio and still speak into it (voice or a digital-voice
+mode). It rides on the Web PTT above: the same **Transmit** and **Web
+PTT** switches, the same console password and login.
+It never keys on its own; the radio still decides every time.
+
+- **It works only on a secure (https) page.** Browsers give a page the
+  microphone only over https or on `localhost`. The radio's page is plain
+  http, so on it the TALK button stays greyed out with the reason shown.
+  Using it needs the radio's own https page (not in this release) or a
+  small relay on a computer; see `docs/WEB_MIC_DV.md`.
+- **One talker.** The audio packets are signed with your logged-in Web PTT
+  session, so nobody else on the Wi-Fi can talk through the radio, and a
+  copied or forged packet is thrown away.
+- **It drops the moment the sound stops.** If the audio stops, the page
+  closes or the link stalls, the over ends at once (and Web PTT itself
+  drops the key shortly after, as it does for the radio microphone).
+- **Not yet routed to the transmitter.** In this release the radio
+  *receives* the browser's audio into a buffer, but nothing sends it on
+  the air yet: wiring it into the transmit audio path is a bench step with
+  Bruce, like every other new transmit feature. So turning this on sends
+  no browser audio anywhere yet.
+
+Status: **Transport only, PC-tested, not on a radio.** Keep **Web PTT
+OFF** in this release. The browser-audio-to-transmitter path and the
+radio's https page are still to come.
+
+### PSKReporter
+
+SET > Function > **PSKReporter** reports the stations ShackBox's own
+decoders hear (FT8, FT4, JT65 and WSPR) to the public PSKReporter map,
+over Wi-Fi, as a receiving station. Nothing goes on the air.
+
+- **What is sent:** your call (SET > My Station), your grid **cut to 4
+  characters** (never 6, never your exact position), "ShackBox" and its
+  version, and for each station heard: its call, its 4-character grid if
+  it sent one, the frequency, the mode and the time.
+- **When:** only while the row reads ON, your call and grid are set, the
+  GPS has the time and Wi-Fi is joined. At most one report every 5
+  minutes.
+- **OFF by default**, also after a settings reset and on a card from an
+  older build. Nothing is sent until you set the row to ON.
+- The USB console's `pskrep` shows its state.
+- **Modes:** FT8, FT4, JT65 and WSPR are reported today. RC1 added the
+  glue to report JT9 and the free-text modes (PSK, RTTY, Olivia, CW) too,
+  taking a station's call only where the text makes it certain (after a
+  "DE", or a "CQ <call>" opening); those are not wired into the reporter
+  yet (JT9 is a card app, and the free-text pages feed a screen), so they
+  start reporting once the laptop connects them.
+
+Status: **PC-tested, radio check pending**: nothing has been sent to
+PSKReporter from a radio yet.
+
+### Network Terminal mode
+
+Like Icom's D-STAR Terminal Mode, for every network ShackBox links to:
+the IC-705 joins a reflector or talk group over its own Wi-Fi, you talk
+on the radio's own microphone with its PTT, and you hear the network on
+its speaker. **Nothing is transmitted on the air: the radio is never keyed
+in Terminal mode.** But what you say does go out on a real network, so it
+has its own locks:
+
+- MENU > DV GW, link as usual, then **TERM** on.
+- `netterm` on the USB console shows the state and the counters; `netterm lock` stops all talk until the next start.
+- SET > Function > **Transmit** must be ON: Transmit OFF refuses the PTT
+  and ends a talk in progress (it is your "nothing goes out" switch).
+- A talk ends after **3 minutes**, like a time-out timer.
+- Refused, with the reason on the page: no link, no call sign, DMR
+  without a DMR ID or a talk group.
+- Your call and IDs come from SET > My Station and SET > DV My Station;
+  the DMR talk group from DV GW's SETUP.
+- **The DMR network password** (BrandMeister's hotspot password) goes in
+  `\SHACKBOX\CONFIG\HOTSPOT.TXT` as a line `DMR_PASSWORD=...`, or in DV
+  GW's SETUP. It is shown as stars, never logged and never sent in the
+  clear (the network asks for a SHA-256 answer). Keep `HOTSPOT.TXT`
+  private, like `WIFI.TXT`.
+- **More than one DMR network:** give each server its own line,
+  `DMR_PASSWORD@master.example.net=...`, with the server's name exactly as
+  in SETUP. A line without a server, and the password typed in SETUP, are
+  sent only to the first server (name and port) they were sent to. Make sure
+  SERVER is right before you turn LINK on. Change SERVER and the
+  page says "no password for this server": type PASSWORD again, or add that
+  server's line. Nothing changes for one server. A password has 4 to 23
+  characters.
+- **Private calls and parrots:** in SETUP's TG, or a saved NET VOICE room,
+  add a P to the number for a private call: `9990P`. Some networks' parrot
+  (it plays your call back) wants a private call, some a talk group call
+  (`9990`).
+- **M17 parrot:** on an M17 link, TG `9990` calls the reflector's own
+  parrot (up to 10 seconds), if that reflector has one. Clear TG again
+  to talk to everyone.
+
+Codecs: D-STAR AMBE for DExtra, AMBE+2 for DMR and YSF, Codec 2 3200 for
+M17. **P25 and NXDN cannot be used with Terminal mode**: no public source
+describes their reflector frame body, so a PTT on a P25 or NXDN link is
+refused ("no published network format"). Status: **PC-tested, radio check
+pending**: tested on a computer against made-up servers only; nothing has
+yet been sent to a real reflector or network.
+
+### NET VOICE
+
+**MENU > DIGITAL > NET VOICE** is one easy place to pick a voice network
+and a room, listen, and see who is talking. It is a friendly front door
+over the DV GW (hotspot) and Network Terminal above: it adds no network of
+its own and has no transmit key.
+
+- **The network tiles** show D-STAR, DMR, YSF, M17, P25, NXDN, AllStar and
+  EchoLink. A tile that is ready is bright; one that needs something shows
+  it (Wi-Fi, your callsign, or a DMR ID); one that is not built yet is
+  dimmed, and a touch on it says so. **NXDN shows who is talking but has
+  no sound yet** ("IDs only"): the voice inside its network packets has no
+  published description. AllStar and EchoLink wait on
+  their networks' terms, and neither is in the firmware as a page yet.
+  **EchoLink (not built in yet):** the library is there. When it is finished,
+  the radio's own microphone and speaker talk to one EchoLink station or room
+  over Wi-Fi (no RF, no cross-mode), OFF until you turn it on and enter your
+  own validated EchoLink call sign and password in
+  `\SHACKBOX\CONFIG\ECHOLINK.TXT`.
+  **AllStar Link (over Wi-Fi, not built in yet).** ShackBox carries the wire
+  side of an AllStar node (crates/iax2, written from RFC 5456 and G.711) and,
+  on this card, the config file and the safety gate for it. When it is
+  finished it will be a "network node": the radio's own microphone and
+  speaker talk to an AllStar node or hub over Wi-Fi, and **nothing is keyed on
+  the air** (like Network Terminal). Its settings live in
+  `\SHACKBOX\CONFIG\ALLSTAR.TXT` (`ON=`, `NODE=` your own node number,
+  `SERVER=` the registration server, `PORT=` usually 4569, `PASSWORD=` your
+  own portal password; the password is private and never written to a log or
+  a bug report). It starts **OFF**, and in this release it **will not connect
+  at all**: ShackBox has not yet had AllStarLink's answer about third-party
+  node software (docs/ALLSTAR_TERMS.md). Only your own node number and
+  password are ever used, and only once that answer is recorded.
+- **Your saved rooms** (FAVORITES) are kept in
+  `\SHACKBOX\CONFIG\NETVOICE.TXT`, one line per room:
+  `NET;LABEL;HOST;ROOM`. HOST is the server, with `:port` only when it
+  is not the network's own. ROOM: D-STAR the reflector and module
+  (HOST may be empty), DMR and NXDN the talk group, M17 the module;
+  YSF and P25 need none. Examples: `D-STAR;RefA;;XRF012 A`,
+  `DMR;Local;master.example.net;31665`, `M17;Mine;m17.example.net;C`.
+  A blank line or one starting with `#` is a
+  comment; a bad line is skipped, never a crash. **RECENT** shows the last
+  rooms you linked. Touch a room to listen.
+- **LISTEN / STOP** starts and stops the link, exactly as DV GW's LINK
+  does; it plays the network on the speaker and **never keys the radio**.
+  **Save room** adds the linked room to your favorites.
+- **The status line** shows *Not linked*, *linked*, *Listening* or
+  *Talking*, with the room. The **last call heard** is shown; touch it to
+  open that station's info page.
+- **TALK** says how to talk: DV GW, TERM on, Transmit ON, then the
+  radio's own PTT. A talk goes to the network, never on the air.
+- **First time:** set your callsign in SET > My Station and turn Wi-Fi on
+  in SET > WLAN Set; DMR also needs your DMR ID.
+
+To change the underlying network's server, module or DMR talk group in
+detail, use **DV GW > SETUP**; NET VOICE links to what SETUP and your saved
+rooms describe. Status: **PC-tested, radio check pending** (built and shown
+in the screen simulator; not yet linked from a radio).
+
+### Phone keyboard
+
+The IC-705's Bluetooth module cannot connect to a keyboard. Instead, type
+from a phone, tablet or computer on the same Wi-Fi (with its own keyboard,
+or a Bluetooth keyboard paired to it):
+
+1. Open a text field on the radio first (an on-screen keyboard, a call
+   sign or a number popup).
+2. On the phone, open `http://<radio>/kbd` (for example
+   `http://ic705.local/kbd`, or the address shown on SET > WLAN Set), or
+   **Keyboard** in the radio's web page's top bar. It asks for the
+   [console password](#console-password); with none set in `WIFI.TXT`
+   the page is closed.
+3. Type. Letters, digits, punctuation, Backspace, Delete, the arrow keys,
+   Home, End and Esc work; "A line at a time" sends a whole line on
+   Enter, for a slow link. The radio shows **WEB KBD** while a page is
+   connected.
+
+- **Enter** is the field's OK only where OK sends nothing on the air (a
+  setting, a call sign, a log entry, a password). Where OK would transmit
+  (PSK, RTTY, Olivia and Hell lines, the BBS's send, the APRS beacon),
+  the text is typed but Enter is held back: press OK on the radio.
+- A password field's text shows as stars on the page; nothing typed is
+  logged. Keys typed while no field is open are dropped.
+
+Status: **PC-tested, radio check pending** (not yet tried from a
+phone).
+
+### Choosing the FPGA
+
+The FPGA is the chip that turns the radio's signals into numbers and back.
+Two designs can run it:
+
+- **Open705's** (`\IC-705\FPGATEST.BIN`, by VA3BPF, MIT licence; it comes
+  with the release): the default whenever the file is on the card. With it:
+  the wide band scope (0 to 32 MHz) and WFM RDS. The status bar
+  says "TEST FPGA" only for another design than this release's.
+- **Stock** (Icom's): loaded from the radio's own memory, so it needs no
+  file. It runs when you choose it, and by itself when `FPGATEST.BIN` is
+  missing or does not start (the screen says so).
+
+Choose at SET > Function > **FPGA**; it takes effect at the next start (the
+row offers a restart). **FPGA Running** shows which one runs now. If you
+chose Stock in an earlier build, that choice is kept.
+
+**Transmit on this release's Open705 design works as on stock's**, with no
+question: ShackBox takes the SHA-256 of the design it loads and knows the
+release's. On **any other** `FPGATEST.BIN` transmit is refused until you
+allow it at SET > Function > TX on Test FPGA, again at every start. If the
+file can not be read for the check, it counts as another. VA3BPF's original has a
+known fault: each transmit I sample is paired with the previous Q sample,
+so on SSB and the data modes the opposite sideband is only 14 to 34 dB
+down (FM and digital voice carry a mirror about 13 dB down). The card's
+default is ShackBox's fixed build ("fixed2"). It pairs each I with the
+same frame's Q, and was measured on the bench in December 2026. The original stays on the card as `\IC-705\FPGA\VA3BPF.BIN` for
+comparison ("The FPGA in this release" in
+[Installing and updating](#3-installing-and-updating) says how to switch). Receive was checked on the radio on Stock and on VA3BPF's original
+(2026-12-19) and on fixed2 (2026-12-20 and 12-22: the UI self-test, FT8
+on 40 m).
+
+### Wi-Fi on the radio
+
+See [Wi-Fi](#wi-fi) in chapter 3, and [SET > WLAN Set](#set--wlan-set).
+Wi-Fi carries the web page, the console and updates over the network, the
+hotspot (DV GW), HOME and DMM. The web page and the console over the
+network need `CONSOLE_PASSWORD` in `WIFI.TXT`: without it they are
+closed. **Never share `WIFI.TXT`**: it holds your network's password and
+the console password in plain text.
+
+### USB audio
+
+SET > Function > **USB Audio** ON makes the radio a USB sound card input on
+the same cable: the receive audio to the PC (WSJT-X, fldigi, a recorder),
+16 kHz mono. The cable is detached and attached again when you change it.
+
+- On Windows it shows as a microphone named "ShackBox RX audio"; no driver
+  is needed. Pick it as the input in WSJT-X or fldigi.
+- The level is the audio before the AF knob: set it with the PC's input
+  volume. It is squelched like the speaker.
+- **Receive only:** there is no way for the PC to send audio to the radio.
+- It is separate from the IC-705's own USB sound chip, which the PC also
+  sees whenever the cable is in.
+
+Status: **PC-tested, radio check pending**.
+
+### CI-V over USB
+
+SET > Function > **CI-V USB** ON adds a second serial port on the USB cable
+that speaks Icom's CI-V, for wfview, hamlib (WSJT-X and fldigi as "Icom
+IC-705") and logging programs. **CI-V Address** is A4h by default.
+
+- The PC can read the frequency, mode, filter and S-meter, and set the
+  frequency, mode and filter.
+- **Receive only:** PTT and every transmit command are answered NG; the PC
+  can never key the radio or change the transmit switch, the power cap or
+  the band limits.
+- The console stays on its own port; `ic705_update.py` finds the console,
+  not the CI-V port.
+
+Status: **PC-tested, radio check pending**.
+
+### FM repeaters: duplex, tones, split and busy lockout
+
+New in this release (Bruce asked for them 2026-12-23). They work like a
+stock IC-705's.
+
+**Duplex and Auto Repeater**
+
+- **FUNCTION > DUP** steps SIMPLEX, DUP-, DUP+. **FUNCTION > REV** tunes
+  to the repeater's input with the direction swapped (to listen there);
+  touch it again to go back. Not saved.
+- **SET > Function > Auto Repeater** (ON by default): on 2 m and 70 cm the
+  shift is picked from the US band plan by frequency (for example 146.940
+  gives DUP- 600 kHz, 444.100 gives DUP+ 5 MHz). The tag DUP- or DUP+
+  shows on the screen.
+- **SET > Function > Duplex Offset**: the band's offset (10 m 100 kHz, 6 m 1 MHz,
+  2 m 600 kHz, 70 cm 5 MHz by default).
+- Duplex applies to FM and DV voice (the microphone, Bluetooth, the web
+  PTT, voice memories, DTMF). Data and CW stay simplex.
+- A repeater input outside the band plan is refused: for example 147.990
+  DUP+ would transmit on 148.590, so the screen says "TX 148.590000 MHz
+  outside the band plan".
+- Checked on the bench 2026-12-24 (146.940, 147.990, 444.100).
+
+**Tones (CTCSS and DCS)**
+
+- **FUNCTION > TONE** steps OFF, TONE (sends the tone), TSQL (sends it and
+  opens the squelch only on it), DTCS (DCS code).
+- In FM, **MULTI > TONE** sets the CTCSS frequency (88.5 Hz by default);
+  in DTCS the same row steps the DCS codes, N (normal) then R (reversed).
+- The tag on the screen shows the tone in use (for example "T 100.0").
+- The USB console has the same: `tone off|tone|tsql|dtcs`,
+  `tone ctcss 100.0`, `tone dcs 023 [inv]`, `tone burst [ms]` (the 1750 Hz
+  burst some European repeaters need) and `tone scan` (finds the tone of a
+  signal you hear).
+- Status: built and host-tested; the 100 Hz tone was seen on the bench
+  2026-12-24. Decoding by another radio, DCS, the burst and tone scan are
+  still to be checked on the bench.
+
+**dTX (XIT) and SPLIT**
+
+- **Hold RIT/⊿TX for 1 second** to turn dTX on or off; a short press turns
+  RIT on or off. While either is on, the **MULTI** knob moves the offset,
+  10 Hz a click (up to ±9.99 kHz), and holding MULTI 1 second clears it.
+  The tag shows "RIT", "dTX" or "R+dTX" and the offset.
+- **FUNCTION > SPLIT**: transmit on the other frequency. Turning it on
+  keeps the frequency shown as the transmit frequency; tune away to listen.
+  Hold **XFC** to listen on the transmit frequency (the MAIN dial then
+  moves it).
+- dTX goes on top of the frequency; SPLIT replaces it; RIT never moves the
+  transmitter.
+- Checked on the bench 2026-12-24: dTX +1 kHz transmitted 1 kHz up, SPLIT
+  transmitted on its frequency, RIT alone left the transmitter where it
+  was.
+
+**Busy Lockout**
+
+- **SET > Function > Busy Lockout** (OFF by default): the PTT is refused
+  while the squelch is open on a signal, and works again when it closes.
+  With the squelch fully open it refuses every time (by design).
+- Status: built and host-tested; bench check with a second radio to do.
+
+**D-STAR TX message**
+
+- **DV My Station > TX Message (D-STAR)**: up to 20 characters sent in D-STAR's
+  slow data with each transmission, as a stock radio shows them.
+- Status: built and host-tested; bench check on a D-STAR receiver to do.
+
+### DSB and ISB receive
+
+Two more kinds of suppressed-carrier AM, chosen inside SSB on the **QUICK
+MENU** (press QUICK) in LSB or USB:
+
+| Row | Values (a touch steps them) |
+|---|---|
+| SSB RX | SSB (as normal), DSB, ISB |
+| ISB Listen | Both, USB, LSB: what ISB plays |
+
+- **DSB:** both sides of a suppressed carrier, demodulated together. Tune
+  to the carrier, as for AM.
+- **ISB:** two different programmes in the upper and lower sidebands,
+  separated. ISB plays in mono for now (stereo to the headphone jack is not
+  built).
+- The passbands are fixed (DSB 3 kHz each side, ISB 300-3000 Hz each side);
+  FILTER and PBT do nothing there. Not saved: every start is SSB.
+- **Transmit:** DSB sends DSB (both sides, suppressed carrier, SSB's TX
+  bandwidth on each side, SSB's peak power), voice only; refused within
+  3 kHz of a band edge. Checked on the bench 2026-12-24: both sidebands
+  equal, carrier 51 dB down, refused near the band edge. ISB is receive only: every
+  keying is refused while it is chosen ("mode is receive only (ISB)").
+- It needs ShackBox's `DSPPROG.BIN`; otherwise the rows are greyed.
+
+Status: **PC-tested, radio check pending**.
+
+### Japanese language pack
+
+ShackBox's screens can be shown in Japanese. Every screen string comes from
+one table, and a translation file on the card replaces it.
+
+- Copy the language file to `\IC-705\LANG.TXT` and its font to
+  `\IC-705\LANG.FNT`, pick it in **SET > Display > Language** (the
+  key reads `LANG.TXT`, or "no LANG.TXT" and stays English when the file
+  is missing), then switch off and on. **English** there goes back to
+  English at the next start. One language at a time.
+- English is the default, also after updating from an earlier beta: if
+  you used Japanese before, pick it once in SET > Display > Language.
+- The Japanese text (`src/ui/lang/ja.txt` in the firmware source) is
+  **machine-drafted** and needs a native speaker's review. Mode names and
+  ham terms (FT8, SWR, CW, SSB, CI-V) stay in English letters.
+- The font is made on a PC from Noto Sans JP with `tools/lang_font.py`
+  (about 138 KB). The firmware's `docs/LANGUAGES.md` says how to make and
+  check a translation (`tools/lang.py`).
+- **One file covers the apps too.** The card apps (NAVTEX, WEATHER, the
+  rest) draw their words from the same `LANG.TXT`, so a single translation
+  file on the card is shown on every screen, ShackBox's and the apps'.
+  The radio keeps in memory only the words the program running can show, so
+  the main program's memory stays modest although the one file holds every
+  app's words; each app, when you open it, reads the file for its own.
+
+Status: **PC-tested, radio check pending** (seen in the
+simulator). Japanese radios themselves are untested.
+
+---
+## 6. The SD card
+
+ShackBox uses two folders at the top of the card. Names are 8.3 only (up to
+8 characters, a dot and 3), in capitals. The folders in `\SHACKBOX` are
+made at the first start.
+
+### The folders
+
+```text
+\IC-705\                 the programs, the settings, what the tools put there
+    BOOT.BIN  APP.BIN  DSPPROG.BIN     ShackBox itself
+    FPGA.BIN  FPGATEST.BIN             the FPGA designs (stock's, made from your Icom package; Open705's)
+    705SDB40.dat  705E140.dat          the boot hook and your package, for stock's Firmware Update
+                                       (it lists only the .dat files right here, not in a folder)
+    SETTINGS.BIN  SETTINGS.BAK         your settings, written in turn
+    SETBAK.BIN                         SET > SD Card > Save copy
+    EEPR705.BIN  EEPR706.BIN           the radio's EEPROM backup   (private)
+    A<yymmdd>.BIN  B<yymmdd>.BIN       its dated copies             (private)
+    EEPROM.TXT  EECHECK.TXT            its notes
+    WIFI.TXT                           Wi-Fi network and passwords  (private)
+    LOG.TXT  LOG1.TXT .. LOG3.TXT      the radio's log               (private)
+    IDS.BIN                            the DMR ID database (optional)
+    LANG.TXT  LANG.FNT                 a language pack (optional)
+    SAT\TLE.TXT  SAT\SATS.TXT          the SAT page's files
+    EMNETS.CSV  EMBATT.CSV             EMERGENCY's nets and battery table
+    EMLOG.TXT  EMLOG.ADI               EMERGENCY's net log           (private)
+
+\SHACKBOX\
+    MAPS\WORLD.MAP                     the CLOCK page's map
+    SPLASH\SPLASH.BMP                  the start screen
+    SSTV\  RECORD\  PICTURE\           pictures, recordings, D-STAR pictures
+    NAVTEX\  BBS\  ACARS\  POCSAG\  AIS\   what those pages keep
+    CONFIG\                            the files you edit on a PC (below)
+    LOGS\                              SCANLOG.CSV, CONTEST.TXT, CONTnnnn.TXT
+        DMM\  POTA\  FOX\  TRACK\      the meter's, POTA/SOTA's, fox hunts', GPS tracks
+    THEMES\NAME.THM                    colour themes
+    MORSE\                             the Morse trainer's files and books
+    MESSAGES\                          radiogram and ICS-213 forms (MESSAGES app)
+```
+
+On a card used with an older build, the files now in `CONFIG` are copied
+there once at the first start and the old ones renamed `*.OLD`, so there is
+one copy to edit. A folder's files are also found in their old place in
+`\IC-705` if they are still there.
+
+### If the card has a problem
+
+ShackBox expects the card to come and go. If the card is missing, pulled out
+while you are using it, full, write-protected, or a file on it is empty or
+damaged, the radio and its apps say what is wrong in a plain line and keep
+running: nothing freezes, and nothing that was already saved is lost. A page
+that cannot read a file shows its own note — for example the SAT page says a
+satellite file is too big or missing — instead of going blank, and a page
+that cannot save (a full or write-protected card) says so and stays on
+screen. Put a good card back in, or fix the file on a PC, then open the page
+again.
+
+### Files you can edit
+
+Write them on a PC as plain text (UTF-8 or ASCII), with the card out of the
+radio, or send them with `tools/ic705_update.py`. Lines starting with `#`
+are comments. A bad line is skipped (and said in the log) unless the file
+says otherwise.
+
+| File | What for | Format |
+|---|---|---|
+| `\SHACKBOX\CONFIG\MEMORY.CSV` | MENU > MEMORY's 100 channels | `CH,FREQUENCY,MODE,NAME` (MHz; the mode as the radio shows it; name up to 16, no commas) |
+| `\SHACKBOX\CONFIG\MPAD.CSV` | MENU > MPAD | `FREQUENCY,MODE`, newest first |
+| `\SHACKBOX\CONFIG\DTMF.CSV` | MENU > DTMF | `CH,CODE` (0-9, A-D, `*`, `#`) |
+| `\SHACKBOX\CONFIG\CHIRP.CSV` | MEMORY > CHIRP | see [CHIRP.CSV](#chirpcsv) |
+| `\SHACKBOX\CONFIG\SCANNER.CSV` | SCAN > SCANNER | see [SCANNER.CSV](#scannercsv) |
+| `\SHACKBOX\CONFIG\RPT.CSV` | DV MEMORY and DR | see [RPT.CSV](#rptcsv) |
+| `\SHACKBOX\CONFIG\REPEATER.CSV` | RPT DIR, ROUTE | see [REPEATER.CSV](#repeatercsv) |
+| `\SHACKBOX\CONFIG\ROUTE.GPX` or `ROUTE.TXT` | ROUTE | see [ROUTE.GPX and ROUTE.TXT](#routegpx-and-routetxt) |
+| `\SHACKBOX\CONFIG\KEYER.TXT` | KEYER | see [KEYER.TXT](#keyertxt) |
+| `\SHACKBOX\CONFIG\HOME.CSV` | HOME | `#pin,` line (required), optional `#lockout,`, `#freq,`, `#mqtt,`, `#client,` lines, then `code,name,type,target,payload` (type GET, POST or MQTT; plain `http://` only). See the firmware's `docs/HOME_AUTOMATION.md` |
+| `\SHACKBOX\CONFIG\DMM.TXT` | DMM | `HOST=` and `PORT=` of the Wi-Fi bridge |
+| `\SHACKBOX\CONFIG\PRESETS.TXT` | PRESETS | one preset a line; the format is in the ShackBox repository's `docs/PRESETS.md` |
+| `\SHACKBOX\CONFIG\AWARDS.TXT` | which awards to track | see [AWARDS.TXT](#awardstxt) |
+| `\SHACKBOX\LOGS\POTA\PARKS.CSV` | POTA's park names | `reference,name,location,grid,latitude,longitude`, sorted by reference |
+| `\SHACKBOX\MORSE\NAME.TXT` | MORSE's FILE and BOOK | plain text; a training file one item a line, at most 32 KB and 1024 lines |
+| `\SHACKBOX\CONFIG\LAYOUT.JSN` | the main screen's layout, in place of the built-in one | for developers (`src/ui/layout/README.md`) |
+| `\SHACKBOX\THEMES\NAME.THM` | a colour theme | see [Themes on the card](#themes-on-the-card) |
+| `\IC-705\EMNETS.CSV` | EMERGENCY's nets | see [EMNETS.CSV](#emnetscsv) |
+| `\IC-705\EMBATT.CSV` | EMERGENCY's time left | `mv,percent` header, then 2 to 16 lines of millivolts and percent, rising; measured on **your** battery |
+| `\IC-705\SAT\TLE.TXT`, `SATS.TXT` | SAT | see [The SAT files](#the-sat-files) |
+| `\IC-705\WIFI.TXT` | Wi-Fi | see [Wi-Fi](#wi-fi) |
+| `\SHACKBOX\SPLASH\SPLASH.BMP` | the start screen | 480 x 272, 16- or 24-bit uncompressed BMP (`tools/png2bmp.py` makes one) |
+
+#### SCANNER.CSV
+
+```text
+FREQUENCY,MODE,NAME,GROUP,PRIORITY,LOCKOUT,CODE
+162.550,FM,NOAA WX,WEATHER,,
+155.475,FM,Example Fire,FIRE,Y,
+460.500,P25,Example North,POLICE,,,293
+460.600,DMR,Example Tac,POLICE,,,1/2
+460.700,AUTO,Example Mixed,POLICE
+SET,RESUME_S,4
+```
+
+(The frequencies are made up.)
+
+- FREQUENCY: MHz (`155.475`) or Hz without a point.
+- MODE: `FM` (or `NFM`), `AM`, `P25`, `DMR`, `NXDN`, `NXDN-N`, `DV`, `YSF`,
+  or `AUTO` (also `DIGITAL`): the digital mode found on the air.
+- NAME: up to 16 characters (in double quotes if it has a comma).
+- GROUP: up to 10 characters; empty is OTHER; at most 8 groups.
+- PRIORITY, LOCKOUT: `Y`, `YES` or `1`; empty for no. May be left off.
+- CODE (digital channels of one mode, not AUTO; empty for any): P25 the
+  NAC in hex (`293`), DMR the colour code and a slot after a slash (`1/2`),
+  NXDN the RAN (`1` to `63`).
+- `SET,NAME,number` lines change the times: `DWELL_MS` (150; 50 to 5000),
+  `RESUME_S` (2; 0 to 60), `PRIORITY_S` (2; 1 to 60), `BUSY_S` (60; 0 or
+  10 to 3600), `SKIP_S` (60; 5 to 3600).
+- At most 200 channels and 64 KB. The header line is optional. A bad line
+  (or one in 824-849 or 869-894 MHz) is skipped and counted on the page.
+
+#### TRUNK.CSV
+
+For [P25 TRUNK](#p25-trunk-card-app-receive-only). One keyword a line; `#`
+starts a comment. The frequencies, NAC and talk groups below are made up.
+
+```text
+NAC,293
+CC,453.012500
+CC,453.062500
+TG,1001,5
+NAME,1001,Fire Dispatch
+TG,1002
+NAME,1002,Fire Tac 2
+TG,1003,DENY
+NAME,1003,Ops (encrypted)
+UNLISTED,OFF
+SET,HANG_MS,2000
+```
+
+- `CC,<freq>`: a control channel to try, in MHz (a point) or Hz (no point);
+  up to 8. A control channel in a cellular band or outside the receiver's
+  range is refused and counted.
+- `TG,<tg>[,<priority>][,DENY]`: a talk group to follow (priority 0–255,
+  higher wins when two are granted at once; `DENY`, `LOCKOUT` or `NO` never
+  follows it); up to 64.
+- `NAME,<tg>,<text>`: the name P25 TRUNK shows beside a talk group.
+- `NAC,<nac>`: follow only this NAC (hex `000`–`FFF`); `0` or absent means
+  any.
+- `UNLISTED,ON`/`OFF`: follow talk groups not in the list as well (denied
+  ones are still skipped). Off by default.
+- `SET,<name>,<ms>`: timers — `HANG_MS` (stay after a call ends),
+  `VOICE_MS` (leave when no voice is heard), `CC_LOST_MS` (control counts
+  as lost), `DWELL_MS` (time on each control channel while hunting), each
+  within a range.
+- A bad line is skipped and counted. Read only; nothing is written back.
+
+#### EMNETS.CSV
+
+```text
+# County nets (made up)
+name,freq_hz,mode,tone,offset_hz,schedule
+ARES VHF,146940000,FM,100.0,-600000,Sun 2000 local
+HF STATE,3940000,LSB,,,Daily 1800 local
+```
+
+Checked strictly: the header exactly as above; exactly six fields; no
+quotes; frequency in **whole hertz**; mode FM, NFM, AM, USB, LSB, CW, RTTY,
+DV, DMR, YSF, P25, NXDN, M17 or PKT; name 1 to 16 characters, each once;
+at most 32 nets and 8 KB. The first problem is shown with its line and
+field, and then no net is loaded.
+
+#### RPT.CSV
+
+One D-STAR repeater a line, up to 100 and 16 KB:
+
+```text
+NAME,CALL,GATEWAY,FREQUENCY,DUPLEX,OFFSET,MODE,GROUP,LAT,LON
+Example,N0CALL B,N0CALL G,145.500000,-,0.600000,DV,Club,45.0,-75.0
+```
+
+CALL is R1 with its module letter; GATEWAY is R2 (empty: CALL's call with
+G); FREQUENCY the output in MHz; DUPLEX `-`, `+` or empty; OFFSET in MHz;
+MODE `DV` or `FM`; GROUP up to 12 characters; LAT and LON in decimal
+degrees (both or neither, for NEAR). No quotes, no commas inside a field.
+
+#### REPEATER.CSV
+
+For RPT DIR. The first line that is not a comment names the columns, in
+any order (other columns are ignored, so a spreadsheet's extras can stay):
+`Frequency` (or `Output`), `Offset` (or `Input`), `Tone`, `DCS`, `Mode`,
+`Call`, `Name`, `Lat`, `Lon`. Frequency, Lat and Lon are needed.
+
+```text
+Frequency,Offset,Tone,Mode,Call,Name,Lat,Lon
+146.940,-0.600,100.0,FM,N0CALL,Hilltop,42.36,-71.06
+```
+
+#### ROUTE.GPX and ROUTE.TXT
+
+For ROUTE. The route you plan to travel, so ROUTE lists the repeaters
+along it (from REPEATER.CSV). Put one of these in `\SHACKBOX\CONFIG`:
+
+- `ROUTE.GPX`: a GPX file — a track, route or waypoint file as a map or
+  sat-nav program saves it. ShackBox reads the latitude and longitude of
+  every `<trkpt>`, `<rtept>` and `<wpt>`, in file order; everything else
+  (elevation, time, names) is ignored.
+- `ROUTE.TXT`: a plain list, one `lat,lon` a line in decimal degrees
+  (north and east positive). Blank lines and lines starting with `#` are
+  skipped.
+
+```text
+41.5500,-72.6100
+41.7000,-72.7400
+41.9000,-72.8000
+```
+
+ROUTE.GPX is used if present, otherwise ROUTE.TXT. At most 256 KB and 2000
+points (a longer track should be decimated first). Nothing is written back.
+
+#### CHIRP.CSV
+
+CHIRP's generic CSV:
+
+```text
+Location,Name,Frequency,Duplex,Offset,Tone,rToneFreq,cToneFreq,DtcsCode,DtcsPolarity,RxDtcsCode,CrossMode,Mode,TStep,Skip,Power,Comment,URCALL,RPT1CALL,RPT2CALL,DVCODE
+```
+
+Location must be the first column (the channel, 1 to 100); the others are
+found by name, in any order, and unknown columns are ignored. ShackBox
+keeps the frequency, mode and name in `MEMORY.CSV`, and duplex, offset,
+tones, DCS, skip and the comment in `MEMEXT.CSV` (not used on the air
+yet). Power is never imported; D-STAR calls are not kept; IMPORT says so.
+Up to 256 KB.
+
+#### KEYER.TXT
+
+```text
+1=CQ TEST {MYCALL} TEST
+2={CALL} {RST} {NR}
+3=TU {MYCALL}
+```
+
+`N=text` for memories 1 to 8. Fields: `{MYCALL}` `{CALL}` `{RST}` `{NR}`
+`{EXCH}` `{NAME}` `{CLASS}` `{SECT}` `{GRID}`.
+
+#### The SAT files
+
+- `\IC-705\SAT\TLE.TXT`: element sets (three lines a satellite), up to
+  48 KB, for example CelesTrak's amateur group. Refresh it weekly.
+- `\IC-705\SAT\SATS.TXT` (optional): which satellites, in order, and their
+  downlinks: `NORAD  MHz  MODE  [name]` a line, MODE FM, USB, LSB, CW or AM.
+
+Both can be sent over USB: `python3 tools/ic705_update.py amateur.txt=SAT/TLE.TXT`.
+
+#### Themes on the card
+
+`\SHACKBOX\THEMES\NAME.THM`, one `role=#RRGGBB` a line; roles left out keep
+Classic's colours:
+
+```text
+# ShackBox theme: Sunset
+background=#120A1C
+text=#FFE8D0
+tx=#FF3040
+waterfall=amber
+```
+
+- Roles include `background`, `panel`, `key`, `edge`, `text`, `text_dim`,
+  `accent`, `adjust`, `good`, `tx`, `data`, `select`, `popup`, `meter` and
+  the scope's `scope_*`; the firmware's `docs/THEMES.md` lists them all.
+- `waterfall=` takes `blue`, `amber`, `green` or `grey`.
+- `tile_radius=` 0 to 16, `tile_shape=` `raised` or `flat`, `list_style=`
+  `lines` or `tiles`.
+- Text and the transmit colour must stand out (a contrast check). A card
+  theme that fails is mended with Classic's colours and the screen says
+  "Low contrast"; the editor will not save such a theme.
+
+### Private files: never share these
+
+Some files on the card hold things about you, your radio or your home.
+Never post them, attach them to a bug report or put them on a shared card:
+
+| File | Why |
+|---|---|
+| `\IC-705\WIFI.TXT` | Your Wi-Fi network's name and **password**, and the console password, in plain text |
+| `EEPR705.BIN`, `EEPR706.BIN`, `A*.BIN`, `B*.BIN`, `EEPROM.TXT`, `EECHECK.TXT` | Your radio's own calibration and settings. Keep a copy off the card, privately |
+| `SETTINGS.BIN`, `SETTINGS.BAK`, `SETBAK.BIN` | Your settings, including your call and grid |
+| `LOG.TXT` .. `LOG3.TXT` | The radio's log: may show positions, networks and calls heard |
+| `\SHACKBOX\LOGS\TRACK\`, `FOX\`, `POTA\`, `CONTEST.TXT`, `SCANLOG.CSV`, `EMLOG.*` | Where you have been, who you worked, what you listened to |
+| `HOME.CSV` | Your home system's addresses, tokens and PIN |
+| `*.P12`, `\SHACKBOX\CONFIG\TQ8\` | Your LoTW certificate and its key, sealed (chapter 9) |
+| `\SHACKBOX\LOGS\TQ8\`, `LOCS.TXT` | Your signed contacts, and where you were |
+| `ACARS\`, `POCSAG\`, `AIS\` | Messages heard; pager messages can be personal |
+
+The ShackBox tools never pack or overwrite these files.
+
+### The one logbook on the card (now written; its own pages come in a later release)
+
+ShackBox keeps a single logbook that every mode writes to, in
+`\SHACKBOX\LOGS\BOOK`. The radio now writes it: when you log a contest
+contact (CONTEST), a park or summit contact (POTA), or a contact from one of
+the card apps (JT9 and the rest), ShackBox adds it to this one logbook as
+well as to that mode's own file, so your whole log is in one place. CONTEST,
+POTA and the other modes keep their own files and rules exactly as before.
+The entry card you fill in by hand is built (see "The log entry card"
+below); the LOG page that browses, searches, edits, imports, exports and
+tidies the logbook comes in a later release. In `\SHACKBOX\LOGS\BOOK` you
+will find:
+
+- `LOG.ADI` — every contact, standard ADIF 3.1.8, one record a line ended
+  `<EOR>`. **Any logging program reads it as it is**, so it doubles as your
+  backup: copy it off the card and you have your whole log. ShackBox only
+  ever adds lines to it, so a pulled card or a flat battery loses at most the
+  one contact being written. Each record carries three extra fields of
+  ShackBox's own (`APP_SHACKBOX_ID`, `APP_SHACKBOX_REV`, a time-source letter
+  in `APP_SHACKBOX_TSRC`) and a checksum (`APP_SHACKBOX_CK`); other programs
+  ignore them. To edit or delete a contact, ShackBox writes the record again
+  with a higher revision (a delete is a record marked `APP_SHACKBOX_DEL`), so
+  nothing is ever rewritten in place; a "tidy" on the LOG page rewrites the
+  file with just the current version of each contact.
+- `LOG.STA` — a short line per upload or confirmation, so the log file does
+  not grow every time a contact's status to LoTW, QRZ, Club Log, eQSL,
+  HamQTH or Wavelog changes.
+- `LOG.IDX`, `CALLS.IDX` — caches the radio rebuilds from `LOG.ADI` when they
+  are missing or out of date; they let it find a contact, or answer
+  "worked this call before?", without reading the whole log. You never need
+  to keep or edit them.
+
+The time written with each contact is marked with where it came from: GPS,
+network time, the radio's own clock since power-on (held for up to 12 hours
+after the last good time), or typed by you. A contact is never refused for
+want of a clock, and never saved with a made-up time; a held or typed time
+is flagged "check time" and is not uploaded on its own until you confirm it.
+(Network time uses SNTP and is off until you set a server in your own file
+on the card; the radio never asks a time server you did not name, and asks
+at most once an hour.)
+
+#### The log entry card
+
+The entry card is one pop-up, the same from everywhere, that saves a
+contact to the one logbook with a single touch. It is filled in for you
+from the radio: your band, frequency, mode and the exact UTC time with
+where it came from (GPS, network, held or typed). You add the other
+station's **CALL** and, if you want, their **GRID**, the reports, and (on
+**MORE**) their name, state, county, IOTA, SOTA, SIG, park reference and a
+comment. The reports start at the usual value for the mode (59 for voice,
+599 for CW and data). **SAVE** writes the contact; it never keys or tunes
+the radio.
+
+**PATH** records how the contact was carried — **Direct**, **Via
+repeater**, **Internet** (a hotspot, reflector, room or Network Terminal)
+or **Satellite** (then its name) — and is preset from what the radio is
+doing (a repeater offset gives Repeater, Network Terminal gives Internet).
+It is saved as the ADIF `PROP_MODE`, so your logging program and the awards
+pages know a repeater or internet contact does not count the same as a
+direct one.
+
+If the same callsign is already in the log on this band, mode class and UTC
+day, the card shows **DUPE** — and still saves it, because it happened. If
+the radio has no time yet, the time field asks you to type the UTC time (it
+is marked so you can confirm it before it is uploaded). When the radio has
+Wi-Fi, you can type into the card's fields from the web keyboard page as
+well as on the screen.
+
+On the FT8 page, a callsign you have worked before (on that band and mode)
+is drawn dimmed, so you can see at a glance who is new.
+
+**Where the LOG key is.** You reach the card from wherever you make a
+contact:
+
+- **The main screen (SSB, AM, FM, CW and the digital voice modes):** press
+  **FUNCTION**, then the **LOG** tile. On a digital voice mode the card is
+  pre-filled with the last callsign you received.
+- **RX HISTORY** (the list of calls you have heard): select a call and press
+  **LOG** to log it, with the band and mode it was heard on and, for a
+  digital voice call, the mode as the submode.
+- **FT8 / FT4:** when a contact finishes (73), the card pops up filled in —
+  the call, their grid, both reports and the slot's frequency — ready for
+  one touch on SAVE. If you would rather not be asked, turn on
+  **SET > Function > "Log FT8 without asking"** (off by default) and finished
+  contacts are logged straight away.
+- **The CW skimmer** (CWSKIM card app): press **LOG** to log the station
+  shown by NEXT as a CW contact.
+
+The card is also reachable from the USB console (`qso offer`) for testing.
+Logging never keys or tunes the radio.
+
+**The time a contact is logged** is the time you pressed LOG, not the time
+you left the app. A card app (the CW skimmer and the other card modes) has
+no clock of its own that the logbook trusts, so it records how long ago each
+contact was made and ShackBox stamps it from the radio's own UTC when it
+saves. If the radio has no time (no GPS fix and no network time), the
+contact is logged without a date and the logbook marks it "check time" for
+you to confirm later; it is never given a made-up time.
+
+Importing another log: drop an ADIF file (your own logger's export, or a
+LoTW report) in `\SHACKBOX\LOGS\IMPORT` and the LOG page's import reads it
+(the LOG page comes in a later release). A contact that matches one already
+logged (same call, band, kind of mode, within 30 minutes) only adds its
+confirmations; nothing is duplicated. A LoTW confirmation is trusted only
+from a real LoTW report (one whose header says it came from LoTW), so a
+hand-made file cannot mark a contact confirmed by LoTW.
+
+Exporting for an upload: when the LOG page lands it will write your log out
+in the form each service wants, from the one logbook on the card, counting
+only the current version of each contact (an edited contact at its latest,
+a deleted one not at all):
+
+- a plain ADIF 3.1.8 file by date range, for any logger;
+- **for POTA** — one file per park and UTC day, with the station call, the
+  call worked, the date and time, band, mode and your park reference; the
+  export is refused with a plain message naming the field if a contact is
+  missing one it needs, rather than sending a bad file;
+- **for WWFF** — a file named `<call>@<reference><yyyymmdd>.adi` (the card's
+  short file names cannot hold that, so the radio writes a short name and
+  shows you the full name to rename the file to on your computer);
+- **for SOTA** — ADIF carrying your summit and the summit worked;
+- **for the ARRL's Logbook of the World** (TQSL) — only the contacts and
+  fields LoTW accepts: a contact through a repeater, the internet, EchoLink
+  or IRLP is left out, a propagation note LoTW does not know is dropped, and
+  a satellite contact is kept only with its satellite named.
+
+The logbook writing described above is in this release; the entry card, the
+LOG page and the awards and upload tools are not yet, and none of this has
+been tried on a radio. The export logic listed just above is built and
+tested on a PC (`crates/logbook`, `export`); its on-radio LOG page is not
+built.
+
+---
+
+#### AWARDS.TXT
+
+The awards you track, one line per award: a family keyword, then `ON` or
+`OFF`, then the variants (`ON` with no variants means the whole family).
+`#` and blank lines are comments. Unknown words and damaged lines are
+skipped, so a bad file never stops the rest.
+
+```text
+# the awards I chase
+DXCC ON MIXED CW PHONE DIGITAL
+WAS  ON
+VUCC ON
+FFMA OFF
+WAC  ON PHONE CW DIGITAL
+POTA ON HUNTER
+SOTA ON CHASER
+```
+
+Families and their variants: `DXCC` (MIXED, CW, PHONE, DIGITAL, SAT,
+CHALLENGE, 5BAND), `WAS` (MIXED, CW, PHONE, DIGITAL, RTTY, SAT, TRIPLEPLAY,
+AMERICA250, 5BAND), `VUCC`, `FFMA`, `WAC` (PHONE, CW, DIGITAL, IMAGE, SAT),
+`WAZ`, `WPX`, `IOTA`, `USACA`, `POTA` (HUNTER, ACTIVATOR), `SOTA` (CHASER,
+ACTIVATOR), `WWFF`.
+
+What ShackBox does with it: as it reads your log it works out, for each award
+you turned on, which states, entities, zones, grids, parks and so on you have
+worked and which you have confirmed, and by the published rules for each
+award (for example a contact through a repeater, a hotspot or the internet
+counts for none of them; digital voice counts as Phone, not Digital; 60 m
+counts for no ARRL award; a satellite contact counts only for the Satellite
+award). When a station is decoded it can then tell you whether it is one you
+still need, and why a contact would or would not count, with the reason in
+English or Japanese. WAZ, WPX, IOTA and USA-CA use strict, not-yet-verified
+defaults. Receive only: nothing here transmits.
+
+Status: **the rules engine is built and tested on a PC, not yet on a radio**;
+the AWARDS app shows it, the LOG app keeps the logbook and LOG SEND signs it for LoTW.
+
+#### Needed flags
+
+Turn **SET > Function > Needed Marks** on and ShackBox puts a letter before
+the call of every station in the FT8/FT4 list, the POTA and SOTA spot lists
+and the digital voice RX HISTORY: one you still need, one you have worked,
+or one that counts for nothing, for the awards you turned on in **SET >
+Function > Awards to Flag** (kept in `BOOK\AWARDS.TXT`). The entry card says
+it in words when you log a contact. It is **off by default**; while on it
+takes about 38 kB of memory (nothing when off). It never transmits.
+
+| Letter | Meaning |
+|---|---|
+| `E` | a new DXCC entity |
+| `Z` | a new zone or continent (WAZ, WAC) |
+| `S` | a new US state (WAS) |
+| `G` | a new grid (VUCC, FFMA) |
+| `I` | a new island (IOTA) |
+| `X` | a new prefix (WPX) |
+| `P` / `T` | a new park (POTA) or summit (SOTA) |
+| `E?` | maybe a new entity or zone (the call does not tell it surely) |
+| `Eb` `Em` `Sb` `Sm` | worked already, but new on this **b**and or **m**ode |
+| `S?` | maybe a new state (the state is a guess) |
+| `?` | worked before, not yet confirmed |
+| `-` | counts for nothing here: through a repeater, a hotspot or the internet, or on 60 m |
+| (blank) | worked and confirmed, or not known, or the log is not read yet |
+
+**Where the entity comes from:** the call's prefix, by a table in the radio;
+your log's contacts without a `DXCC` field are looked up the same way. Where
+the prefix does not tell surely you get `E?` or no mark. `KH6`, `KL7`, `KP4`
+and the like are also held by people on the US mainland, so they are sure
+only with a grid square that lies there (FT8) or signed as `W1ABC/KH6`. A few
+stations live elsewhere than their call says (a `W` call kept in Alaska, an
+English one in Wales): the radio believes the call. `/MM` and `/AM` have no
+entity. The zone is left out where a call area lies in several (all of the
+USA, Quebec, China, Asiatic Russia).
+
+**Where the state comes from:** for a POTA spot, the park's own state. For
+other stations, your saved online look-up of that call (a station page you
+opened with QRZ or HamQTH set up), if it is not signing portable and its grid
+is not another one than the record's. The grid alone never gives a state.
+Without either there is no `S`. A state that comes a moment after the decode
+is marked, but does not sound.
+
+**Confirmed:** `?` goes away when the contact is confirmed by LoTW or eQSL in
+`LOG.ADI` (`LOTW_QSL_RCVD`, `EQSL_QSL_RCVD`) or in `BOOK\LOG.STA`, the
+radio's own list of uploads and confirmations. A confirmation by QRZ or Club
+Log counts for none of these awards. Nothing in the radio fetches
+confirmations yet.
+
+The marks come from `BOOK\LOG.ADI`, read by the radio itself. A contact you
+log counts at once. After an edit, a deletion or a new confirmation the whole
+log is read again once you have logged nothing for 30 seconds. While a log is read for the
+first time, or if the card cannot be read, there are no marks (the reason is
+in the radio's log; it tries again by itself).
+
+**Needed Sound** (off by default) plays a short *di-dah* on the FT8/FT4 page
+for a brand new one and a single *dit* for one new on the band or mode, in
+place of the receive audio for that moment. It never sounds while you are
+transmitting, never twice for the same call within ten minutes, and never
+for a guess.
+
+Status: **tested on a PC and in the simulator, not yet on a radio.**
+
+## 7. Troubleshooting, bug reports and FAQ
+
+### Troubleshooting
+
+| What you see | What to try |
+|---|---|
+| The radio starts stock, not ShackBox | The card is not in, or `\IC-705\BOOT.BIN` and `APP.BIN` are missing, or POWER was held for 0.5 s (that starts stock on purpose). Check the card on a PC |
+| A blank screen, or no start at all | The [cold start](#if-shackbox-will-not-start-the-cold-start) in chapter 3. Then the [diagnostic hook](#the-diagnostic-hook-and-its-led-codes) and its LED codes |
+| A frozen screen, a crash, or no start after a hang | [Recovering from a crash or hang](#recovering-from-a-crash-or-hang), below |
+| A digital page decodes nothing | Open the squelch (SQL to 0); check the mode (USB for FT8, WSPR, PSK; FM for APRS, POCSAG); for FT8 and WSPR, the GPS must have the time |
+| "No UTC time" | The GPS has no fix. Go outside, wait a few minutes, or use MENU 2 > GPS > COLD |
+| Pressing PTT does nothing | Transmit is OFF until you turn it on at SET > Function > Transmit; check also that PTT Lock is OFF and that the status bar does not say TEST FPGA. Held while the radio started, the PTT needs a fresh press. See [Safety first](#2-safety-first) |
+| A tap of POWER starts stock, though the card is in | The USB cable was plugged in while the radio was off, or stock ran last with USB or DC in. Switch off, unplug USB and DC, tap POWER. Plug USB in after ShackBox is running ([Known issues](#known-issues)) |
+| Transmit refused with TEST FPGA in the status bar | The card's `FPGATEST.BIN` is not this release's. Put the release's file back, or set SET > Function > FPGA to Stock, and restart |
+| "no operator: touch a key" after a power-on | On purpose: whatever keys by itself or from away waits for a touch on the radio after every start |
+| The USB console's `fpga stock` says "no \"fpga try\" trial to end" | On purpose: switching a running radio's FPGA froze the receiver. Use SET > Function > FPGA, then restart |
+| MONITOR heard only while transmitting | On purpose: it is the transmit monitor, so there is nothing to hear on receive |
+| An SWR trip that will not clear | Fix the antenna, let go of PTT, then SET > Function > TX Protection |
+| A page's file is not read | 8.3 name, right folder (`\SHACKBOX\CONFIG` for most), plain text. The log (`LOG.TXT`) says which line was skipped and why |
+| Settings lost | They are written at switch-off: switch off with POWER, do not pull the battery. SET > SD Card > Save copy keeps a spare |
+| Wi-Fi does not join | Check `WIFI.TXT` (SSID and PASSWORD), the radio's distance to the router; `POWER_SAVE=OFF`; SET > WLAN Set > Status |
+| `ic705.local` is not found | Use the address from SET > WLAN Set; check `POWER_SAVE=OFF` |
+| A key says "not yet" | That feature is not built yet. It is not a fault |
+
+### Known issues
+
+The release notes have the full list.
+
+- **Plug the USB cable in after switching on.** If USB is plugged into a
+  radio ShackBox has switched off, the next tap of POWER can start Icom's
+  stock firmware. If it does: switch off, unplug USB and DC, and tap
+  POWER again.
+- **Transmit band plans:** a radio gets the US plan only when ShackBox
+  knows its destination code (so far one US radio's code is known). Every
+  other export radio, in the US too, gets the **Narrowest** plan: only
+  what the US, UK and EU plans all allow (for example 80 m is 3.500-3.540
+  MHz and 2 m is 144-146 MHz). A Japanese radio keeps Japan's plan. A
+  wider plan can be chosen only from the USB console, with Transmit OFF
+  (`tx region us`, `uk`, `eu` or `jp`); SET > Function > TX Band Plan
+  only moves to a narrower one. The choice is kept for the next start.
+  Not yet checked on a radio. Whatever the plan, keep to your own licence
+  (see [Band and legal notes](#band-and-legal-notes)).
+- **FPGA:** transmit works on the release's own `FPGATEST.BIN` and on Stock.
+  On any other `FPGATEST.BIN` (Open705's original leaves a weak copy on the
+  other sideband) it is refused until you allow it at SET > Function > TX on
+  Test FPGA, at every start.
+- **Most of this release was tested on a computer only.** The new card
+  apps, LOG SEND, the hotspot's networks and the online update have not been
+  proven on a radio. Keep a card reader at hand.
+- **Transmit protections (heat, battery, supply voltage, time-out)** are
+  tested on a computer. Keep key-ups short and do not leave the radio
+  transmitting unattended.
+- **External amplifier:** do not connect one until the TX Delay check in
+  this manual is done.
+- **Web PTT:** leave it OFF.
+- **S-meter in FM on 2 m and 70 cm** can read S9 or more on an empty
+  channel. Use it to compare, not as a signal level.
+- **MULTI menu:** MONITOR sets the transmit monitor level (heard only
+  while transmitting); RTTY's TPF is the twin-peak filter. Both are live.
+- **USB console:** `log all` can go unanswered after the radio has run a
+  while. `fpga stock` is refused: use SET > Function > FPGA and restart.
+- **Start screen:** the main screen can show briefly before and after the
+  start picture.
+- **Two call fields:** SET > My Station's call (FT8, APRS, KEYER,
+  PSKReporter and others) and SET > DV My Station's call are kept apart:
+  set both.
+- **FreeDV** is its own app, MENU 2 > DIGITAL > FREEDV (`APPS\FREEDV.BIN`).
+  No signal decoded off the air yet; its transmit is not checked on a radio.
+
+### Recovering from a crash or hang
+
+**What you may see**
+
+- The screen is frozen, and the keys and POWER do nothing.
+- ShackBox's boot screen with the reason it stopped. After most crashes
+  ShackBox goes back to its boot stage (`BOOT.BIN`) by itself and shows
+  why. Take a photo of that screen.
+- Icom's own screen appears by itself. A restart of the chip (for
+  example the hardware watchdog, which is off unless you turned it on)
+  starts Icom's firmware, because the hook starts ShackBox only after a
+  switch-on with POWER.
+- ShackBox will not start again after a hang: a tap of POWER starts
+  Icom's firmware, or nothing.
+- With the diagnostic hook installed: an LED code
+  ([the codes](#the-diagnostic-hook-and-its-led-codes)).
+
+**What to do**
+
+1. **Remove all power.** Unplug the USB cable and the DC supply, take the
+   battery off, and wait about 30 seconds. (Only this clears a part that
+   stays powered while the radio is "off".)
+2. **Save the evidence before anything else.** Take the card out and copy
+   `\IC-705\LOG.TXT` (and `LOG1.TXT` to `LOG3.TXT`, the older ones) to your
+   computer. ShackBox writes its log to the card as it runs, and after a
+   crash its boot stage saves what was still in memory first, so the log
+   keeps what led up to it. A battery pull loses only the last few
+   seconds.
+3. **Put the card and the battery back, and tap POWER.** ShackBox starts.
+4. **If ShackBox still will not start:**
+   - Hold POWER for about half a second at switch-on: Icom's firmware
+     starts. Check that the radio itself works.
+   - Power down fully again, then take the card out and push it back in
+     firmly.
+   - Check `BOOT.BIN`, `APP.BIN` and `DSPPROG.BIN` in `\IC-705\` against
+     the release (`SHA256SUMS.txt`, or run `shackbox-setup` again, which
+     re-reads every file), or copy them again from the release.
+   - Install the diagnostic hook and read its LED code
+     ([the codes](#the-diagnostic-hook-and-its-led-codes)).
+
+**If the settings look reset or wrong**
+
+ShackBox keeps two copies of its settings on the card, `SETTINGS.BIN` and
+`SETTINGS.BAK`, written in turn. At start it reads both and uses the
+newer good one; if neither is good, it starts with the defaults
+(Transmit OFF, Max TX Power 100 %: set it lower before any bench test). It saves a change about 5 s after the last one, and
+SET > Function > Transmit at once, so a crash or a battery pull loses only
+the last seconds' changes, not the file. **Transmit starts ON only if both
+files are there, good, and say ON**; turned OFF, it is written to both. To
+restore:
+
+- **SET > SD Card > Load copy**, if you made one with **Save copy**
+  (`\IC-705\SETBAK.BIN`). Then switch off and on.
+- Or, with the radio off, copy `SETTINGS.BIN` and `SETTINGS.BAK` back to
+  `\IC-705\` from your own copy of the card.
+  The two from another radio, or an old copy of both, bring their own
+  Transmit with them: look at SET > Function > Transmit after the first
+  start. (One of the two alone starts OFF; sent with the console's `put`
+  instead of a card reader, a file always arrives OFF.)
+
+**Report it**
+
+Use the **Beta bug report** form:
+<https://github.com/bwattendorf/ShackBox/issues/new?template=beta-bug.yml>.
+Say which version, what you were doing and what you saw, and add the photo.
+**Read the log before you attach it, and remove anything private:** the
+log can hold your Wi-Fi network name and IP addresses, and may hold call
+signs, grid squares or places you would rather not publish. Remove serial
+numbers too. **Never attach `WIFI.TXT`, the EEPROM files (`EEPR705.BIN`,
+`EEPR706.BIN` and their dated copies) or a settings backup.**
+
+**Last resort: back to stock for good**
+
+Under Icom's firmware: MENU > SET > SD Card > Firmware Update, and choose
+your own Icom package (`705E140.dat` or `705E141.dat`; `shackbox-setup` put
+a copy in `\IC-705\`) or a newer official one. It writes the stock
+bootstrap back and the hook is gone. ShackBox never changed your
+calibration or Icom's settings. Keep the EEPROM backups made at the first
+start (`EEPR705.BIN`, `EEPR706.BIN` and the dated copies) safe and
+private: they are your radio's own calibration.
+
+### Reporting a bug
+
+Use the beta bug form on GitHub:
+<https://github.com/bwattendorf/ShackBox/issues/new?template=beta-bug.yml>
+
+Include:
+
+- The **version** (as v1.0.0-rc.1) and the lines from **SET > Others** (ShackBox
+  build, radio firmware, region).
+- Your radio: IC-705 E or J model, and Icom's firmware version.
+- The mode, band and frequency.
+- The steps to make it happen, what you expected, and what happened.
+- If you can: whether stock firmware does the same, a photo of the screen,
+  and the lines from `LOG.TXT` around the time (read them first).
+
+**Privacy:** leave out grid squares and positions, Bluetooth addresses,
+serial numbers, your Wi-Fi network's name, IP and MAC addresses, and the
+EEPROM files. **Never paste `WIFI.TXT` or a password.** Crop screenshots
+of SET > WLAN Set, MENU 2 > GPS and SET > My Station.
+
+### FAQ
+
+**Will ShackBox change my radio?**
+No. It runs from the SD card. Icom's firmware stays in the radio; take the
+card out, or hold POWER 0.5 s, and the radio is stock.
+
+**Can I lose my calibration?**
+ShackBox only reads the EEPROMs, and keeps a backup on the card the first
+time. Copy those files somewhere safe and private.
+
+**Why will it not transmit?**
+Transmit is OFF until you turn it on in SET > Function > Transmit, PTT Lock
+(OFF at every start) must be OFF, an `FPGATEST.BIN` that is not this
+release's refuses transmit (the status bar says TEST FPGA), whatever keys by
+itself waits for a touch after each start, the band plan may refuse the frequency, and the power is held to
+SET > Function > Max TX Power (100 % on a new install, a value you set
+is kept). Transmit features are for
+a bench with a dummy load until they are checked.
+
+**Does FT8 transmit?**
+Yes, in this release, once Transmit is ON. It has not been checked on the air yet: try it into a dummy load at low power first.
+
+**Can I use WSJT-X or fldigi?**
+For receive: USB Audio sends the receive audio to the PC, and CI-V USB lets
+the program read and set the frequency and mode. Neither can key the radio.
+
+**Does it work with CHIRP?**
+CHIRP does not support the IC-705, but MEMORY > CHIRP reads and writes
+CHIRP's generic CSV file.
+
+**Where do my frequencies come from?**
+You write them. ShackBox ships no scanner, repeater or net lists.
+
+**Is FreeDV in it?**
+Yes, as its own app: MENU 2 > DIGITAL > FREEDV (`APPS\FREEDV.BIN`).
+Receive works on a computer but has not decoded a signal off the air yet; transmit is open and not checked on a radio.
+
+**Is there a Japanese screen?**
+Yes, as a test: a machine-drafted language pack for the card.
+
+**How do I get updates?**
+See [Updating](#updating) in chapter 3: copy the new files to the card, or
+send them over USB or Wi-Fi.
+
+**Why does the WEATHER page say the server was "not checked"?**
+When the radio fetches weather or other data over Wi-Fi, it uses a secure
+(HTTPS) link, but today the Wi-Fi module cannot yet confirm the server's
+identity, because it does not hold the public "root certificates" the check
+needs. So the WEATHER page keeps the link and labels it "not checked", and
+ShackBox never sends anything secret (a Winlink key, a lookup password) over a
+link it could not check. SET > WLAN Set > Root certificates can put them in the
+module, but the WEATHER page does not use them yet, and says "not checked" with
+it ON too. Nothing you do is wrong, and no setting of
+yours is the cause.
+
+---
+
+## 8. Glossary
+
+| Term | Meaning |
+|---|---|
+| ADIF | A log file format (`.ADI`) that logging programs and award sites read |
+| AOS, LOS | A satellite pass's start (acquisition of signal) and end (loss of signal) |
+| APRS | Automatic Packet Reporting System: position and short messages on 144.390 MHz (in the US) |
+| Bench only | A transmit feature that may only be tried into a dummy load until it is checked on a radio |
+| Cabrillo | The contest log format contest sponsors ask for |
+| CI-V | Icom's control protocol, used by PC programs to read and set the radio |
+| Cold start | Every power source off and the battery out for 30 s, so the radio starts from nothing |
+| CTCSS | A sub-audible tone that opens a repeater; ShackBox sends it with FUNCTION > TONE |
+| DAPNET | The amateur radio paging network |
+| Doppler | The shift in a satellite's frequency as it moves toward or away from you |
+| DSB, ISB | Double sideband, independent sideband: suppressed-carrier AM kinds |
+| DSP, DSPPROG.BIN | The radio's signal processor and ShackBox's program for it |
+| Dummy load | A resistor that takes the transmitter's power without radiating it |
+| D-STAR, DMR, YSF, P25, NXDN, M17, dPMR | Digital voice modes |
+| EEPROM | The radio's memory chips holding its calibration |
+| FPGA | The radio's programmable logic chip; "stock" is Icom's design, "Open705" is VA3BPF's open design (`FPGATEST.BIN`), "(test)" when the file is not this release's |
+| Grid square | A Maidenhead locator such as FN42: it says where you are |
+| Hook | The small file (`705SDB40.dat`) installed through the stock updater that makes the radio start ShackBox from the card |
+| Instant replay | Playing back the last seconds heard |
+| MMSI | A ship's identity number in AIS |
+| NORAD number | A satellite's catalogue number |
+| Part 97 | The US amateur radio rules (FCC) |
+| PTT | Push to talk: the transmit key |
+| RIC | A pager's address in POCSAG |
+| SWR | Standing wave ratio: how well the antenna takes the power; high SWR can damage the radio |
+| TLE | Two-line element set: a satellite's orbit |
+| TOT | Time-out timer: ends a transmission that runs too long |
+| Watchdog | A check that stops transmit if the software stops answering, or if nobody has touched the radio for a while on an automatic source |
+
+## 9. Signing your log for the ARRL logbook (works with LoTW)
+
+*LOG SEND is a card app (MENU > DIGITAL > LOG SEND). It never transmits. It
+is new: it has been tested on a computer with made-up certificates, and no
+log has been sent to the ARRL with it yet. Sending is OFF until you turn it
+on. Nothing here uses the ARRL's marks; "works with LoTW" is only a
+description.*
+
+You already use TQSL on a computer to sign your contacts for the ARRL's
+logbook. The radio can sign and send them itself, with no laptop. It never
+makes or changes your certificate; you still get that from the ARRL through
+TQSL on a computer, once.
+
+**Your key stays on the radio.** The private key is the whole value of your
+logbook record: if it is lost, the ARRL can remove every contact signed
+with it. So ShackBox keeps it on the SD card **sealed** under a passphrase
+you type on the radio, never in the clear, never on the network, and never
+in a bug report or a screen picture. If you lose the card, treat the
+certificate as lost: write to `LoTW-help@arrl.org` and make a new one in
+TQSL.
+
+### Loading your certificate
+
+You need the computer where TQSL holds your certificate, once.
+
+1. **In TQSL** open *Callsign Certificates*, click your call, and choose
+   *Save Callsign Certificate to File…*. TQSL asks for a password: type one
+   and do not leave it blank. You get a file that ends in `.p12`.
+2. **Copy the `.p12` to the SD card's top folder** and put the card back in
+   the radio. Then: MENU > DIGITAL > LOG SEND, **LOAD NEW**, **ON THE CARD**,
+   and touch the file. (**FROM THE WEB PAGE**, sending it over Wi-Fi, is not
+   in this version; the key is grey.)
+3. **Type the file's password on the radio** (the one from step 1). The keys
+   have small letters, capitals (**ABC**), digits and signs (**!#$**). Stars
+   are shown; hold **SHOW** to see what you typed. Type it nowhere but in
+   TQSL and on the radio.
+4. **Is this yours?** The radio shows the call, the entity and the dates.
+   Touch YES.
+5. **Where are you transmitting from?** Check the grid, the state, the county
+   and the zones. They are signed with every contact, as TQSL's station
+   location is.
+6. **Protect it.** Choose a passphrase, twice: several words are best. The
+   radio asks for it each time you sign. A PIN of digits is offered too; it
+   is easier to guess if the card is lost. The radio takes a few seconds, and
+   starts its Wi-Fi module for a moment if it was off, because it gets good
+   random numbers from there.
+7. **DONE.** Touch **DELETE** to take the `.p12` off the card. TQSL on your
+   computer still has your certificate.
+
+Up to eight certificates fit (a club's, an old call). Touch one for its dates
+and for REMOVE. "Damaged" is one whose record on the card can not be read, or
+says something else than the certificate itself (its call, its entity or who
+issued it): nothing is signed with it. REMOVE it, and load the certificate
+again. If you leave in the middle, pull the card, press PTT, or
+touch nothing for five minutes, the radio forgets all of it and you start
+again.
+
+**A test certificate.** One whose issuer does not name the ARRL is shown as a
+TEST certificate. You can try LOG SEND with it: SIGN TO CARD makes a file whose
+name begins with X. It is never sent, and its contacts still wait for your
+real certificate. The radio looks into each file before it sends it: one that
+was signed with a TEST certificate stays on the card, and the page says so.
+
+### Sending your log
+
+1. Touch **SEND** on the certificates' page. The first time it tells you what
+   is sent and to whom: the ARRL, and nobody else.
+2. Switch **Sending** and **LoTW** ON. Both stay as you set them; a settings
+   reset turns them OFF.
+3. Touch **SEND** and type the certificate's passphrase. The radio signs what
+   is waiting, forgets the key and the passphrase, and only then connects.
+   **STOP** ends it at any time.
+4. The page says what LoTW answered. "Taken" means that LoTW has the file; it
+   checks the contacts later, and your matches are on its web site as always.
+
+**When the radio can not check the server.** The radio sends only to a server
+that it could check is LoTW's. Today the Wi-Fi module may not be able to.
+Then nothing is sent, and the page names the signed file on the card: it is in
+`\SHACKBOX\LOGS\TQ8`, for example `T261226A.TQ8`. Upload that file on the LoTW
+web site from a PC (Upload File), then touch **FILES** and **MARK AS SENT**.
+Or leave it: **SEND** tries the same file again later, with no passphrase.
+
+The page also says why, with the Wi-Fi module's error number. If the module had
+no root certificate to check the server by, and
+[Root certificates](#set--wlan-set) is OFF, there is a key **WLAN SET**: it
+leaves LOG SEND and opens that page. Switch it ON, then come back and try
+again.
+
+**CHECK LINK** tries only this: it connects to `lotw.arrl.org`, checks the
+server, closes, and says YES or why not. No log, no certificate and no request
+is sent, and no switch has to be ON. Use it before your first SEND.
+
+**SIGN TO CARD** only signs, and needs no Wi-Fi and no switch. Its files wait
+in the same place.
+
+**FILES** lists the signed files that wait. **TRY AGAIN** sends the same file.
+**MARK AS SENT** asks first; from then on the radio counts those contacts as
+sent by you, and does not send or sign them again. **SIGN ANEW** is there when
+a file is not on the card any more; use it only if you did not upload it. If
+a file on the card is not the one that the radio signed (a worn card, an older
+copy), it is not sent, and the page names it: delete it, then **SIGN ANEW**.
+
+**In doubt** means that a file was sent and no answer came. Its contacts are
+not signed again; the same file goes once more after an hour, at your next
+SEND. LoTW ignores a contact it has already.
+
+**HELD** lists what is not sent, and why: contacts through a repeater, the
+internet, EchoLink or IRLP; a time that you typed or that the radio had only
+held (confirm it in the LOG app); no certificate for that call and date; no
+place known; a mode LoTW does not have. **TRY AGAIN** there puts refused and
+doubtful contacts back.
+
+QRZ, eQSL, Club Log, HamQTH and Wavelog are not in this version: they need
+your password sent, and that will only ever go to a checked server.
+
+**The PC helper (available now).** On a computer you can also use the
+`shackbox-tq8` tool:
+
+- `shackbox-tq8 inspect yourcall.p12` — shows your call, entity, the dates
+  and the serial (it asks the file's passphrase, which is not shown).
+- `shackbox-tq8 sign --p12 yourcall.p12 --adif yourlog.adi --out log.tq8` —
+  signs every contact and writes the upload file. A contact the service
+  would refuse (a bad call, a date outside your certificate's range, a mode
+  it does not know) is skipped and listed.
+- `shackbox-tq8 unpack log.tq8` and `shackbox-tq8 compare a.tq8 b.tq8` —
+  look inside a file, or compare two.
+
+The tool never asks for a password on the command line and never uploads
+anything; you upload `log.tq8` yourself.

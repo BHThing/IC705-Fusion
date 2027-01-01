@@ -1,0 +1,69 @@
+# Outside services, code and names: permissions
+
+Every outside service ShackBox connects to, and every piece of someone
+else's code, data or name it uses where a permission or a courtesy note is
+wanted. The site page <https://shackbox.app/services/> shows the same list;
+`tools/site_test/test_services.mjs` fails if a row here is missing there.
+
+Rules (Bruce, 2026-12-24: "some we needed permissions and also we need to
+make sure we mention it in the repo and the web site as well"):
+
+- A feature that connects to a service gets its row here and on the site in
+  the same change.
+- **Ask first** rows: the feature stays OFF (or does not connect) until the
+  answer is here, with the date. A **Courtesy** row needs no answer.
+- When a note is sent or answered, change the Status here and on the site,
+  with the date. Never write a permission that was not given in writing.
+- Nothing personal is ever sent to a service unless the user turns the
+  feature on and enters it (their own login, masked, never logged).
+
+Status words: **Not needed** (public data or open terms); **Not asked**;
+**Asked** (date); **Granted** (date, how); **Refused** (date).
+
+## Services the radio or the site connects to
+
+| Service | What ShackBox does with it | What it sends | Default | Kind | Status |
+|---|---|---|---|---|---|
+| National Weather Service (api.weather.gov) | WEATHER page: forecast and alerts | Position (from GPS or grid), User-Agent "ShackBox" | Page open only | Not needed | Public US data; terms ask for an app User-Agent |
+| NOAA SWPC (services.swpc.noaa.gov) | Solar flux, K and A index, R/S/G scales | Nothing personal | Page open only | Not needed | Public US data |
+| Open-Meteo (api.open-meteo.com) | WEATHER page: the forecast outside NWS coverage (current, daily and hour-by-hour) | Position to about 1 km (from GPS or grid), no User-Agent that names the operator | Page open only | Not needed | Public data under CC BY 4.0, credited on the page ("Weather data by Open-Meteo.com"); free API for non-commercial use, no key, no required User-Agent (terms and licence read 2026-12-24) |
+| POTA (api.pota.app) | POTA page: logging and the 10-contact count (no network); spot list only from a file on the card | Nothing | Never connects | Ask first | Asked 2026-12-24 by email (support request 67916). Not allowed (POTA, 2026-12-24, by email): its API "is not intended for public use" and third-party use is not supported; a public API is coming "in the short term future". Nothing connects to POTA until it is published |
+| SOTA (sota.org.uk) | SOTA spot list and spotting (library) | Own call and summit for a spot | Never connects yet | Ask first | Asked 2026-12-24 by the web form at sota.org.uk/Contact, to the Management Team; no answer yet. Nothing connects until SOTA approves |
+| PSKReporter (pskreporter.info) | Reports what our decoders hear; "who heard me" (MQTT feed planned) | Own call, grid, antenna text, decodes | OFF | Ask first | Asked 2026-12-24 by email. Granted 2026-12-24 by email from Philip Gladstone: reporting welcome, test port 14739 first; SNR in a template without the IMD field; for "who heard me" use mqtt.pskreporter.info (subscribe to our call); a retrieve query every 5 minutes is also fine |
+| wspr.live | "Who heard me" WSPR spots | Own call only | OFF | Courtesy | Not sent |
+| Winlink (CMS, api.winlink.org) | Mail with each ham's own Winlink account; gateway list | Own call; the password never travels (challenge answer) | OFF | Ask first | Not asked (third-party client rules, application key) |
+| BrandMeister and other DMR masters | Hotspot links with each ham's own hotspot password | Own DMR ID, call, password | OFF | Ask first | Not asked (non-MMDVM hotspot rules) |
+| D-STAR reflectors (XLX, XRF, REF, DCS) | Hotspot links | Own call | OFF | Courtesy | Not sent |
+| YSF and FCS reflectors | Hotspot links | Own call | OFF | Courtesy | Not sent |
+| M17 reflectors (M17 Project) | Hotspot links | Own call | OFF | Courtesy | Not sent |
+| P25 reflectors | Hotspot links (receive: sound, and RF when RF TX is on; nothing but the link is sent) | Own call | OFF | Courtesy | Not sent |
+| NXDN reflectors | Hotspot links (monitor only: IDs, no sound, no RF relay) | Own call, talk group | OFF | Courtesy | Not sent |
+| DVRef (dvref.com) | Reflector and room lists, cached on the card | Nothing personal | OFF | Not needed | Allowed by its AUP and CC BY 4.0 (Bruce read it 2026-12-23); credited; at most once per list every 6 hours |
+| QRZ.com (XML) | Callsign look-ups on the station page (not built: needs #108) | Each user's own QRZ login | OFF | Courtesy | Not sent |
+| HamQTH | Callsign look-ups on the station page (not built: needs #108) | Each user's own HamQTH login | OFF | Courtesy | Not sent |
+| RadioID | DMR ID lists: the user's own file only; never shipped | Nothing (no fetch) | n/a | Ask first before any fetch | Not asked |
+| AllStarLink | AllStar node (library only) | Own node number and password | Never connects yet | Ask first | Asked 2026-12-24 on community.allstarlink.org (Third-Party Apps, from the W1BAW account; awaiting moderator approval, no link yet). Terms read 2026-12-24: no published term forbids a third-party node; users need a current licence and their own portal account. Sign-in by AppAuth (ASL002, released; the old WebTransceiver login is deprecated). AllStarLink's AI-use standard ASL003 applies to code, issues and posts; we disclosed that ShackBox is built with heavy AI help (Claude) and reviewed by Bruce. Never connects until their answer is recorded |
+| EchoLink (Synergenics) | EchoLink client building blocks (crates/echolink): RTP/RTCP, GSM 06.10 audio packetisation, jitter buffer, the directory-login fields and the half-duplex session machine; microphone and speaker only, no cross-mode | Would send the operator's own validated callsign and account password (masked, never logged) and their GSM voice | Never connects (library only; OFF by default) | Ask first | Library built 2026-12-26 from public prose and open standards (RFC 3550/3551, ETSI GSM 06.10) only; no GPL source read. Nothing connects in any test. The exact directory wire framing is not published outside GPL code and is left out, to be captured by the operator (see docs/cloud/rc1-22-echolink.md). A courtesy note to the operator (SharkRF EchoLink support) before any live use is Bruce's step; access policy item 4 forbids interconnect, so no bridge to other networks |
+| WIRES-X (Yaesu) | Not built; YSF and FCS rooms instead | n/a | Not built | Ask first | Not asked; no published protocol |
+| Formspree (formspree.io) | The site's Contact form | Only what the visitor types | Site only | Not needed | Bruce's own account (2026-12-24) |
+
+Orbit data (CelesTrak, AMSAT) and Club Log, LoTW and eQSL are read and
+written only as files on the card today; nothing connects to them. Club
+Log needs an application API key before any direct upload.
+
+## Code, data and names from others
+
+| Who | What ShackBox uses | Kind | Status |
+|---|---|---|---|
+| VA3BPF (Open705) | The whole base firmware (MIT), credited everywhere | Courtesy | Asked 2026-12-24: thank-you in github.com/va3bpf/Open705/issues/75 (also emailed 2026-12-16). Replied 2026-12-25: welcomed the credit and confirmed our FPGA report, fixing the I/Q opposite-sideband fault upstream (Open705 #77, measured below -30 dB on the radio) |
+| VA3BPF (sharc-toolchain) | SHARC runtime start-up files; ShackBox ships its own clean-room MIT runtime (src/dsp/rt), his as an A/B build option | Ask first | Granted 2026-12-25 in github.com/va3bpf/Open705/issues/75: VA3BPF rewrote those files and relicensed them MIT (sharc-toolchain 0ceb97b / va3bpf/sharc-toolchain#1, Open705 #78). ShackBox already ships its own MIT runtime, so this is cleared; rebuild DSPPROG against 0ceb97b to use his. (Was RELEASE_CHECKLIST open item 1) |
+| VA3BPF (OpenDMR files) | 21 files in APP.BIN with a non-commercial clause; ShackBox is free and not sold | Ask first | Granted 2026-12-25 in github.com/va3bpf/Open705/issues/75: Junqiang Shi (VA3BPF), the OpenDMR copyright holder, permits ShackBox to distribute the OpenDMR-derived binaries in APP.BIN, provided the release is free (not sold), their notices are kept, and ShackBox's notices state those parts are under the OpenDMR licence (incl. clause 4), not MIT. ShackBox-only, non-transferable; others' commercial use still needs his written permission. (Clears RELEASE_CHECKLIST open item 2) |
+| JS8Call team (JS8Core) | JS8 from JS8Core (MIT); its JSC dictionary relicensed MIT | Ask first | Asked 2026-12-24 in github.com/orgs/JS8Call-improved/discussions/408; no answer yet. JS8Core's NOTICE asks for a review of the dictionary's rights before release; included for now as a separate card file, taken out if they object |
+| Heil Sound | The "K9EID" microphone EQ preset, in memory of Bob Heil, K9EID | Courtesy | Asked 2026-12-24 by the web form at heilhamradio.com/contact; no answer yet. Renamed "Presence" if they object |
+| EA5HVK (VARA) | XARA (VARA-compatible) at the free speeds; ask whether a user who bought VARA may use those paid speeds in ShackBox with their own licence login | Ask first | Asked 2026-12-24 by email; no answer yet. The paid speeds stay OFF and are never claimed until EA5HVK says yes in writing |
+| x0rro (XARA, MIT) | The ported XARA code, notice kept | Not needed | MIT; provenance doubt accepted by Bruce (2026-12-18) |
+| codec2 (LGPL-2.1) | FreeDV, fetched at build time, linked into the app FREEDV.BIN | Not needed | Licence accepted by Bruce (2026-12-22) |
+| nemanjan00 (IC-705 emulator) | Used as a tool only; no licence stated; no code copied | Courtesy | Not asked |
+
+The full list of every outside piece of code and data, with its licence:
+[PROVENANCE.md](PROVENANCE.md).

@@ -1,0 +1,18 @@
+# PSK.BIN: PSK31 receive (noise in the simulator), MULTI, and its transmit
+# line, which stays unsent: Transmit is OFF, and the mode is locked until its
+# bench check.
+#   src/build/sim/PSK-sim -f 14070000 USB -o OUT sim/scripts/app_psk.txt
+wait 4000
+shot psk_1_open.png
+ui dial MULTI 10
+wait 1000
+shot psk_2_carrier.png
+psk
+# LOG on the title bar: no call decoded here, so it opens the call entry
+ui touch 449 34
+wait 600
+shot psk_log.png
+ui touch 420 239
+wait 400
+ui key EXIT
+wait 1000

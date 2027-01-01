@@ -196,13 +196,17 @@ func openWindowsPort(p Port, baud int, console bool) (io.ReadWriteCloser, error)
 	return &comWire{h}, nil
 }
 
-func freeSpace(name string) (uint64, error) {
-	var avail uint64
-	ok, _, err := diskSpace.Call(uintptr(unsafe.Pointer(u16(name))), uintptr(unsafe.Pointer(&avail)), 0, 0)
+func diskCapacity(name string) (uint64, uint64, error) {
+	var avail, capacity uint64
+	ok, _, err := diskSpace.Call(uintptr(unsafe.Pointer(u16(name))), uintptr(unsafe.Pointer(&avail)), uintptr(unsafe.Pointer(&capacity)), 0)
 	if ok == 0 {
-		return 0, err
+		return 0, 0, err
 	}
-	return avail, nil
+	return avail, capacity, nil
+}
+func freeSpace(name string) (uint64, error) {
+	avail, _, err := diskCapacity(name)
+	return avail, err
 }
 func removable() ([]Volume, error) {
 	mask, _, err := logical.Call()
@@ -230,11 +234,11 @@ func removable() ([]Volume, error) {
 		if ok == 0 || serial == 0 {
 			continue
 		}
-		free, e := freeSpace(root)
+		free, capacity, e := diskCapacity(root)
 		if e != nil {
 			continue
 		}
-		result = append(result, Volume{ID: fmt.Sprintf("%s%08X", drive, serial), Key: fmt.Sprintf("SD-%08X", serial), Drive: drive, Label: syscall.UTF16ToString(name[:]), FS: syscall.UTF16ToString(fs[:]), Free: free, dir: root})
+		result = append(result, Volume{ID: fmt.Sprintf("%s%08X", drive, serial), Key: fmt.Sprintf("SD-%08X", serial), Drive: drive, Label: syscall.UTF16ToString(name[:]), FS: syscall.UTF16ToString(fs[:]), Free: free, Total: capacity, dir: root})
 	}
 	return result, nil
 }
