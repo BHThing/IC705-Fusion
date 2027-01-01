@@ -181,7 +181,7 @@ func openWindowsPort(p Port, baud int, console bool) (io.ReadWriteCloser, error)
 	cfg.Flags = 1
 	if console {
 		cfg.Flags |= 0x10
-	} // DTR only on a separately confirmed P2.5 console.
+	} // DTR only on a separately confirmed P2.6 console.
 	cfg.Bits = 8
 	cfg.Parity = 0
 	cfg.Stop = 0

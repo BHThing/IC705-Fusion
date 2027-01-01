@@ -1,4 +1,4 @@
-/* Fusion P2.5. The card task alone owns O7M files, map geometry and
+/* Fusion P2.6. The card task alone owns O7M files, map geometry and
  * the framebuffer. GUI input only posts intents. GUI withdraws its ticket
  * AFTER the menu has destroyed the canvas. */
 #include <string.h>

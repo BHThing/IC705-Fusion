@@ -18,6 +18,9 @@ from build import APPS  # noqa: E402
 REQUIRED = {
     "APP": """hf_card_load hf_period hf_colour vu_get vu_grade vu_best vu_upgrade others_ui_build
         p2_aprs_open p2_aprs_handoff p2_aprs_tick p2_aprs_input aprs_tx_quick sbx_aprs_send_message
+        p2_alert_update p2_alert_input p2_gate_notice p2_gate_letter p2_gate_unread
+        p2_mail_arm p2_mail_poll p2_mail_key mail_observe mail_pick mail_finish mail_format
+        mail_send mail_cancel mail_parse mail_gateway mail_ack mail_retry sbx_aprs_send_info
         p2_gate_wifi p2_gate_gui p2_gate_rf p2_gate_card p2_gate_identity p2_gate_history
         p2_map_target p2_map_input p2_map_card map_render_restore map_render_full
         ax_gate ax_parse ax_verified ax_beacon ax_filter ig_socket_link ig_socket_send ig_socket_read
@@ -70,7 +73,7 @@ def check(path, rel):
         if len(bits) == 3:
             by_name[bits[2]] = bits[1]
     name = path.stem
-    sd.require(not any(k.startswith(("sim_ft_", "p2_gate_sim_", "p25_map_state", "p25_aprs_view")) for k in by_name), f"{name}: simulator-only symbols")
+    sd.require(not any(k.startswith(("sim_ft_", "p26_", "p2_gate_sim_", "p25_map_state", "p25_aprs_view")) for k in by_name), f"{name}: simulator-only symbols")
     for ident in by_name:
         sd.require(not ident.startswith(("dc_watch_", "dc_request", "p2_charge_armed")),
                    f"{name}: retired DC controller {ident}")

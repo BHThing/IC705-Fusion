@@ -1,12 +1,10 @@
-> **IC-705 Fusion P2.5** · [中文版说明](FUSION-README-zh.md) · [构建与测试](firmware/docs/FUSION-BUILD.zh.md)
+> **IC-705 Fusion P2.6** · [中文版说明](FUSION-README-zh.md) · [构建与测试](firmware/docs/FUSION-BUILD.zh.md)
 >
 > Below is the historical ShackBox README. Its releases and installation instructions are not the Fusion distribution.
 
-# IC-705 Fusion P1 · ShackBox
+# IC-705 Fusion P2.6
 
-> **本分支从[开发版说明](FUSION-README-zh.md)开始。** 这是已有 ShackBox 引导环境的 SD 更新。区分机型和原厂版本之前，请先用电脑预览和编译验证。下文是上游项目资料，上游安装和在线更新步骤不适用于本开发包。
->
-> **Fusion P1** is an SD development update for an existing compatible ShackBox boot setup. See the [P1 guide](firmware/docs/FUSION-P1.zh.md) and [build notes](firmware/docs/FUSION-BUILD.zh.md). The upstream installation and online update instructions below do not apply to P1.
+[SD 升级与操作](firmware/docs/FUSION-P2.zh.md) · [APRS、离线地图和 iGate](firmware/docs/FUSION-APRS.zh.md) · [Station Desk](../station-desk/README.zh-CN.md)
 
 ## Upstream ShackBox
 

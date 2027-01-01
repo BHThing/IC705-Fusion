@@ -23,7 +23,7 @@ var clockLineRE = regexp.MustCompile(`^Fusion time: src=([0-7]) gps=([01]) auto=
 var homeRE = regexp.MustCompile(`^Fusion home: vfo=([01]) lock=([01]) scale=([0-5]) mem=([0-9]{1,3}) call=([0-4]) fine=([01]) qtr=([01]) scope=([0-3]) speed=([0-2]) mark=([0-2]) ref2=(-?[0-9]{1,2})$`)
 var rxRE = regexp.MustCompile(`^Fusion RX: agc=([0-9]{1,3}) notch=([0-2]) pos=([0-9]{1,4}) width=([0-2]) nbLevel=([0-9]{1,3}) depth=([0-9]{1,2}) blank=([0-9]{1,3}) nr=([01]) level=([0-9]{1,2})$`)
 
-// Read the P2.5 precision health line separately from the wall clock.
+// Read the P2.6 precision health line separately from the wall clock.
 // No raw clock, site, grid, call or station data in the exported summary.
 var syncRE = regexp.MustCompile(`^Fusion sync: clock=([0-5]) age=([0-9]{1,5}) site=([0-4]) origin=([0-2]) ft=([0-3]) qso=([01]) track=([0-2])$`)
 

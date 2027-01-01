@@ -1,4 +1,4 @@
-# Fusion P2.5 构建和验收
+# Fusion P2.6 构建和验收
 
 目的为生成一份供**已有相应 ShackBox SD 启动环境**更新的文件夹及 ZIP。全部自动测试使用本机文件、模拟卡、回环接口或模拟器，不连接电台。更新与回退操作见 [使用指南](FUSION-P2.zh.md)。
 
@@ -15,11 +15,11 @@
 
 ## 1　获取对应版本的源文件
 
-在 [IC705-Fusion](https://github.com/BHThing/IC705-Fusion) 选择 `p2.5` 标签，下载源码后进入 `radio/`。如已解压独立固件源码包，直接进入含 `Cargo.toml` 和 `firmware/` 的目录。本文的命令均从这里执行，构建应使用全新的目录。请保留语言表行尾的空格。
+在 [IC705-Fusion](https://github.com/BHThing/IC705-Fusion) 选择 `p2.6` 标签，下载源码后进入 `radio/`。如已解压独立固件源码包，直接进入含 `Cargo.toml` 和 `firmware/` 的目录。本文的命令均从这里执行，构建应使用全新的目录。请保留语言表行尾的空格。
 
 源码包含 [codec2 1.3.0](https://github.com/drowe67/codec2/tree/78bad410515690eac071865dd564f1cf1c44f8db) 的未修改源码及 LGPL 许可。其他依赖在首次编译时取得。仅面向现有 SD 启动环境，不需要原厂固件或引导安装工具。上游独立工具用到的合成证书测试文件不随包提供，测试脚本保留在 `tools/shackbox-tq8/testdata/`，不影响本固件构建。
 
-发行包 `IC705-Fusion-P2.5-SD.zip` 的 SHA-256 为 `05d135b05a1948ba13f3d9480f1bf62b7af0b8bb075e61171777255f7893fc0d`。压缩包名称和目录名均需与原版一致，文件时间和链接顺序也可能影响比对结果。
+发行包 `IC705-Fusion-P2.6-SD.zip` 的 SHA-256 为 `cbf66f3525e7b6cd4cadf09aca3ebf60bb9297f6a26b0f2fe0b9dbadd890a05a`。压缩包名称和目录名均需与原版一致，文件时间和链接顺序也可能影响比对结果。
 
 ## 2　工具和版本
 
@@ -46,7 +46,7 @@ python3 -m venv ../p2-env
 python3 -m pip install Pillow==13.0.0 fonttools==4.61.1 numpy==2.3.5
 arm-none-eabi-gcc --version
 export FONT=/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc
-export DIST="$PWD/../IC705-Fusion-P2.5-SD"
+export DIST="$PWD/../IC705-Fusion-P2.6-SD"
 python3 firmware/tools/build_fusion.py --font "$FONT" -j3 --out "$DIST" --zip
 python3 "$DIST/fusion_sd.py" verify
 ```
@@ -55,7 +55,7 @@ python3 "$DIST/fusion_sd.py" verify
 
 ### 固定版本与重建对比
 
-本次发布的 `IC705-Fusion-P2.5-SD.zip` 文件 SHA-256 为 `05d135b05a1948ba13f3d9480f1bf62b7af0b8bb075e61171777255f7893fc0d`。请保持输出目录名为 `IC705-Fusion-P2.5-SD`，因为目录名也会写入 ZIP。运行 `sha256sum "$DIST.zip"` 可比对压缩包。解压后执行 `python3 "$DIST/fusion_sd.py" verify` 可核验其中的 48 个卡文件。
+本次发布的 `IC705-Fusion-P2.6-SD.zip` 文件 SHA-256 为 `cbf66f3525e7b6cd4cadf09aca3ebf60bb9297f6a26b0f2fe0b9dbadd890a05a`。请保持输出目录名为 `IC705-Fusion-P2.6-SD`，因为目录名也会写入 ZIP。运行 `sha256sum "$DIST.zip"` 可比对压缩包。解压后执行 `python3 "$DIST/fusion_sd.py" verify` 可核验其中的 48 个卡文件。
 
 `firmware/src/gui/p2_lvgl.order` 固定 LVGL v9.2.2 的 311 个 C 源文件的链接顺序。不同文件系统返回的目录顺序可能相反，导致主程序及 ALE、MAP、NWRSAME、WEFAX、XARA 的地址和校验值不同。构建时检查目录中的源码集合。更新 LVGL 后请重新评估清单、内存和界面测试。不同版本的编译器和压缩库也可能影响产物。保留以上版本后，单独清空并重建所有编译产物，在两处独立目录得到的 ZIP 字节相同。
 
@@ -64,7 +64,7 @@ python3 "$DIST/fusion_sd.py" verify
 原有启动段、主程序和应用有各自的内存限制。更换工具链后请重新核对链接与栈检查，尤其是启动段余量很小。`Makefile` 将主程序链接选项限定在该目标。`stack_calls.txt` 标识了内嵌布局 JSON 和一处只读常量碰巧与代码地址同值的情形。更新常量或 LVGL 后需复核，不能把栈静态检查当成硬件压力测试。
 
 
-### P2.5 的 APRS、iGate 和地图回归
+### P2.6 的 APRS、iGate 和地图回归
 
 在仓库根目录执行。`DIST` 指向已通过校验的 SD 发布目录，`CJK` 指向 NotoSansCJKsc-Regular.otf。预先安装 Rust 1.97.0、WebAssembly 标准库、Python 3.12、Pillow、Unicorn、fonttools、Brotli、Playwright 与 Chromium，设置 `CHROMIUM` 为浏览器可执行文件路径。执行前需按下文编译主机和 ARM 所用的 Rust 库，按上文构建目标镜像。mapbake 的主机版和网页工具使用同一份锁定的源码。
 
@@ -72,25 +72,28 @@ python3 "$DIST/fusion_sd.py" verify
 rustup target add wasm32-unknown-unknown
 cargo build --release --locked -p mapbake
 make -C firmware/src -f sim/sim.mk SDL=0 -j3 build/sim/shackbox-card build/sim/shackbox-sim
-make -C firmware/src fusion-core FUSION_CORE='p2_gate p25_rf settings fpga_choice'
+make -C firmware/src fusion-core FUSION_CORE='p2_gate p2_mail p2_lane p25_rf settings fpga_choice'
 python3 firmware/tools/test_fusion_arm.py
 python3 firmware/tools/test_tx_paths.py
 python3 firmware/tools/p25_fixture.py ../p25-streets
 python3 firmware/tools/test_fusion_p25.py "$DIST" ../p25-panel
+python3 firmware/tools/test_fusion_p26_cycles.py "$DIST" ../p25-panel ../p26-cycles
+python3 firmware/tools/test_settings_bytes.py
+python3 firmware/tools/test_utc_users.py
 python3 firmware/tools/test_fusion_p25_arm.py --sd "$DIST" --out ../p25-arm
-python3 firmware/tools/p25_preview/bundle.py ../p25-panel ../p25-streets/roads.json "$CJK" ../IC705-Fusion-P2.5-APRS.html
-python3 firmware/tools/test_fusion_p25_preview.py ../IC705-Fusion-P2.5-APRS.html ../p25-preview
-python3 firmware/tools/p25_map/bundle.py ../p25-streets/mock.osm ../IC705-Fusion-P2.5-Map.html
-python3 firmware/tools/test_fusion_p25_map.py ../IC705-Fusion-P2.5-Map.html ../p25-maps
+python3 firmware/tools/p25_preview/bundle.py ../p25-panel ../p25-streets/roads.json "$CJK" ../IC705-Fusion-P2.6-APRS.html
+python3 firmware/tools/test_fusion_p25_preview.py ../IC705-Fusion-P2.6-APRS.html ../p25-preview
+python3 firmware/tools/p25_map/bundle.py ../p25-streets/mock.osm ../IC705-Fusion-P2.6-Map.html
+python3 firmware/tools/test_fusion_p25_map.py ../IC705-Fusion-P2.6-Map.html ../p25-maps
 ```
 
-`test_fusion_p25_arm.py` 取 SD 包中的 APP.BIN，先与 ELF 对应的实际载荷逐字节比对，再用 Cortex-A9 仿真器运行主界面。注入模拟按键、旋钮、合法收包和分段网络应答。射频收包入口、SD 外设、网络套接字以受控输入代替。射频发射保持关闭。主机 `test_p25_rf.c` 使用真实调制解调库做音频回环。`test_p2_gate.c` 覆盖短写入、撤销订阅、重连、只读登录、拒绝登录、定时发布和去重。不要把测试数据、示例道路、模拟账号或网页放进 SD 程序目录。
+`test_fusion_p25_arm.py` 取 SD 包中的 APP.BIN，先与 ELF 对应的实际载荷逐字节比对，再用 Cortex-A9 仿真器运行主界面。注入模拟按键、旋钮、合法收包和分段网络应答。射频收包入口、SD 外设、网络套接字以受控输入代替。射频发射保持关闭。主机 `test_p25_rf.c` 使用真实调制解调库做音频回环。`test_p2_gate.c` 覆盖短写入、撤销订阅、重连、只读登录、拒绝登录、定时发布和去重。`test_p2_mail.c` 检查消息编号、回执、重发、去重和双向转发限制。`test_p2_lane.c` 在主机上将真实的 AFSK 音频回送解调器，检查发信、自动 ACK 和第三方帧。ARM 另检查总发射关闭、弹窗超时、重复报文、EXIT、小箭头和回复。`p26bench` 仅存在于离线模拟器。不要把测试数据、示例道路、模拟账号或网页放进 SD 程序目录。
 
-P2.5 固定的地图与网页发布材料只使用生成的演示路网。制图页会对生成的 V1、V2 逐项读回并用同一地图解析库校验。独立网页通过内容安全策略关闭网络，相关检查使用离线浏览器上下文。APRS-IS 的服务状态、调制电平与日本版电台实机行为须由机主另验。
+P2.6 固定的地图与网页发布材料只使用生成的演示路网。制图页会对生成的 V1、V2 逐项读回并用同一地图解析库校验。独立网页通过内容安全策略关闭网络，相关检查使用离线浏览器上下文。APRS-IS 的服务状态、调制电平与日本版电台实机行为须由机主另验。
 
 ### 兼容功能的回归检查
 
-仅面向已能从 SD 启动的机器。本版保留 P2 至 P2.4 的 `BOOT.BIN`，SHA-256 为 `1b66a85d73269e582a51341d4ec76101528ba6ec9f889207b2e9d1280627dcac`。主程序的内存检查余量为 118,092 字节，计入 USB 预留后为 52,556 字节。GUI 任务的静态栈估计为 25,504 / 32,768 字节。请保留 `app/main.c` 的延迟刷新，避免在触摸回调期间嵌套重绘。
+仅面向已能从 SD 启动的机器。本版保留 P2 至 P2.5 的 `BOOT.BIN`，SHA-256 为 `1b66a85d73269e582a51341d4ec76101528ba6ec9f889207b2e9d1280627dcac`。主程序的内存检查余量为 118,092 字节，计入 USB 预留后为 52,556 字节。GUI 任务的静态栈估计为 25,504 / 32,768 字节。请保留 `app/main.c` 的延迟刷新，避免在触摸回调期间嵌套重绘。
 
 在仓库根目录运行以下命令。`DIST` 为前面已编译的发布目录。先安装下文列出的 Python 依赖、主机编译器，编译 Rust 主机版静态库并设置 `SBX_MODES_LIB` 和 `SBX_MODES_HOST_LIB`。输出目录应不存在。
 
@@ -114,7 +117,7 @@ python3 firmware/tools/test_tone_wiring.py
 make -C firmware/src fusion-if-response
 ```
 
-`test_fusion_p23.py` 使用 Linux、`mkfs.fat` 和 `mcopy`。它为每组测试创建已解除目录链接的临时 FAT 镜像，使用同一份镜像跨进程冷启动，检查自动校时、服务器、时区、主屏、滤波参数和 FIX EDGE。损坏最近的一份副本后验证旧记录能否恢复。无需真实 SD 卡。模拟器的 `FUSION_SIM_DISK_FD` 只接受测试进程的临时普通文件描述符。新旧 ARM 套件共用匹配的 ARM 符号和本机模拟器。五个 P2.5 脚本的 `--out` 指向同一目录，不要在不同版本间混用输出。
+`test_fusion_p23.py` 使用 Linux、`mkfs.fat` 和 `mcopy`。它为每组测试创建已解除目录链接的临时 FAT 镜像，使用同一份镜像跨进程冷启动，检查自动校时、服务器、时区、主屏、滤波参数和 FIX EDGE。损坏最近的一份副本后验证旧记录能否恢复。无需真实 SD 卡。模拟器的 `FUSION_SIM_DISK_FD` 只接受测试进程的临时普通文件描述符。新旧 ARM 套件共用匹配的 ARM 符号和本机模拟器。五个 P2.6 脚本的 `--out` 指向同一目录，不要在不同版本间混用输出。
 
 `test_fusion_p23_clock_arm.py` 在主程序的 ARM 代码上以回环数据报代替 Wi-Fi 芯片，模拟 DNS、对端、网络异常与限速，实测本机数据报往返。它不访问外部 NTP 服务。`home` 验证 VFO、CALL、存储、仪表及语音。`controls` 检查物理按键、旋钮、频谱、接收设置和功率键。`receive` 注入 CW 音频、D-STAR 头和 DATA 状态。`scope` 检查中心、固定、两种滚动、边界编辑及超出硬件范围的处理。具体菜单路径与差异见[原厂操作对照](FUSION-P23-CONTROLS.zh.md)。
 
@@ -141,7 +144,7 @@ python3 firmware/tools/sharc/test_dsp_boot.py firmware/src/build/dsp/DSPPROG.BIN
 
 共用界面只保留 `ui/lang/en.txt` 和 `ui/lang/zh.txt`。独立应用把自己的中英文提示直接编入程序。`apps.txt` 决定主程序和应用的词条范围。上游历史记录中的其他语言和测试选项不适用于这个版本。内置 English，SD 加载简体中文，保留所有机型地区限制。启动时两遍解析都核验语言名和假名，拒绝旧版其他语言文件。这个检查仅针对界面语言表，用户收到的文字和图片保持原样。
 
-在 `firmware/src` 运行 `make fusion-language` 可复核。P2.5 完整中文表 144,890 字节，3,981 个键。去除与英文相同的词条后保留 3,681 项，`LANG.TXT` 为 139,616 字节。卡上 `LANG.FNT` 含 856 个补充字符，12、14、16、18 像素，2 位灰度，222,544 字节。主程序的 2,747 个键需要 59,375 字节正文与索引。
+在 `firmware/src` 运行 `make fusion-language` 可复核。P2.6 完整中文表 144,890 字节，3,981 个键。去除与英文相同的词条后保留 3,681 项，`LANG.TXT` 为 139,616 字节。卡上 `LANG.FNT` 含 856 个补充字符，12、14、16、18 像素，2 位灰度，222,544 字节。主程序的 2,747 个键需要 59,375 字节正文与索引。
 
 Fusion 新控件使用思源黑体 CN，14、16、18、22 像素为界面文字，36 和 54 像素为数字。字形和图标直接编译进程序，开机页不依赖外部图片或网络。生成的 `app/p2_fonts.inc`、`app/p2_icons.inc` 和 `app/p2_icons.h` 随源码提供。修改中文或图标后重新生成需安装 Pillow 和 Python Playwright，并提供 Source Han Sans CN 2.005 的 Medium.otf、Bold.otf。用 `CHROMIUM` 指定可执行文件路径，执行 `python3 firmware/tools/fusion_ui_assets.py --icons --fonts 字体目录`。少数字形回退到原有字库。字体许可见 `firmware/tools/fonts`。
 
@@ -161,11 +164,11 @@ ALE、CWSKIM、FREEDV、HAMCLOCK、JS8、JT9、MAP、NWRSAME、WEFAX、XARA 共 
 
 ## 3　离线回归
 
-P2.5 选择页、屏幕切换、实际传递给卡上应用的参数和数字照片的测试见下列命令。先编译下文的界面模拟器。ARM 测试需要 `unicorn==2.1.4`、`pyelftools==0.32` 和与编译输出完全匹配的 `$DIST`。离线校验页测试需要本地 Chromium 和 Python Playwright。离线输入均为合成数据或历史样本。
+P2.6 选择页、屏幕切换、实际传递给卡上应用的参数和数字照片的测试见下列命令。先编译下文的界面模拟器。ARM 测试需要 `unicorn==2.1.4`、`pyelftools==0.32` 和与编译输出完全匹配的 `$DIST`。离线校验页测试需要本地 Chromium 和 Python Playwright。离线输入均为合成数据或历史样本。
 
 ```sh
 python3 firmware/tools/test_fusion_p2.py --package "$DIST" --out ../p2-ui
-python3 firmware/tools/fusion_p22_gallery.py --tools ../p21-live --main ../p2-ui --panel ../p22-panel --arm ../p22-dials --newarm ../p23-arm --newpanel ../p23-main --out ../IC705-Fusion-P2.5-Screens.html
+python3 firmware/tools/fusion_p22_gallery.py --tools ../p21-live --main ../p2-ui --panel ../p22-panel --arm ../p22-dials --newarm ../p23-arm --newpanel ../p23-main --out ../IC705-Fusion-P2.6-Screens.html
 python3 firmware/tools/test_fusion_start_arm.py --sd "$DIST" --ui ../p2-ui --out ../p2-start
 python3 firmware/tools/test_fusion_picker_arm.py --sd "$DIST" --out ../p22-picker
 python3 firmware/tools/test_fusion_air_loop.py
@@ -175,7 +178,7 @@ python3 firmware/tools/test_menu_tiles.py
 python3 firmware/tools/test_sd_paths.py
 ```
 
-模拟器只用于功能回放。ARM 测试以 ELF 为符号表、以实际 SD 包程序体为执行内容，替代 LCD 输出并注入触摸事件。`test_fusion_start_arm.py` 核对选择页、触摸响应和关机请求。上方 P2.5 测试还覆盖关机控制流。它们都不能验证启动引导、真实硬件关机或原厂二次开机。
+模拟器只用于功能回放。ARM 测试以 ELF 为符号表、以实际 SD 包程序体为执行内容，替代 LCD 输出并注入触摸事件。`test_fusion_start_arm.py` 核对选择页、触摸响应和关机请求。上方 P2.6 测试还覆盖关机控制流。它们都不能验证启动引导、真实硬件关机或原厂二次开机。
 
 
 先准备主机版静态库。`fusion-check` 包含主机单元测试、协议传输、真实 FAT 镜像、完整音频回环、CSV 报告生成、缓存和 SD 工具测试。它还从 Rust 的模式表重新生成 C 数据并与仓库版本比较，同时核对两套 FFI 头文件。只使用 CPU，运行可能较久。
@@ -343,4 +346,4 @@ WSPR 请求让服务器只返回汇总，不下发台站标识。PSK Reporter �
 
 ## 室内时基回归
 
-在主机 Rust 库和模拟器准备完成后，在 firmware/src 下执行 `make fusion-core FUSION_CORE=p2_sync`。该测试通过虚拟 16 kHz 音频回环驱动实际接收任务、调制解调器、自动通联与发射保护。执行 `python3 ../tools/test_fusion_p24.py --package /path/to/IC705-Fusion-P2.5-SD --out /tmp/indoor` 可检查中英文页面和接收调谐。测试不会连接电台。
+在主机 Rust 库和模拟器准备完成后，在 firmware/src 下执行 `make fusion-core FUSION_CORE=p2_sync`。该测试通过虚拟 16 kHz 音频回环驱动实际接收任务、调制解调器、自动通联与发射保护。执行 `python3 ../tools/test_fusion_p24.py --package /path/to/IC705-Fusion-P2.6-SD --out /tmp/indoor` 可检查中英文页面和接收调谐。测试不会连接电台。

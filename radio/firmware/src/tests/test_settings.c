@@ -4493,6 +4493,43 @@ static void zone_minute_test(void)
     CHECK_EQ(settings_zone_min(&s),0);
 }
 
+/* A real P2.5 byte layout, not a P2.6 struct serialized by this test. */
+static void test_aprs_alert_compat(void)
+{
+    struct settings s;
+    uint8_t prior[1116] = {0};
+    int old_version = put_version;
+    put_version = 3;
+    put_le(prior + 1068, 0x705025a1u, 4);
+    put_le(prior + 1072, 144640000, 4);
+    prior[1088] = 1;
+    prior[1089] = 1;
+    prior[1090] = 2;
+    memcpy(prior + 1092, "W1TEST-7", 9);
+    memcpy(prior + 1104, "W1TEST-9", 9);
+    put_file("SETTINGS.BIN", 33, prior, sizeof prior, 1);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ((int)sizeof(s.packet), 48);
+    CHECK_EQ((int)offsetof(struct settings, packet.alert), 1091);
+    CHECK_EQ((int)s.packet.alert, 0);
+    CHECK_EQ((int)s.packet.hz, 144640000);
+    CHECK_STR(s.packet.user, "W1TEST-7");
+    CHECK_STR(s.packet.rfcall, "W1TEST-9");
+    for (int i = 0; i < 12; i++) {
+        prior[1091] = (uint8_t)((i % 6) | (i >= 6 ? 8 : 0));
+        s.packet.alert = prior[1091];
+        settings_set(&s);
+        CHECK_EQ(settings_save(), 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(memcmp(&s.packet, prior + 1068, sizeof(s.packet)), 0);
+    }
+    put_version = old_version;
+}
+
 int main(void)
 {
     zone_minute_test();
@@ -4502,6 +4539,8 @@ int main(void)
     test_in_turn();
     test_damaged();
     test_layouts();
+    make_card();
+    test_aprs_alert_compat();
     make_card();
     test_p21_place();
     make_card();

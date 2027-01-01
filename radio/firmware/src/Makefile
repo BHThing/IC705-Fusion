@@ -1909,8 +1909,10 @@ export TEST_SRC_p2_sync := -ffunction-sections -Wl,--gc-sections app/ft8_view.c 
     app/p2_clock.c app/p2_sync.c app/timeset.c app/p2_coord.c app/p2_position.c \
     tests/host/p2_ft_task.c $(SBX_MODES_HOST_LIB) -lpthread -ldl
 export TEST_SRC_p25_rf := -DFUSION_APRS=1 app/p2_packet.c $(TEST_SRC_aprs_tx)
-export TEST_SRC_p2_gate := -Itests/host/sl_stub app/p2_gate.c app/p2_packet.c app/p2_coord.c wifi/fusion_igate.c $(SBX_MODES_HOST_LIB) -lpthread -ldl
-FUSION_CORE := p2_gate p25_rf p2_sync p2_edges p2_cw_align p2_notch p2_clock st4001 sstv_rx sstv_tx propagation_net wx_fetch tx_guard panel_if duplex txfreq charger fpga_choice settings
+export TEST_SRC_p2_gate := -Itests/host/sl_stub app/p2_gate.c app/p2_packet.c app/p2_letter.c app/p2_mail.c app/p2_coord.c wifi/fusion_igate.c $(SBX_MODES_HOST_LIB) -lpthread -ldl
+export TEST_SRC_p2_mail := app/p2_mail.c app/p2_letter.c app/p2_packet.c
+export TEST_SRC_p2_lane := app/p2_lane.c app/p2_letter.c app/p2_mail.c $(TEST_SRC_p25_rf)
+FUSION_CORE := p2_lane p2_mail p2_gate p25_rf p2_sync p2_edges p2_cw_align p2_notch p2_clock st4001 sstv_rx sstv_tx propagation_net wx_fetch tx_guard panel_if duplex txfreq charger fpga_choice settings
 FUSION_LINK := $(SBX_MODES_HOST_LIB) -lm -ldl -lpthread
 FUSION_CC := $(HOSTCC) -O2 -Wall -Wextra -Werror -Iapp -Iinclude
 

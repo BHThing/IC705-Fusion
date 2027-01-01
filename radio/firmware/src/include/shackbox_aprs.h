@@ -40,6 +40,7 @@ void sbx_aprs_set_txdelay(int flags);              /* default 30 flags = 200 ms 
 int  sbx_aprs_send_position(int32_t lat_udeg, int32_t lon_udeg, char table,
                              char code, const char *comment);
 /* Queue a message; returns its number (1..999) or -1 */
+int  sbx_aprs_send_info(const uint8_t *info, int len);
 int  sbx_aprs_send_message(const char *to, const char *text);
 /* 1 while a frame waits or goes out: key the transmitter */
 int  sbx_aprs_tx_pending(void);

@@ -136,6 +136,9 @@
 #include "theme.h"
 #include "p2.h"
 #include "p2_gate.h"
+#include "p2_mail.h"
+#include "p2_tools.h"
+#include "p2_return.h"
 #include "p2_band.h"
 #include "p2_edges.h"
 #include "hotspot.h"
@@ -1076,7 +1079,7 @@ static void func_item(int i, struct ui_func_item *it)
             it->name="iGate";
             it->on=state.phase==IG_OK || state.phase==IG_RX;
             it->value=!state.connect?"OFF":state.phase==IG_RX?"IS RX":
-                state.phase!=IG_OK?"...":state.relay && state.watch?"RF > IS":"APRS-IS";
+                state.phase!=IG_OK?"...":state.relay==2 && state.watch?"RF <> IS":state.relay && state.watch?"RF > IS":"APRS-IS";
         }
         return;
     }
@@ -3628,6 +3631,7 @@ int radio_ui_input(const struct input_event *e)
     if (e->type==INPUT_KEY && e->id==KEY_XFC && !e->value && xfc_held) {
         key_xfc(0); return 1;
     }
+    if (fusion_home && p2_alert_input(e)) return 1;
     if (modal!=prior_popup || menu_ui_is_open() || p2_offset_active() || p2_filter_bandwidth() || ui_func_is_open() || p2_time_view()) {
         prior_popup=modal;
         counts=0;
@@ -4503,6 +4507,7 @@ static void p2_home_create(void)
     show_obj(home.overload,0);
     home.vfo=home_button(screen,390,59,84,46,H_VFO,0);
     p2_fill(home.vfo,F_TILE,7);
+    p2_alert_create(screen);
     home.vfo_word=p2_label(home.vfo,"",16,F_ACC,0,-9);
     home.vfo_step=p2_label(home.vfo,"",14,F_SUB,0,10);
     ui_meter_actions(ui_layout_find("meter_main"),meter_action);
@@ -4545,16 +4550,16 @@ static void status_detail(int mode,int expanded)
     if (!activity) {
         struct p2_gate_info aprs;
         p2_gate_read(&aprs);
-        if (aprs.relay && aprs.phase==IG_OK && aprs.watch) activity=6;
+        if (aprs.relay && aprs.phase==IG_OK && aprs.watch) activity=aprs.relay==2?9:6;
         else if (aprs.connect && (aprs.phase==IG_OK || aprs.phase==IG_RX)) activity=7;
         else if (aprs.cfg.rx) activity=aprs.watch?5:8;
     }
     if (activity!=home.activity_kind) {
         home.activity_kind=activity;
         sync_label(home.activity,activity==1?"REC":activity==2?"SD":activity==3?"IMG":activity==4?"PIC":
-                   activity==6?"IG":activity==7?"IS":activity>=5?"AP":"");
+                   activity==9?"2W":activity==6?"IG":activity==7?"IS":activity>=5?"AP":"");
         lv_obj_set_style_text_color(home.activity,ui_c(activity==1?F_RED:activity==2?F_WARM:activity==7?F_BLUE:
-            activity==3 || (activity>=5 && activity<7)?F_MINT:F_SUB),0);
+            activity==3 || activity==9 || (activity>=5 && activity<7)?F_MINT:F_SUB),0);
     }
     int source=0;
     if (!vox_on()) {
@@ -4573,6 +4578,10 @@ static void p2_home_update(void)
     int mode=tuned_mode(),expanded=scope_on && scope_expd();
     show_obj(hf_key,!expanded);
     status_detail(mode,expanded);
+    p2_alert_update(mode==RADIO_FM && radio_want_tx<=0 && !radio_tx_digital && radio_ui_shown() && !menu_ui_is_open() &&
+        !scan_ui_running() && !radio_want_xfc && !p2_voice_busy() && !replay_playing() &&
+        !p2_start_active() && !long_key.key && !p2_offset_active() && !p2_filter_active() &&
+        !p2_time_view() && !p2_return_active());
     show_obj(home.row[0],scope_on && !detail.mini && !home.page);
     show_obj(home.row[1],scope_on && !detail.mini && home.page);
     static const char *edges[]={"EDGE","EDGE 1","EDGE 2","EDGE 3","EDGE 4"};
@@ -4639,6 +4648,7 @@ static void p2_home_update(void)
 void radio_ui_update(void)
 {
     p2_gate_gui();
+    p2_mail_poll();
     uint32_t hz = tuned();
 
     {                                   /* another station: RDS starts again */

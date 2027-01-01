@@ -17,10 +17,10 @@ def inline(name):
 data={key:{lang:inline(lang+'-'+key+'.png') for lang in ('zh','en')} for key in ('home','gps','legacy','func1','func2')}
 data['roads']=json.loads(roads.read_text())
 def get(name):return (root/name).read_text()
-page=get('layout.html').replace('__STYLE__',get('face.css')+'\n').replace('__APP__',get('controls.js'))
+page=get('layout.html').replace('__STYLE__',get('face.css')+'\n').replace('__APP__',get('controls.js').replace('/* MAIL26 */',get('mail.js')))
 options=subset.Options()
 options.layout_features=[];options.name_IDs=[0,1,2,3,4,5,6,13,14]
-# Match the published P2.5 web font even when regenerated on another day.
+# Match the published P2.6 web font even when regenerated on another day.
 os.environ.setdefault("SOURCE_DATE_EPOCH","1798692009")
 ft=TTFont(font);ft.flavor='woff2'
 sub=subset.Subsetter(options=options)

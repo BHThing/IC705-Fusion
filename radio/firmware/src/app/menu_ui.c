@@ -68,6 +68,7 @@
 #include "scout_ui.h"
 #include "app_go.h"
 #include "p2_tools.h"
+#include "p2_mail.h"
 #include "p2_return.h"
 #include "apps.h"
 #include "contest_ui.h"
@@ -2907,9 +2908,10 @@ const char *menu_ui_tx_missing(int mode, int src)
 {
     struct settings s;
 
-    /* Native tools were receive-only as independent apps. Refuse all
-     * key-up sources at the same radio check as the station guard. */
-    if (mode==RADIO_CWR || p2_offset_active() || p2_filter_active() || p2_tools_rx_only())
+    /* Native tools were receive-only as independent apps. Only APRS's own
+     * authorized frame can pass here. PTT and all other pages stay RX. */
+    if (mode==RADIO_CWR || p2_offset_active() || p2_filter_active() ||
+        (p2_tools_rx_only() && !p2_mail_key(mode,src)))
         return "RX ONLY";
 
     settings_get(&s);

@@ -146,6 +146,32 @@ const lv_font_t {key} = {{
 '''
     save('p2_fonts.inc',txt)
     print('Four text subsets + two numeric faces,',count,'bytes')
+def rle_a8(px):
+    """LVGL 9.2.2 RLE blocks. Verify the exact original 8 bit coverage."""
+    import struct
+    tail,buf=bytearray(),bytearray()
+    def flush():
+        if tail: buf.append(128+len(tail));buf.extend(tail);tail.clear()
+    i=0
+    while i<len(px):
+        j=i+1
+        while j<len(px) and j-i<127 and px[j]==px[i]: j+=1
+        if j-i>=3:
+            flush();buf.extend((j-i,px[i]))
+        else:
+            for v in px[i:j]:
+                tail.append(v)
+                if len(tail)==127:flush()
+        i=j
+    flush()
+    i=0; check=[]
+    while i<len(buf):
+        c=buf[i];i+=1
+        if c<128: check.extend([buf[i]]*c);i+=1
+        else: check.extend(buf[i:i+c-128]);i+=c-128
+    assert check==list(px)
+    return list(struct.pack('<III',1,len(buf),len(px))+buf)
+
 def icons():
     from playwright.sync_api import sync_playwright
     src=json.loads((HERE/'fusion_icons.json').read_text())
@@ -160,17 +186,18 @@ def icons():
         }return out}""",list(src.values()))
         br.close()
     h='/* Generated. Original IC-705 Fusion icons. */\n'
-    c='/* A8 masks. No file I/O or image decoder at boot. */\n'
+    c='/* Lossless A8 masks. Embedded, decoded by LVGL as needed. */\n'
     for k,(w,t,pixels) in zip(src,a):
         assert len(pixels)==w*t and max(pixels)>128
         # The LVGL ARM port uses unpadded A8 rows for constant images.
         name='p2_ic_'+k
+        pixels=rle_a8(pixels)
         c+=f'static const uint8_t {name}_px[] = {{\n'+array(pixels)+'};\n'
-        c+=f'const lv_image_dsc_t {name} = {{.header={{.magic=LV_IMAGE_HEADER_MAGIC,.cf=LV_COLOR_FORMAT_A8,.w={w},.h={t},.stride={w}}},.data_size={len(pixels)},.data={name}_px}};\n'
+        c+=f'const lv_image_dsc_t {name} = {{.header={{.magic=LV_IMAGE_HEADER_MAGIC,.cf=LV_COLOR_FORMAT_A8,.flags=LV_IMAGE_FLAGS_COMPRESSED,.w={w},.h={t},.stride={w}}},.data_size={len(pixels)},.data={name}_px}};\n'
         h+=f'extern const lv_image_dsc_t {name};\n'
     save('p2_icons.inc',c)
     save('p2_icons.h',h)
-    print('icons',len(src),sum(len(x[2]) for x in a),'bytes')
+    print('icons',len(src),sum(len(rle_a8(x[2])) for x in a),'bytes')
 if __name__=='__main__':
     ap=argparse.ArgumentParser()
     ap.add_argument('--fonts',type=Path)

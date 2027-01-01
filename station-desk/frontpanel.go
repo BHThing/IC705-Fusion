@@ -16,7 +16,7 @@ type PanelSample struct {
 	Soft, PreviewPBT                                                        bool
 }
 
-var knobsRE = regexp.MustCompile(`^Fusion panel: hz=([0-9]{1,9}) mode=(LSB|USB|LSB-D|USB-D|CW|CW-R|RTTY|RTTY-R|AM|AM-D|FM|FM-D|WFM|D-STAR|DMR|C4FM|P25|M17|NXDN48|NXDN96|FreeDV) knob=(kHz|M-CH|CH|RF_PWR|MIC_G|COMP|MONI|SPEED|PITCH|BKIN_D|NB_LEV|NB_DEP|NB_WID|NR_LEV|NOTCH|WIDTH|VOX_G|A-VOX|VOX_D|RIT|dTX|R\+T|REF|dB) rit=(-?[0-9]{1,5}) dup=([0-2]) off=([0-9]{1,9}) dir=([0-2]) val=([0-9]{1,8}) step=([0-9]{1,7}) tx=([0-9]{1,9})$`)
+var knobsRE = regexp.MustCompile(`^Fusion panel: hz=([0-9]{1,9}) mode=(LSB|USB|LSB-D|USB-D|CW|CW-R|RTTY|RTTY-R|AM|AM-D|FM|FM-D|WFM|D-STAR|DMR|C4FM|P26|M17|NXDN48|NXDN96|FreeDV) knob=(kHz|M-CH|CH|RF_PWR|MIC_G|COMP|MONI|SPEED|PITCH|BKIN_D|NB_LEV|NB_DEP|NB_WID|NR_LEV|NOTCH|WIDTH|VOX_G|A-VOX|VOX_D|RIT|dTX|R\+T|REF|dB) rit=(-?[0-9]{1,5}) dup=([0-2]) off=([0-9]{1,9}) dir=([0-2]) val=([0-9]{1,8}) step=([0-9]{1,7}) tx=([0-9]{1,9})$`)
 var filterRE = regexp.MustCompile(`^Fusion IF: fil=([0-3]) nominal=([0-9]{1,6}) bw=([0-9]{1,6}) sft=(-?[0-9]{1,4}) a=(-?[0-9]{1,4}) b=(-?[0-9]{1,4}) soft=([01]) page=([0-2]) sel=([12]) peek=([01])$`)
 
 func panelField(raw, prefix string, pat *regexp.Regexp) []string {

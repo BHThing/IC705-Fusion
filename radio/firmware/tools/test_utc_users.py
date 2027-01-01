@@ -21,6 +21,7 @@ ALLOWED = {
     "app/utc_clock.c": "it is here",
     "app/p2_clock_ui.c": "source shown above station local and UTC clocks; manual input is explicit",
     "app/p2_gate.c": "UTC receive timestamps in local history only. Duplicate suppression and network posting use monotonic ticks",
+    "app/p2_aprs.c": "Outbox display time and starting message number only. Elapsed ticks govern retry and expiry.",
     "app/p2_charge.c": "read-only time source/status telemetry on USB",
     "app/p2_tools.c": "weather only. Satellite uses p2_radio_read exclusively",
     "wifi/fusion_ntp.c": "SNTP originate echo, neither a certificate date nor an authentication clock",
@@ -100,6 +101,12 @@ def main():
         ok("p2_ft_time(" in (src/filename).read_text(), filename+" explicitly opts into qualified timing")
     for filename in ("app/wspr_rx.c","app/wspr_tx.c","app/scout_run.c","app/js8_tx.c"):
         ok("p2_ft_time(" not in (src/filename).read_text(),filename+" stays GPS-only")
+    aprs,mail,lane=[(src/("app/"+n)).read_text() for n in ("p2_aprs.c","p2_mail.c","p2_lane.c")]
+    ok(aprs.count("utc_clock_unix()")==1 and "now=xTaskGetTickCount()*portTICK_PERIOD_MS" in aprs
+       and "mail_send(h.to,h.msg,now,utc,&h.key)" in aprs,"APRS separates UTC for display from elapsed time")
+    ok("p->deadline=now+MAIL_WAIT" in mail and "p->deadline=now;" in mail
+       and not USE.search(mail+lane) and "xTaskGetTickCount()" in lane,
+       "APRS automatic responses, retries and expiry stay on elapsed time")
     ok(USE.search("    if (utc_clock_unix())"), "the checker finds a use")
     ok(not USE.search("    utc_clock_poll();"), "the poll alone is no use of the time")
     print("test_utc_users: %d checks, %d failed" % (checks, failed))

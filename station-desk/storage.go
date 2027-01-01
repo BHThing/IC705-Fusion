@@ -269,7 +269,7 @@ func checkCard(v Volume, d disk, p *Package) (Card, error) {
 	c := Card{Volume: v, State: "invalid"}
 	c.FusionMedia = strings.EqualFold(v.FS, "FAT32") && v.Total > 0 && v.Total <= 32<<30
 	if !c.FusionMedia {
-		c.MediaNote = "P2.5 需要电台格式化的 FAT32 卡，建议使用实际容量不超过 32 GB 的 microSDHC"
+		c.MediaNote = "P2.6 需要电台格式化的 FAT32 卡，建议使用实际容量不超过 32 GB 的 microSDHC"
 	}
 	if !volumeOK(v) {
 		return c, errors.New("仅支持电台格式化的 FAT、FAT32 或 exFAT 卡")
@@ -356,17 +356,19 @@ func checkCard(v Volume, d disk, p *Package) (Card, error) {
 		c.Message = "找到 ShackBox 程序文件，需确认曾成功冷启动"
 		if sum(boot) == base.Files[bootFile] && sum(app) == base.Files[mainFile] {
 			c.State = "fusion"
-			c.Message = "Fusion P2.5 启动程序和主程序匹配"
+			c.Message = "Fusion P2.6 启动程序和主程序匹配"
+		} else if sum(boot) == base.Files[bootFile] && sum(app) == "1b34c9b9d6e9a2a9081ac62ccf4703051eb765d25cc1919ba4700fb6c5b257f4" {
+			c.Message = "识别到上一版 Fusion P2.5 的引导和主程序。可先备份再升级至 P2.6"
 		} else if sum(boot) == base.Files[bootFile] && sum(app) == "48fa8028a4d54c1b1f4d9b34a13073b55653194344595dc1fa6b12b8e5da37ba" {
-			c.Message = "识别到上一版 Fusion P2.4 的引导和主程序。可先备份再升级至 P2.5"
+			c.Message = "识别到上一版 Fusion P2.4 的引导和主程序。可先备份再升级至 P2.6"
 		} else if sum(boot) == base.Files[bootFile] && sum(app) == "9276b355a5eab3a87a66abab91d4b377db31ca882aa3583331d1d543d4bb6d6d" {
-			c.Message = "识别到上一版 Fusion P2.3 的引导和主程序。可先备份再升级至 P2.5"
+			c.Message = "识别到上一版 Fusion P2.3 的引导和主程序。可先备份再升级至 P2.6"
 		} else if sum(boot) == base.Files[bootFile] && sum(app) == "96136085d477e6b02b499af7f1fe2e6ff98ae031f4549d5a0c2760d5347c370f" {
-			c.Message = "识别到上一版 Fusion P2.2 的引导和主程序。可先备份再升级至 P2.5"
+			c.Message = "识别到上一版 Fusion P2.2 的引导和主程序。可先备份再升级至 P2.6"
 		} else if sum(boot) == base.Files[bootFile] && sum(app) == "619637c35cd7e9b076dd6f320488825ecf5cddffdcd6b0b938e3d3a67cd155f6" {
-			c.Message = "识别到上一版 Fusion P2.1 的引导和主程序。可先备份再升级至 P2.5"
+			c.Message = "识别到上一版 Fusion P2.1 的引导和主程序。可先备份再升级至 P2.6"
 		} else if sum(boot) == base.Files[bootFile] && sum(app) == "f991e961c80a165ade0b9148c11832097f05ec35a0e8a9bbef5b0e6333d15503" {
-			c.Message = "识别到上一版 Fusion P2 的引导和主程序。可先备份再升级至 P2.5"
+			c.Message = "识别到上一版 Fusion P2 的引导和主程序。可先备份再升级至 P2.6"
 		}
 	case app != nil:
 		return c, errors.New("只有 APP.BIN，未找到有效 BOOT.BIN，请检查备份")

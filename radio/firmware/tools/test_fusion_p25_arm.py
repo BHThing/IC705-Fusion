@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Replay P2.5 on the actual SD ARM image. The transceiver, WLAN and SD
+"""Replay P2.6 on the actual SD ARM image. The transceiver, WLAN and SD
 peripherals are stubbed. All test packets stay in the Python process."""
 from pathlib import Path
 import argparse,struct
@@ -109,7 +109,7 @@ class Radio(Home):
         self.tap(350,117);self.stage('ask','APRS / iGate')
         self.tap(350,224);self.settle_view()
         self.network(15)
-        assert self.open and bytes(self.sent)==b'user W1TEST-9 pass 12345 vers IC705Fusion 2.5\r\n',self.sent
+        assert self.open and bytes(self.sent)==b'user W1TEST-9 pass 12345 vers IC705Fusion 2.6\r\n',self.sent
         self.pending.extend(b'# logresp W1TEST-9 verified, server LOCAL\r\n')
         self.network(6);self.stage('verified','APRS / iGate')
         assert self.snap()[9]==6 and not self.snap()[12]
@@ -128,6 +128,14 @@ class Radio(Home):
             self.rx(b'W1TST-7>APRS,'+path+b':>OK')
             self.network(12)
         assert not self.sent and self.snap()[3:5]==(1,4)
+        im.put(BUF,b'W1TEST-9\0')
+        assert not im.call('p2_gate_identity',2,BUF)
+        assert not im.call('p2_gate_control',11,1)
+        self.tap(95,180);self.settle_view();self.tap(390,163)
+        self.stage('bidirectional','APRS / iGate')
+        self.tap(344,224);self.stage('tx-guard','APRS / iGate')
+        assert self.snap()[12]==1 and not im.call('tx_guard_enabled')
+        assert not im.call('p2_gate_control',11,0)
         self.tap(431,18);self.stage('counts','APRS / iGate')
         self.tap(343,185);self.network(3);self.stage('forget','APRS / iGate')
         assert not self.open and self.ends==1 and not any(self.snap()[9:15])
@@ -135,7 +143,33 @@ class Radio(Home):
         assert not self.demand
         self.setstation(144640000,FM);self.settle_view()
         assert self.demand
-        print(self.prefix+'ARM QUICK, FUNCTION, bound FM, RX, map, no retune, verified gate, qAO and disconnect passed without RF')
+        for _ in range(5):
+            if im.string(im.call('menu_ui_page'))=='none':break
+            self.key(EXIT);self.settle_view()
+        self.stage('home','none')
+        frame=b'W1TST-7>APRS::W1TEST-9 :HELLO{Z1'
+        def unread():
+            self.snap()
+            return tuple(im.get(BUF+93,2))
+        self.rx(frame)
+        self.stage('popup','none')
+        assert im.call('ui_popup_id') and unread()==(1,1),unread()
+        self.now+=10300;self.stage('arrow','none')
+        assert not im.call('ui_popup_id') and unread()==(1,1)
+        self.rx(frame);self.now+=1700;self.settle_view()
+        assert not im.call('ui_popup_id') and unread()==(1,1)
+        self.tap(431,37);self.stage('reopened','none')
+        assert im.call('ui_popup_id')
+        self.key(EXIT);self.settle_view()
+        assert not im.call('ui_popup_id') and unread()==(1,1)
+        self.tap(431,37);self.settle_view()
+        self.tap(185,221);self.stage('reply','APRS / iGate')
+        assert unread()==(0,1)
+        for _ in range(3):
+            self.key(EXIT);self.settle_view()
+            if im.string(im.call('menu_ui_page'))=='none':break
+        self.stage('after-reply','none')
+        print(self.prefix+'ARM QUICK, FUNCTION, FM, map, qAO, TX lock, disconnect, popup, unread, duplicate, arrow and reply passed without RF')
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)

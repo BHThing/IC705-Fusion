@@ -38,10 +38,10 @@ let volumes=[],backups=[],chosen='',lastWrite=null,draft={},focusFile='',dirty=f
 const pages={
  monitor:['实机监测','查看实时读数，测试 CI-V 通信与接收控制。'],
  validation:['功能验证','记录自动检查、操作回读和人工复测的结果。'],
- events:['异常与日志','查看问题发生时的电台状态，核对 P2.5 日志线索。'],
+ events:['异常与日志','查看问题发生时的电台状态，核对 P2.6 日志线索。'],
  reports:['测试报告','按轮次比较功能结果与通信表现，导出离线报告。'],
  package:['固件包编辑','验证固件内容，在独立的工作副本中修改版本与说明。'],
- apps:['数字模式补件','自动检测插入的 SD 卡，核对 Fusion P2.5 的 42 个应用和 6 个系统文件。'],
+ apps:['数字模式补件','自动检测插入的 SD 卡，核对 Fusion P2.6 的 42 个应用和 6 个系统文件。'],
  setup:['安装与恢复','检查电台条件，制作 Fusion SD 卡或准备原厂恢复文件。'],
  sd:['写卡与备份','预检目标卡和文件差异，确认后才会写入。'],
  help:['使用指南','IC-705 · Windows 10 / 11 x64']
@@ -192,7 +192,7 @@ function drawRadio(force=false){
  show('linkInfo',connected);show('linkForm',!connected);show('scan',!connected);
  for(const id of ['port','address','baud'])$(id).disabled=!!r.Auto;
  if(connected){
-   const info=r.P2?'Fusion P2.5 · 已读出':r.Device.P2?'P2.5 待诊断':env.Demo?'1.40 · 演练值':savedVersion+' · '+(versionEntered?'手动记录':'待核对');
+   const info=r.P2?'Fusion P2.6 · 已读出':r.Device.P2?'P2.6 待诊断':env.Demo?'1.40 · 演练值':savedVersion+' · '+(versionEntered?'手动记录':'待核对');
    set('linkInfo',`<div class="panel-state"><b>${esc(r.Device.Label)}</b><small>${esc(r.Device.USB||r.Device.Kind)}</small></div>`+
     dl([['通信端口',r.Device.Name+' · '+r.Baud+' bps'],['电台地址 / ID',r.Address+'h / '+r.Reading.Address+'h'],['系统版本',info],['串口驱动',r.Device.Driver||(env.Demo?'模拟接口':'未读出')],['重连方式',r.Auto?'自动':'手动']]));
  }else{
@@ -243,7 +243,7 @@ function drawTuner(){
 }
 function drawP2(){
  const p=radio.P2,possible=env.Demo||radio.Device?.P2;
- let body=`<div class="panelhead"><h2>${icon('chip')}Fusion P2.5 诊断</h2>${p?pill('控制台 · '+p.Port,'good'):pill('独立诊断口')}</div>`;
+ let body=`<div class="panelhead"><h2>${icon('chip')}Fusion P2.6 诊断</h2>${p?pill('控制台 · '+p.Port,'good'):pill('独立诊断口')}</div>`;
  if(p){
   body+=`<p class="gap-bottom">${esc(p.Banner)} · ${time(p.Time)}</p><div class="statgrid">${tile('接收 DSP',p.DSP,p.Answered+' / '+p.Polls+' 应答',p.DSP==='无应答'?'bad':'')}${tile('堆内存可用',size(p.Free),'最低 '+size(p.Minimum))}${tile('界面轮次',num(p.Frames),'最慢 '+p.WorstMS+' ms')}${tile('CI-V 拒绝',p.NG,'共 '+p.Requests+' 帧')}</div>
   <p class="hint gap-top"><strong>开机读数</strong>　${esc(p.Live?.Summary||'未收到完整样本')}<br>USB 断开后停止监测。唤醒配置仅说明固件设计，关机橙灯、电流和停充需单独验证。</p>
@@ -252,7 +252,7 @@ function drawP2(){
   ${p.Panel?`<p class="hint gap-top"><strong>接收面板</strong>　${esc(p.Panel.Tuning)}<br><strong>滤波器</strong>　${esc(p.Panel.Filter)}</p>`:p.PanelSeen?'<p class="hint gap-top">面板快照不完整，请回到接收主屏复核。</p>':''}
   <div class="gap-top wrap-between"><span class="hint">${p.LabelAt?'发布标题 '+esc(p.Label||'未读出')+' · '+esc(p.LabelNote)+' · '+time(p.LabelAt)+'<br>':''}USB 复位 ${p.Resets} · 音频 ${esc(p.Audio)} · 丢包 ${p.Dropped<0?'—':p.Dropped} · 欠载 ${p.Underruns<0?'—':p.Underruns} · 日志 ${esc(p.CardLog)} · 已收到 ${p.LogErrors} 错误 / ${p.LogWarnings} 警告</span><div class="actions">${btn('label','读取卡内版本','sd','small',radio.Reading.TX)}${btn('unlink','断开诊断','','small')}${btn('probe','读取并检查 DSP','pulse','small',radio.Reading.TX)}</div></div>`;
  }else{
-  body+=wrap(`<p class="grow">${esc(radio.ConsoleError||(possible?'通过 info 和 rxcheck 读取系统标识、堆内存、界面轮次与 DSP 状态。':'需启用 Fusion P2.5 的 CI-V USB 并连接 MI_02。原厂 1.40 没有此诊断口。'))}</p>`,btn('p2','连接诊断口','terminal','',!possible||!radio.Connected||radio.Reading.TX));
+  body+=wrap(`<p class="grow">${esc(radio.ConsoleError||(possible?'通过 info 和 rxcheck 读取系统标识、堆内存、界面轮次与 DSP 状态。':'需启用 Fusion P2.6 的 CI-V USB 并连接 MI_02。原厂 1.40 没有此诊断口。'))}</p>`,btn('p2','连接诊断口','terminal','',!possible||!radio.Connected||radio.Reading.TX));
  }
  set('p2Panel',body);
 }
@@ -311,18 +311,18 @@ function setTarget(mode){
 function consoleDialog(){
  const options=(radio.Ports||[]).filter(p=>p.Console);
  const sessionID=radio.Session;
- if(!env.Demo&&options.length!==1){warn('需要唯一的 P2.5 MI_00 控制台和 MI_02 CI-V 口。请检查设备管理器并重新扫描。');return}
- dialog('P2.5 接收诊断',dl([['CI-V',radio.Device.Name],['控制台',env.Demo?'SIM-INFO':options[0].Label],['定时查询','info · rxcheck']])+
- callout(env.Demo?'将显示模拟的版本、运行统计和 DSP 计数。':'P2.5 的独立控制台需要 DTR 打开会话。只在已确认是 P2.5 的 MI_00 上启用，CI-V 端口保持 DTR 和 RTS 关闭。',env.Demo?'info':'warn')+
- (env.Demo?'':checkBox('p2safe','两端口属于同一台已运行 Fusion P2.5 的电台，控制台未被其他软件使用。'))+
+ if(!env.Demo&&options.length!==1){warn('需要唯一的 P2.6 MI_00 控制台和 MI_02 CI-V 口。请检查设备管理器并重新扫描。');return}
+ dialog('P2.6 接收诊断',dl([['CI-V',radio.Device.Name],['控制台',env.Demo?'SIM-INFO':options[0].Label],['定时查询','info · rxcheck']])+
+ callout(env.Demo?'将显示模拟的版本、运行统计和 DSP 计数。':'P2.6 的独立控制台需要 DTR 打开会话。只在已确认是 P2.6 的 MI_00 上启用，CI-V 端口保持 DTR 和 RTS 关闭。',env.Demo?'info':'warn')+
+ (env.Demo?'':checkBox('p2safe','两端口属于同一台已运行 Fusion P2.6 的电台，控制台未被其他软件使用。'))+
  '<label class="checkbox"><input type="checkbox" id="readLabel" checked><span>连接时读取卡内版本标题并核验 LANG.TXT</span></label>'+
  '<p class="hint">连接后约每 8 秒读取一次 info。测试期间约每 30 秒在 RX 状态检查一次 DSP。若 DSP 不响应，电台自身可能显示提醒。</p>',
- '开始诊断',()=>benchAction('p2',{Key:options[0]?.Key||'',Session:sessionID,Confirm:true,ReadLabel:flag('readLabel')},'检查 P2.5 运行状态',()=>toast('P2.5 诊断口已连接')),
+ '开始诊断',()=>benchAction('p2',{Key:options[0]?.Key||'',Session:sessionID,Confirm:true,ReadLabel:flag('readLabel')},'检查 P2.6 运行状态',()=>toast('P2.6 诊断口已连接')),
  {check:()=>!env.Demo&&!flag('p2safe')?'请先确认设备身份。':''});
 }
 function startDialog(){
  if(!radio.Connected){warn('请先连接电台');return}
- const now=new Date(),hint=radio.P2?'Fusion '+(radio.P2.Label||'P2.5'):savedVersion;
+ const now=new Date(),hint=radio.P2?'Fusion '+(radio.P2.Label||'P2.6'):savedVersion;
  const start=env.Demo?'演练 · ':'';const id=radio.Session;
  dialog('开始一轮验证',
  fields('测试名称',start+'接收验证 '+pad(now.getMonth()+1)+pad(now.getDate())+'-'+pad(now.getHours())+pad(now.getMinutes()),'runTitle','maxlength="64"')+
@@ -350,7 +350,7 @@ function renderValidation(){
  const r=bench.Run,live=bench.Recording;
  set('runBanner',(bench.Problem?callout(esc(bench.Problem)+' '+btn('save-run','重试保存','','small'),'error'):'')+
  (r?statHTML(r):callout(radio.Connected?'连接巡检正在运行。点击“开始验证”创建有版本标签、可对比和导出的测试记录。':'请先连接电台，或进入演练模式体验自动验证。')));
- set('caseFilter',filtersHTML(['全部','自动','P2.5','操作','人工'],'cases'));show('caseFilter',!!r);
+ set('caseFilter',filtersHTML(['全部','自动','P2.6','操作','人工'],'cases'));show('caseFilter',!!r);
  if(r){
   const cases=r.Cases.filter(c=>filters.cases==='全部'||filters.cases===c.Method);
   txt('caseCount',r.Cases.filter(c=>c.Status==='pass').length+' / '+r.Cases.length+' 通过');
@@ -362,12 +362,12 @@ function renderValidation(){
    (r.Issues.length?r.Issues.slice(-4).reverse().map(f=>`<div class="compact-row">${badge(f.Level)}<span class="grow">${esc(f.Title)}</span>×${f.Count}</div>`).join(''):'<p class="hint">尚未记录到异常。未覆盖项目仍需测试。</p>'));
  }else{
    txt('caseCount','');set('caseRows',empty('checklist','还没有测试轮次','开始后会根据电台接口、回读结果和人工记录逐项判定。',radio.Connected?btn('start','开始验证','play','primary'):btn('goto-monitor','连接电台','connect','primary'))+
-    [['自动读取','CI-V 识别、频率、模式、收发、S 表和通信稳定性'],['P2.5 诊断','内存、界面轮次、接收 DSP 和音频计数'],['操作回读','经确认后测试频率及模式设置与回读一致性'],['人工验证','开机、传图、SSTV、数字模式、天气与卫星等']].map(([a,b])=>`<div class="compact-row">${pill(a)}<span class="grow">${esc(b)}</span></div>`).join(''));
+    [['自动读取','CI-V 识别、频率、模式、收发、S 表和通信稳定性'],['P2.6 诊断','内存、界面轮次、接收 DSP 和音频计数'],['操作回读','经确认后测试频率及模式设置与回读一致性'],['人工验证','开机、传图、SSTV、数字模式、天气与卫星等']].map(([a,b])=>`<div class="compact-row">${pill(a)}<span class="grow">${esc(b)}</span></div>`).join(''));
    set('runInfo','<h2 class="gap-bottom">测试顺序</h2><ol class="steps"><li>保留一轮原厂 1.40 实机记录作基准。</li><li>记录目标版本和接收条件，按原步骤复测。</li><li>在测试报告中选择两轮记录进行比较。</li></ol>');
    set('runEvents','<h2 class="gap-bottom">自动记录范围</h2><p>程序不会自动发射。协议回包、计数和通信异常可自动发现；触摸、图像和射频性能需配合现场验证。</p>');
  }
  drawPanelCheck();show('faults',env.Demo);
- if(env.Demo)set('faults',`<div class="panelhead"><h2>${icon('lab')}故障演练</h2>${pill('仅模拟','warn')}</div><p class="hint gap-bottom">点选故障可检查报警与回读逻辑。记录中会写入演练报告。</p><div class="actions">${[['config','设置改变'],['mismatch','回读不符'],['dsp','DSP 无应答'],['console-log','P2.5 日志警告'],['bcd','无效 BCD'],['drop','USB 断开'],['tx',radio.Reading.TX?'恢复 RX':'模拟 TX 状态']].map(([v,n])=>btn('fault',n,'','small',!radio.Connected||(radio.Reading.TX&&v!=='tx'),`data-id="${v}"`)).join('')}</div>`);
+ if(env.Demo)set('faults',`<div class="panelhead"><h2>${icon('lab')}故障演练</h2>${pill('仅模拟','warn')}</div><p class="hint gap-bottom">点选故障可检查报警与回读逻辑。记录中会写入演练报告。</p><div class="actions">${[['config','设置改变'],['mismatch','回读不符'],['dsp','DSP 无应答'],['console-log','P2.6 日志警告'],['bcd','无效 BCD'],['drop','USB 断开'],['tx',radio.Reading.TX?'恢复 RX':'模拟 TX 状态']].map(([v,n])=>btn('fault',n,'','small',!radio.Connected||(radio.Reading.TX&&v!=='tx'),`data-id="${v}"`)).join('')}</div>`);
 }
 function caseDialog(id){
  const r=bench.Run,c=r?.Cases.find(c=>c.ID===id);if(!c)return;
@@ -378,8 +378,8 @@ function caseDialog(id){
  if(id==='A03'&&bench.Recording&&!bench.Run?.Target?.Status?.includes('running')){targetDialog();return}
  if(id==='A04'&&bench.Recording){stepDialog();return}
  if(c.Method!=='人工'){
-   const action=c.Method==='操作'||c.Method==='P2.5';
-   dialog(c.Name,text+dl([['检查次数',String(c.Runs)],['失败次数',String(c.Failures)]])+'<p class="hint">本轮中曾经失败的项目会保留失败状态。修复后请另开一轮验证。</p>',action?'前往监测页':'',()=>{go('monitor');if(c.Method==='P2.5')$('p2Panel').scrollIntoView()});return
+   const action=c.Method==='操作'||c.Method==='P2.6';
+   dialog(c.Name,text+dl([['检查次数',String(c.Runs)],['失败次数',String(c.Failures)]])+'<p class="hint">本轮中曾经失败的项目会保留失败状态。修复后请另开一轮验证。</p>',action?'前往监测页':'',()=>{go('monitor');if(c.Method==='P2.6')$('p2Panel').scrollIntoView()});return
  }
  dialog(c.Name,text+`<label>实测结论<select id="noteResult">${['fail','warn','pass','na'].map(k=>opt(k,statusLabel[k])).join('')}</select></label><label>记录复现步骤、期望和实际结果<textarea maxlength="600" rows="5" id="noteText" placeholder="请勿填写密码、定位或其他敏感信息"></textarea></label><div class="hint">记录会追加到本轮报告。已发生的失败会保留。</div>`,'保存记录',()=>{
    benchAction('note',{ID:r.ID,Case:c.ID,Status:pick('noteResult'),Note:pick('noteText')},'写入本轮报告',()=>toast('人工复测记录已保存'));
@@ -410,7 +410,7 @@ function logCard(){
   await cardList();
   const valid=volumes.filter(v=>v.State!=='invalid');
   if(!valid.length)throw Error('没有可读取的 IC-705 卡，请插入读卡器或直接打开日志文件。');
-  dialog('读取 P2.5 日志',`<label>卡片<select id="logVolume">${valid.map(v=>opt(v.ID,v.Drive+'　'+v.Label,v.State==='shackbox'||v.State==='fusion')).join('')}</select></label>`+callout('仅读取所选卡 IC-705 目录内的 LOG.TXT 和 LOG1–3.TXT，不改动卡片。'),'扫描日志',()=>task('解析日志',async()=>{
+  dialog('读取 P2.6 日志',`<label>卡片<select id="logVolume">${valid.map(v=>opt(v.ID,v.Drive+'　'+v.Label,v.State==='shackbox'||v.State==='fusion')).join('')}</select></label>`+callout('仅读取所选卡 IC-705 目录内的 LOG.TXT 和 LOG1–3.TXT，不改动卡片。'),'扫描日志',()=>task('解析日志',async()=>{
     logData=await api('bench/log-sd',{VolumeID:pick('logVolume')});renderLogs();$('logContents').scrollIntoView();
   }));
  });
@@ -496,7 +496,7 @@ function drawPackage(){
  const note=p.StageAllowed?(fusion?'仅适用于已有 ShackBox 启动环境的卡。':'电脑端只写入原文件，需进一步确认地区。'):'该文件只可查看或登记，禁止写卡。';
  const text=p.Verified?'校验匹配':p.StageAllowed?'模拟包':'写卡锁定';
  set('pkgHeader',`<div class="panelhead"><h2 class="break">${icon('box')}${esc(p.Name)}</h2><div class="hstack">${pill(text,p.Verified?'good':'warn')+btn('close-package','关闭包','clear','small')}</div></div>`+
-  `<div class="actions gap-bottom">${pill(fusion?'Fusion P2.5 SD':'Icom · '+p.Firmware+' · '+p.Region)}${pill(size(p.Bytes))}${pill(fusion?'48 个文件 · 42 个应用':'原始 DAT · 只读')}${fusion?pill('与 P2.5 基线不同 '+p.Changes+' 项',p.Changes?'warn':''):''}</div>`+
+  `<div class="actions gap-bottom">${pill(fusion?'Fusion P2.6 SD':'Icom · '+p.Firmware+' · '+p.Region)}${pill(size(p.Bytes))}${pill(fusion?'48 个文件 · 42 个应用':'原始 DAT · 只读')}${fusion?pill('与 P2.6 基线不同 '+p.Changes+' 项',p.Changes?'warn':''):''}</div>`+
   callout(esc(p.Reference+'。'+note),p.Verified?'good':'warn')+
   `<details class="gap-top"><summary>导入文件 SHA-256</summary>${hashLine(p.SourceSHA256)}<p class="hint">校验值用于文件一致性检查，不表示 Icom 厂商签名认证。</p></details>`);
  txt('metaTitle',fusion?'Fusion 发布信息':'原厂文件项目记录');
@@ -521,7 +521,7 @@ function fileDetail(){
  let body=wrap(`<h3>${esc(f.Path)}</h3>`,pill(f.Kind,f.Kind==='应用'?'good':''));
  if(f.Kind==='应用'){
     body+=`<div class="gap-top hstack"><label class="grow">应用内部版本<input id="appVersion" value="${esc(v)}" maxlength="15" autocomplete="off"></label>${btn('undo-file','还原这一项','back','small',!draft[f.Path])}</div><p class="hint gap-top">原值 ${esc(f.Version)}。只改此应用的版本字段并重算信息 CRC。</p>`;
- }else if(isFusion())body+='<p class="hint gap-top">'+(f.Kind==='语言'?'版本标题随发布信息变化。':'文件内容按 P2.5 基线锁定。')+'</p>';
+ }else if(isFusion())body+='<p class="hint gap-top">'+(f.Kind==='语言'?'版本标题随发布信息变化。':'文件内容按 P2.6 基线锁定。')+'</p>';
  else body+=`<p class="gap-top">${esc(pkg.DataName)} · ${num(f.Bytes)} 字节。${pkg.Verified?'本地参考值匹配。':'型号与版本仅从文件名推断。'}</p>`;
  body+=`<details class="gap-top" ${isFusion()?'':'open'}><summary>内部信息与 SHA-256</summary><p class="hint">以下为已应用的工作副本数据。</p>${hashLine(f.SHA256)}${f.Load?dl([['装载地址',f.Load],['程序头 CRC',f.HeaderCRC],['数据 CRC',f.DataCRC],...(f.Flags?[['标志位',f.Flags],['应用信息 CRC',f.AppCRC]]:[])]):''}</details>`;
  $('fileDetail').innerHTML=body;
@@ -587,7 +587,7 @@ function renderCard(){
   else if(c.State==='invalid')reason=c.Message;
   else if(f&&!c.FusionMedia)reason=c.MediaNote;
   else if(f&&c.ExistingDAT?.length)reason='请先在备份后移走已有 DAT 或撤销相应写卡记录。';
-  else if(f&&!['shackbox','fusion'].includes(c.State))reason='此卡没有可用的 ShackBox 环境。原厂 1.40 不能直接安装 P2.5 SD 包。';
+  else if(f&&!['shackbox','fusion'].includes(c.State))reason='此卡没有可用的 ShackBox 环境。原厂 1.40 不能直接安装 P2.6 SD 包。';
   else if(!f&&!['stock','off'].includes(c.State))reason='请使用普通 IC-705 卡或已停用 SD 启动的卡。';
   else if(lock)reason='写卡前请停止连接。';
   if(!f){
@@ -595,11 +595,11 @@ function renderCard(){
   }
   op+=callout(esc(reason||(f?'仅更新已经成功冷启动过 ShackBox 的卡。个人相册和设置不在更新范围。':'将原始 DAT 放入卡内 IC-705 目录。后续升级仍要在电台屏幕上确认。')),reason?'warn':'info');
   op+=`<div class="gap-top">${btn('plan','预检文件与目标卡','checklist','primary full',!!reason,`data-id="${f?'install':'stage'}"`)}</div>`;
- }else op+='<p>支持官方 ZIP、DAT 和 Fusion P2.5 SD 包。选择后可核对文件、地区和写入位置。</p>';
+ }else op+='<p>支持官方 ZIP、DAT 和 Fusion P2.6 SD 包。选择后可核对文件、地区和写入位置。</p>';
  $('operation').innerHTML=op;
  const canToggle=c&&['off','fusion'].includes(c.State);
  const off=c?.State==='off';
- set('switchBoot',`<div class="panelhead"><h2>${icon('switch')}切换 SD 启动</h2>${canToggle?pill(off?'已停用':'已启用',off?'':'good'):pill('仅用于 P2.5')}</div>
+ set('switchBoot',`<div class="panelhead"><h2>${icon('switch')}切换 SD 启动</h2>${canToggle?pill(off?'已停用':'已启用',off?'':'good'):pill('仅用于 P2.6')}</div>
  <p class="gap-bottom">只改名切换 BOOT.BIN 与 FUSBOOT.OFF。原厂启动路径必须仍可用，无法借此更改主机内部固件版本。</p>
  ${btn('plan',off?'检查并重新启用 Fusion':'检查并停用 SD 启动','back','',!canToggle||lock,`data-id="${off?'resume':'stock'}"`)}`);
  set('sdGuide',`<div class="panelhead"><h2>${icon('help')}${f?'开发版更新':'原厂更新'}步骤</h2></div>`+
@@ -653,7 +653,7 @@ function executePlan(p){
  });
 }
 function postFlash(){
- dialog('登记开机结果',callout('只记录电台屏幕上的观察结果。版本请在 SET → Others → Information → Version 核对，P2.5 应用版本在应用页核对。')+
+ dialog('登记开机结果',callout('只记录电台屏幕上的观察结果。版本请在 SET → Others → Information → Version 核对，P2.6 应用版本在应用页核对。')+
   fields('屏幕显示的版本','','observed','maxlength="40"')+
   '<label>开机情况<select id="bootResult"><option>正常启动</option><option>异常，需排查</option><option>无法启动</option></select></label><label>现场记录<textarea rows="3" maxlength="400" id="bootNote"></textarea></label>',
   '保存开机记录',()=>{
@@ -712,7 +712,7 @@ async function action(k,b){
  case 'setmode':setTarget(true);break;
  case 'setfreq':setTarget(false);break;
  case 'p2':consoleDialog();break;
- case 'label':benchAction('label',{Session:radio.Session},'读取 P2.5 卡内标题');break;
+ case 'label':benchAction('label',{Session:radio.Session},'读取 P2.6 卡内标题');break;
  case 'probe':benchAction('probe',{},'检查 DSP 接收状态');break;
  case 'unlink':benchAction('unlink');break;
  case 'start':startDialog();break;
@@ -786,7 +786,7 @@ function fileHook(id,fn){
 fileHook('bundleInput',importBundle);
 fileHook('factoryInput',importFactory);
 fileHook('recordInput',loadRecord);
-fileHook('logInput',f=>task('解析 P2.5 设备日志',async()=>{logData=await api('bench/log-file',{},f);renderLogs();$('logContents').scrollIntoView()}));
+fileHook('logInput',f=>task('解析 P2.6 设备日志',async()=>{logData=await api('bench/log-file',{},f);renderLogs();$('logContents').scrollIntoView()}));
 $('port').onchange=()=>drawRadio();
 $('reportCurrent').onchange=()=>task('载入报告',loadReport);
 $('reportBase').onchange=()=>{comparison=null;drawReports()};
@@ -890,7 +890,7 @@ function screenDialog(){
  const attached=bench?.Run;
  dialog('屏幕比对',`<div id="screensForm">
  <div class="wrap-between"><p class="hint grow">导入同一界面的两张原始截图。可在画面上拖选要检查的区域。</p>
- <div class="actions">${env.Demo?btn('sample-visual','载入演练样例','lab','small'):''}${btn('grab-screen',env.Demo?'抓取演练图':'抓取 P2.5 画面','monitor','small',!radio.P2||radio.Reading.TX)}</div></div>
+ <div class="actions">${env.Demo?btn('sample-visual','载入演练样例','lab','small'):''}${btn('grab-screen',env.Demo?'抓取演练图':'抓取 P2.6 画面','monitor','small',!radio.P2||radio.Reading.TX)}</div></div>
  <div class="screen-grid">${slot(0,'基准画面')+slot(1,'待测画面')}</div>
  <div class="wrap-between"><div class="actions">${btn('promote','待测图设为基准','back','small',true)}${btn('clear-screen','清空画面','clear','small')+btn('all-screen','全屏区域','','small')}</div><span class="hint">左上角为 (0, 0)　·　单位为像素</span></div>
  <div class="screen-settings">${[['起点 X','X',0,479],['起点 Y','Y',0,271],['宽度','Width',480,480],['高度','Height',272,272],['容差 %','Limit',1,100]].map(([n,k,d,m])=>fields(n,d,'vis'+k,'type="number" min="'+(k==='Width'||k==='Height'?1:0)+'" max="'+m+'" step="'+(k==='Limit'?'0.01':'1')+'"')).join('')}
@@ -899,7 +899,7 @@ function screenDialog(){
  ${btn('check-screen','比对画面','checklist','primary',true)}</div>
  <div id="visualResult" aria-live="polite"></div>
  <p class="hint">每个像素任一 RGB 通道相差超过 16 计为变化。比例超出容差时提示复查。报告只存结果和像素校验值，原图可另存。退出或切换环境后清空画面。</p>
- <p class="hint">${env.Demo?'演练图案仅供检查比对流程。':'原厂请打开 SET → Function → Screen Capture [POWER] Switch，短按电源键截图，再从卡内 IC-705 / Capture 导入。抓取只在已确认的 P2.5 诊断口可用。'}</p>
+ <p class="hint">${env.Demo?'演练图案仅供检查比对流程。':'原厂请打开 SET → Function → Screen Capture [POWER] Switch，短按电源键截图，再从卡内 IC-705 / Capture 导入。抓取只在已确认的 P2.6 诊断口可用。'}</p>
  </div>`,'',null,{wide:true});
  $('screensForm').dataset.run=attached?.ID||'';
  for(let i=0;i<2;i++){

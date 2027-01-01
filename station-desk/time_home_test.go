@@ -75,7 +75,7 @@ func TestTimeHome(t *testing.T) {
 	}
 }
 func TestTimeHomeWire(t *testing.T) {
-	// Bit-for-bit lines from a P2.5 warm receiver. Diagnostic voltage is
+	// Bit-for-bit lines from a P2.6 warm receiver. Diagnostic voltage is
 	// absent in a firmware simulator and must stay absent here.
 	raw := `Fusion live: ready=0 src=NA input=0 pack=0 ichg=0 on=1 charging=0 lang=ZH page=OTHER site=GPS dcin=0 usb=1 wake=0408 keep=1
 Fusion time: src=4 gps=1 auto=1 net=0 state=1 last=0 rtt=0 page=0

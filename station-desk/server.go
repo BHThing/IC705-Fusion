@@ -19,7 +19,7 @@ import (
 	"time"
 )
 
-const version = "1.2.6"
+const version = "1.2.7"
 
 //go:embed web/*
 var assets embed.FS
@@ -167,8 +167,8 @@ func (a *station) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method == "GET" {
 		found, ok := map[string]struct{ File, MIME string }{
 			"/":            {"index.html", "text/html; charset=utf-8"},
-			"/aprs":        {"aprs25.html", "text/html; charset=utf-8"},
-			"/map":         {"map25.html", "text/html; charset=utf-8"},
+			"/aprs":        {"aprs26.html", "text/html; charset=utf-8"},
+			"/map":         {"map26.html", "text/html; charset=utf-8"},
 			"/apps.js":     {"apps.js", "text/javascript; charset=utf-8"},
 			"/apps.css":    {"apps.css", "text/css; charset=utf-8"},
 			"/app.js":      {"app.js", "text/javascript; charset=utf-8"},
@@ -187,7 +187,7 @@ func (a *station) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.NotFound(w, r)
 			return
 		}
-		if found.File == "aprs25.html" || found.File == "map25.html" {
+		if found.File == "aprs26.html" || found.File == "map26.html" {
 			// No session token, network or device APIs in the independent
 			// tools. Allow only the embedded script's exact bytes to run.
 			_, tail, ok := bytes.Cut(b, []byte("<script>"))
@@ -199,7 +199,7 @@ func (a *station) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			hash := sha256.Sum256(bytes.ReplaceAll(source, []byte("\r\n"), []byte("\n")))
 			scripts := "'sha256-" + base64.StdEncoding.EncodeToString(hash[:]) + "'"
 			worker := "'none'"
-			if found.File == "map25.html" {
+			if found.File == "map26.html" {
 				worker = "blob:"
 				scripts += " 'wasm-unsafe-eval'"
 			}

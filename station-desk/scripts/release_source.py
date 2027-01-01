@@ -9,7 +9,7 @@ for path in ('go.mod','Go-LICENSE.txt','desktop_windows_amd64.syso','README.zh-C
     files.append(src/path)
 for path in ('winres/*','web/*','reference/*.json','tests/*.py','scripts/*.py','scripts/*.sh'):
     files.extend(f for f in src.glob(path) if f.is_file() and not f.name.startswith('.'))
-prefix='IC705-Station-Desk-Source-v1.2.6/'
+prefix='IC705-Station-Desk-Source-v1.2.7/'
 with ZipFile(dst,'w') as archive:
     checks=[]
     for f in sorted(files):

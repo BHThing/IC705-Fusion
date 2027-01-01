@@ -4,6 +4,7 @@
 #include "FreeRTOS.h"
 #include "p2_tools.h"
 #include "p2_gate.h"
+#include "p2_mail.h"
 #include "p2_charge.h"
 #include "p2.h"
 #include "menu_ui.h"
@@ -32,6 +33,13 @@ int p2_tools_tracking(void) { return active==P_SAT?sat_trk_activity():0; }
 int p2_tools_rx_only(void)
 {
     return __atomic_load_n(&rx_only,__ATOMIC_ACQUIRE) != 0;
+}
+
+/* Other native pages are always RX only. On the APRS page only the
+ * locally authorized packet job has an exception, checked at key-up. */
+int p2_tools_blocks_mail(void)
+{
+    return __atomic_load_n(&rx_only,__ATOMIC_ACQUIRE)==1u;
 }
 
 /* The illustrated sky is optional. Lend space for it after the required
@@ -71,6 +79,7 @@ void p2_tools_open(enum page p, lv_obj_t *root, int bar, const char *arg, void (
         return;                         /* EXIT is still the ordinary menu back */
     }
     active = p;
+    if (p==P_APRS_PLUS) __atomic_store_n(&rx_only,2u,__ATOMIC_RELEASE);
     if (p == P_DC) {
         p2_charge_open(root,back);
     } else if (p == P_WEATHER) {

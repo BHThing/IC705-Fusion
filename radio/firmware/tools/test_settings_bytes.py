@@ -240,9 +240,11 @@ def main():
         sub, block, _ = natural_layout(text, "saved_aprs")
         ok(offsets["packet"] == 1068 and block == 48, "APRS is appended after the P2.4 prefix")
         expected = {"version": 0, "hz": 4, "lat": 8, "lon": 12, "scale": 16, "km": 18,
-                    "rx": 20, "follow": 21, "server": 22, "pad": 23, "user": 24, "rfcall": 36}
+                    "rx": 20, "follow": 21, "server": 22, "alert": 23, "user": 24, "rfcall": 36}
         ok({field: offset for field, offset, _ in sub} == expected,
            "saved_aprs byte positions and no credential or persistent TX permission")
+        ok((("alert", 23, 1) in sub and offsets["packet"] + 23 == 1091),
+           "P2.6 RX Alert takes exactly the byte reserved by P2.5 at 1091")
         offset_set.update(offsets["packet"] + offset for _, offset, _ in sub)
 
     # the struct is a sensible size

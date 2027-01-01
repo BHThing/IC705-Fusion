@@ -4,6 +4,10 @@
 #define LV_CONF_H
 
 #define LV_COLOR_DEPTH              16
+/* The small compiled Fusion menu symbols are lossless RLE/A8 images.
+ * Decode only the image being drawn. Leave LVGL's image cache off. */
+#define LV_BIN_DECODER_RAM_LOAD     1
+#define LV_USE_RLE                  1
 
 /* LVGL's own allocator, string and printf: no C library needed */
 #define LV_USE_STDLIB_MALLOC        LV_STDLIB_BUILTIN

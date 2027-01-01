@@ -1,8 +1,8 @@
-# SETTINGS.BIN byte map for Fusion P2.5 (int17 base)
+# SETTINGS.BIN byte map for Fusion P2.6 (int17 base)
 
 `\IC-705\SETTINGS.BIN` and `SETTINGS.BAK` (`src/rtos/settings.c`): a
 20-byte header (`"IC705SET"`, u16 version, u16 size, u32 count, u32
-CRC-32), then `struct settings` (`src/rtos/settings.h`). Fusion P2.5 writes
+CRC-32), then `struct settings` (`src/rtos/settings.h`). Fusion P2.6 writes
 **version 3**, up to 1116 bytes of data (1136 with the header). The 1536-byte file buffer is
 checked at build time. The job block occupies 972..1035 and Fusion P2.1
 appends an optional 16-byte site at 1036..1051. P2.2 adds the filter
@@ -94,7 +94,8 @@ version 3: files of 864 or more read whole up to their own size, the rest 0.
 | 1072..1075 | Bound FM receive frequency in Hz, validated for this radio. | Fusion P2.5 | 0 |
 | 1076..1083 | Previous map centre in signed microdegrees, latitude then longitude. | Fusion P2.5 | No view |
 | 1084..1087 | Map metres per pixel, radius in km. Both u16. | Fusion P2.5 | Auto / 50 km |
-| 1088..1091 | RF background receive, map follow, server index, reserved. | Fusion P2.5 | 0,1,0,0 |
+| 1088..1090 | RF background receive, map follow, server index. | Fusion P2.5 | 0,1,0 |
+| 1091..1091 | APRS RX Alert. Bits 0 to 2 select 10, 15, 30 seconds, hold, 5 seconds or off (0 to 5). Bit 3 adds RF position alerts. Bits 4 to 7 must be zero. Formerly reserved. | Fusion P2.6 | 0, personal messages for 10 seconds |
 | 1092..1103 | Network call and SSID. | Fusion P2.5 | Empty |
 | 1104..1115 | Manual RF call and SSID override. | Fusion P2.5 | Empty |
 
@@ -266,6 +267,12 @@ plan whatever the byte says.
   same, so going back to int16 keeps its settings (the int17-only ones are
   lost). Builds whose buffer was 512 bytes refuse it (too big) and start
   on their defaults, Transmit OFF.
+
+**Going back from P2.6**. The APRS block keeps its 48 bytes and signature.
+P2.5 reads byte 1091 as padding. P2.6 interprets zero as the default,
+validates that byte on load and never stores ACK, gateway or other TX
+authorization in it. The two calls remain at 1092 and 1104. Message
+history and pending attempts are held in memory only.
 
 **Going back from P2.5**. Keep the complete previous card. Restore its
 program files and both settings copies together if the new build has saved

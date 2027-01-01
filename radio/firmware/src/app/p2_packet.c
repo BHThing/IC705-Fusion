@@ -1,5 +1,5 @@
 /* Bounded TNC2 parsing, no global state. Protocol references in
- * docs/FUSION-APRS.zh.md. RF relay is receive-only (qAO). */
+ * docs/FUSION-APRS.zh.md. Default qAO. Approved two-way sessions use qAR. */
 #include "lib.h"
 #include "p2_packet.h"
 static int digit(char c) { return c>='0' && c<='9'; }
@@ -139,7 +139,7 @@ int ax_parse(const char *s,int n,struct ax_packet *p)
 }
 /* Reject malformed, loop-producing, nested third-party and generic query
  * frames. Deduplication identity omits the digipeater path and trailing spaces. */
-int ax_gate(const char *s,int n,const char *own,char out[AX_LINE+1],uint32_t *id)
+int ax_gate(const char *s,int n,const char *own,char out[AX_LINE+1],uint32_t *id,int mode)
 {
     if (!s || !out || !id || !ax_call(own,1) || n<5 || n>AX_LINE-2) return 0;
     int h=idx(s,n,':'), k=idx(s,h,'>');
@@ -152,14 +152,14 @@ int ax_gate(const char *s,int n,const char *own,char out[AX_LINE+1],uint32_t *id
         if (end>i && s[end-1]=='*') { if (!count) return 0; end--; }
         int m=end-i;
         if (!base(s+i,m,0) || eq(s+i,m,"TCPIP") || eq(s+i,m,"TCPXX") ||
-            eq(s+i,m,"NOGATE") || eq(s+i,m,"RFONLY") || (m==3 && s[i]=='Q' && s[i+1]=='A') ||
+            eq(s+i,m,"NOGATE") || eq(s+i,m,"RFONLY") || eq(s+i,m,"I") || (m==3 && s[i]=='Q' && s[i+1]=='A') ||
             ++count>9 || next==h-1) return 0;
         i=next+1;
     }
     int a=(int)strlen(own);
     if (n+5+a+2>AX_LINE) return 0;
     memcpy(out,s,(unsigned)h);
-    memcpy(out+h,",qAO,",5);
+    memcpy(out+h,mode==2?",qAR,":",qAO,",5);
     memcpy(out+h+5,own,(unsigned)a);
     memcpy(out+h+5+a,s+h,(unsigned)(n-h));
     int len=n+5+a;
@@ -202,6 +202,7 @@ int ax_beacon(char out[AX_LINE+1],const char *user,int32_t lat,int32_t lon,int g
 {
     if (!ax_call(user,1) || !geo(lat,lon)) return 0;
     char a[14],b[14];part(a,lat,1);part(b,lon,0);
-    if (!gate) return format(out,AX_LINE+1,"%s>APRS,TCPIP*:!%s/%s-Fusion P2.5\r\n",user,a,b);
-    return format(out,AX_LINE+1,"%s>APRS,TCPIP*:!%sR%s&Fusion P2.5 RX iGate\r\n",user,a,b);
+    if (!gate) return format(out,AX_LINE+1,"%s>APRS,TCPIP*:!%s/%s-Fusion P2.6\r\n",user,a,b);
+    if (gate==2) return format(out,AX_LINE+1,"%s>APRS,TCPIP*:!%sT%s&Fusion P2.6 TX iGate\r\n",user,a,b);
+    return format(out,AX_LINE+1,"%s>APRS,TCPIP*:!%sR%s&Fusion P2.6 RX iGate\r\n",user,a,b);
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""P2.5 panel and map acceptance. In-memory FAT, LVGL, real Rust O7M.
+"""P2.6 panel and map acceptance. In-memory FAT, LVGL, real Rust O7M.
 Synthetic frames and APRS-IS peer, no live socket, hardware or RF output.
 """
 from pathlib import Path
@@ -65,7 +65,7 @@ def check(base,output):
                 rows=[]
                 for l in log.splitlines():
                     if l.startswith('P25 '):rows.append(dict(re.findall(r"(\w+)=(\S+)",l)))
-                    if l.startswith('P25MAP '):rows[-1].update(re.findall(r"(\w+)=(\S+)",l))
+                    if l.startswith(('P25MAP ','P26 ')):rows[-1].update(re.findall(r"(\w+)=(\S+)",l))
                     if l.startswith('Fusion boot='):
                         rows[-1]['hz']=l.split('TX=0 ')[1].split(' ')[0]
                 assert len(rows)==len(expected),(tag,rows)
@@ -113,7 +113,7 @@ def check(base,output):
                 *PASS,'p25wifi 3',(355,119),ASK,'wait 940','_retry','?','p25wifi 1',(172,246),ASK,
                 'wait 920','_verified','?'],[dict(phase=7,**{'pass':0}),dict(phase=8),dict(phase=6)])
 
-            run('network',[*LOGIN,*PASS,(330,178),'_nearby',ASK,'?',(327,118),ASK,'wait 870','_waiting','?',
+            run('network',[*LOGIN,*PASS,(330,178),'_nearby',ASK,'?',(327,118),ASK,'wait 870','_network-waiting','?',
                 'p25wifi 1','wait 850',(117,189),'_igate-confirm',ASK,'_igate','?',
                 'p25rx RF W8SRC>APRS:>TEST','wait 600','p25rx RF W8SRC>APRS,WIDE1-1*:>TEST',
                 'p25rx RF W8BAD>APRS,NOGATE:>TEST','wait 1310','?',(302,247),'_services',
@@ -130,12 +130,60 @@ def check(base,output):
             run('message',[*BIND,(119,112),ASK,(153,248),*SAMPLE,'_messages',(116,64),'_letter',(299,241),
                 '_reply',(108,51),*typing('BI1QSO-7'),(271,152),*typing('TEST 01'),'_draft',(305,241),
                 '_msg-confirm','?',NO,'!EXIT','!EXIT',(302,21),'_new','?'],[dict(viewid='ask',textlen=7),dict(page='APRS',manual=1,viewid='compose')])
+            identify=[*BIND,(159,241),(308,247),(97,58),*typing('BI1QSO-7')]
+            allow=['p26bench 1',*identify,(342,62),ASK]
+            exit_home=['!EXIT','!EXIT','!EXIT','!EXIT','wait 920']
+            letter='p25rx RF W8TEST-9>APRS::BI1QSO-7 :MEET ON THE HILL AT 1200 UTC{X4'
+            remote='p25rx IS K8NET>APRS,TCPIP*,qAC,T2TEST::W8TEST-9 :HELLO{Ab123'
+            ack=['p26receipt ack','wait 910']
+            draft=[(284,22),(197,95),*typing('W8TEST-9'),(238,146)]
+            send=[*typing('TEST 01'),(295,244),ASK,'wait 850']
+            run('alert',[*identify,'_msgtools','?',letter,'wait 850','_deferred','?',*exit_home,
+                 '_incoming','?','wait 10300','_arrow','?',letter,'wait 1210','?',(431,37),'_reopen','?',
+                 '!EXIT','?',(429,38),(80,222),'_alert-detail','?',(185,245),'_unread','?',
+                 (116,61),'?',(292,245),'_reply-alert','?'],[
+                 dict(viewid='msgtools',ack=0),dict(unread=1,popup=0),dict(page='none',popup=1,unread=1,arrow=11),
+                 dict(popup=0,unread=1,arrow=11),dict(popup=0,dupmsg=1,local=1,unread=1),dict(popup=1),
+                 dict(popup=0,unread=1),dict(viewid='detail',unread=0),dict(viewid='messages',unread=1),
+                 dict(viewid='detail',unread=0),dict(viewid='compose',box=0)])
+            run('settings26',[*identify,(174,20),'_alert-options','?',(86,92),(96,196),'_alert-pos','?',
+                 '!EXIT',*exit_home,SAMPLE[0],'wait 890','_position-pop','?',letter,'wait 1200','?',
+                 '!EXIT','wait 1600','_incoming-two','?',(302,220),'_position-reopen','?',
+                 (186,220),'wait 540','_position-map','?'],[
+                 dict(viewid='alerts',alert=0),dict(alert=12),dict(loc=1,popup=2),dict(unread=1,popup=2),
+                 dict(popup=1,unread=1),dict(popup=2),dict(page='MAP',focus='BG1XYZ-9')])
+            run('alert-off',[*identify,(174,20),(392,143),'_no-pop','?','!EXIT',*exit_home,
+                SAMPLE[0],letter,'wait 1900','_quiet','?',(423,39),'?',(183,225),'_direct-reply','?'],[
+                dict(alert=5),dict(popup=0,unread=1),dict(popup=1),dict(viewid='compose',unread=0,box=0)])
+            run('ack',[*allow,(370,125),'_retry-off','?',(371,123),(112,124),'_ack-confirm',ASK,
+                '_auto-ack','?',letter,'wait 1000','_ack-sent','?',letter,'wait 1020','?',
+                (299,17),'_personal','?',(401,23),'_box-empty','?',*draft,'_keyboard',*send,
+                '_waiting','?','p26receipt wrong','wait 820','?',*ack,'_delivered','?',
+                '!EXIT','_outbox','?',(114,59),(294,243),'_resend','?',(290,245),ASK,'wait 5250',
+                'p26receipt rej','wait 830','_rejected','?'],[
+                dict(retry=0),dict(ack=1,retry=1),dict(acks=1),dict(acks=1,dupmsg=1),
+                dict(viewid='messages',unread=1),dict(viewid='outbox',box=0),dict(viewid='receipt',tries=1,mstate=1),
+                dict(mstate=1),dict(mstate=2,waiting=0),dict(viewid='outbox',box=1),dict(viewid='compose',textlen=7),
+                dict(box=2,mstate=3,waiting=0)])
+            retry=run('retry26',[*allow,(397,16),*draft,*send,'?','wait 30400','_retrying','?',
+                (286,244),'_cancel-dialog',ASK,'_cancelled','?',*ack,'?'],[
+                dict(mstate=1,tries=1),dict(mstate=1,tries=2),dict(mstate=5,waiting=0),dict(mstate=5)])
+            assert retry[0]['id']==retry[1]['id']!='-'
+            run('gate26',[*allow,(176,240),(110,50),*typing('BI1QSO-7'),*PASS,'p25wifi 1',(332,112),ASK,
+                'wait 1300','?',(98,182),(389,166),'_gate-two-confirm',ASK,'_gate-two','?',
+                'p25rx RF W8TEST-9>APRS:>SEEN','wait 910',remote,'wait 1200','?',
+                remote,'p25rx IS K5FAR>APRS,qAC,T2::W7FAR-12 :FAR{1','wait 900',(292,242),
+                '_downlink','?',(430,18),(92,183),(245,163),ASK,'_gate-one','?',
+                (89,170),(53,161),ASK,'_gate-off','?'],[dict(phase=6),dict(relay=2),
+                dict(down=1,up=1),dict(down=1,mfilt=2),dict(relay=1),dict(relay=0)])
+            run('locked26',[*identify,(342,62),ASK,(111,121),ASK,'_ack-locked','?',(380,18),*draft,*send,'_mail-locked','?'],
+                [dict(ack=0,box=0),dict(viewid='compose',box=0)])
             run('gps',['!MENU',(263,245),(153,175),'_gps',(346,35),'_gps-aprs','?'],[dict(page='APRS',viewid='setup')])
             run('original',['!QUICK','_nonfm','!EXIT','?'],[dict(page='none',hz=14074000)],channel='14074000 USB')
     summary=dict(cases=len(total),frames=sum(t['frames'] for t in total),checks=sum(t['checks'] for t in total),
                  tests=total)
     (output/'p25-results.json').write_text(json.dumps(summary,indent=2)+'\n')
-    print('Fusion P2.5 panel:',summary['cases'],'cases,',summary['frames'],'frames,',summary['checks'],'values, no RF')
+    print('Fusion P2.6 panel:',summary['cases'],'cases,',summary['frames'],'frames,',summary['checks'],'values, no RF')
 if __name__=='__main__':
     ap=argparse.ArgumentParser()
     ap.add_argument('sd',type=Path);ap.add_argument('out',type=Path)

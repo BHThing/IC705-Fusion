@@ -3,6 +3,10 @@ const $=s=>document.getElementById(s), lcd=$('lcd'), T=(cn,en)=>zh?cn:en;
 const esc=s=>String(s).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const clamp=(v,l,h)=>Math.max(l,Math.min(v,h)),pad=(v,n=2)=>String(v).padStart(n,'0');
 const icons={
+ alert:'M6 9a6 6 0 0 1 12 0v5l2 3H4l2-3V9 M10 20q2 2 4 0',
+ delivery:'M2 5h20v14H2z M2 6l10 7L22 6 M15 15l2 2 3-3',
+ duplex:'M3 8h17l-5-5M21 16H4l5 5',
+ alerts:'M3 6h6m4 0h8M3 18h10m4 0h4M11 4a2 2 0 1 1-0.1 0M15 16a2 2 0 1 1-.1 0',
  map:'M3 5l6-3 6 3 6-3v17l-6 3-6-3-6 3z M9 2v17 M15 5v17',
  rx:'M4 20h16 M12 20V10 M7 20l5-10 5 10 M9 6a4 4 0 0 0 0 6 M15 6a4 4 0 0 1 0 6 M5 3a9 9 0 0 0 0 12 M19 3a9 9 0 0 1 0 12',
  gate:'M7 17a5 5 0 0 1-1-10 7 7 0 0 1 13 3 4 4 0 0 1-1 8 M12 21V10 M8 14l4-4 4 4',
@@ -13,7 +17,7 @@ const icons={
 };
 function icon(key,w=24){return `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[key]}"/></svg>`}
 let zh=true,s={},toastTimer,connectionTimer,touch=null,holdTimer,holdBlock=0,angles={multi:0,dial:0};
-const ids=['home','menu','quick','gps','setup','rx','stations','map','detail','messages','compose','beacon','legacy','gate','services','ask','wlan','func1','func2'];
+const ids=['home','menu','quick','gps','setup','rx','stations','map','detail','messages','compose','beacon','legacy','gate','services','ask','wlan','func1','func2','outbox','receipt','msgtools','alerts'];
 const hosts=['rotate.aprs2.net','asia.aprs2.net','euro.aprs2.net','noam.aprs2.net'];
 const sample=[
  ['JA1SIM','position',-110,49,'/[','Hiking','IS'],
@@ -26,13 +30,14 @@ const sample=[
  ['BG1ABC-7','igate',70,-59,'/&','RX IGATE'],
  ['JA2MAP-5','weather',-160,-32,'/_','Wind 4 m/s','IS']
 ];
+/* MAIL26 */
 function blank(){
  clearTimeout(connectionTimer);clearTimeout(holdTimer);clearTimeout(toastTimer);
  s={page:'home',trail:[],lang:zh,mode:'FM',hz:144640000,bound:0,rx:false,manual:false,net:'ok',position:'gps',busy:false,sd:true,
   rf:[],is:[],rfCount:0,isCount:0,seq:0,gated:0,drops:0,posts:0,slot:0,server:0,pass:false,user:'',rfcall:'',radius:50,relay:false,near:false,period:0,interval:10,
   phase:'off',online:false,source:0,sel:0,sort:0,filter:0,raw:false,detail:null,keyboard:null,dest:'',body:'',ask:'',now:0,postAt:-100000,next:0,
   x:0,y:0,mpp:60,follow:true,expanded:false,selected:'',help:false,op:'',last:{},flash:'',baseTime:Date.now(),retryAt:0,altX:0};
- touch=null;angles.multi=angles.dial=0;updateKnobs();
+ newMail();touch=null;angles.multi=angles.dial=0;updateKnobs();
 }
 function watch(){return s.rx&&s.bound===s.hz&&s.mode==='FM'}
 function verified(){return s.phase==='ok'}
@@ -44,7 +49,7 @@ function frequency(hz){return hz?Math.floor(hz/1e6)+'.'+pad(Math.floor(hz/1000)%
 function state(){return ({off:T('未连接','Offline'),wait:T('等待 WLAN','Waiting for Wi-Fi'),tcp:T('连接中','Connecting'),login:T('正在登录','Signing in'),ok:T('已验证','Verified'),read:T('只读','Read only'),denied:T('验证失败','Login failed'),retry:T('等待重连','Reconnecting')})[s.phase]}
 function rfstate(){return !s.bound?T('未绑定','Unbound'):!s.rx?T('关闭','Off'):watch()?T('接收中','Receiving'):T('已暂停','Paused')}
 function toggle(b){return b?T('开','On'):T('关','Off')}
-function tab(key){return ({func1:'FUNCTION · 1',func2:'FUNCTION · 2',home:T('FM 待机','Standby'),quick:T('快捷菜单','Quick menu'),setup:T('APRS 设置','APRS Settings'),rx:T('接收记录','APRS RX List'),stations:T('APRS 台站','Stations'),messages:T('短消息','Messages'),map:T('APRS 地图','APRS Map'),gate:'iGate / APRS-IS',services:T('网络服务','APRS-IS'),detail:T('报文详情','Packet details'),compose:T('射频短消息','RF message'),beacon:T('射频信标','RF beacon'),legacy:T('APRS 面板','APRS panel'),ask:T('操作确认','Confirm'),gps:'GPS',menu:'MENU',wlan:'WLAN'})[key]||key}
+function tab(key){return ({func1:'FUNCTION · 1',func2:'FUNCTION · 2',home:T('FM 待机','Standby'),quick:T('快捷菜单','Quick menu'),setup:T('APRS 设置','APRS Settings'),rx:T('接收记录','APRS RX List'),stations:T('APRS 台站','Stations'),messages:T('收件箱','Inbox'),msgtools:T('消息工具','Message tools'),outbox:T('发件箱','Outbox'),receipt:T('发件详情','Delivery'),alerts:T('APRS 弹窗','RX Alert'),map:T('APRS 地图','APRS Map'),gate:'iGate / APRS-IS',services:T('网络服务','APRS-IS'),detail:T('报文详情','Packet details'),compose:T('射频短消息','RF message'),beacon:T('射频信标','RF beacon'),legacy:T('APRS 面板','APRS panel'),ask:T('操作确认','Confirm'),gps:'GPS',menu:'MENU',wlan:'WLAN'})[key]||key}
 function note(message,ms=2000){
  clearTimeout(toastTimer); $('toast')?.remove();const el=document.createElement('div');el.id='toast';el.className='lcd-toast';el.textContent=message;
  lcd.append(el);toastTimer=setTimeout(()=>el.remove(),ms);
@@ -72,19 +77,32 @@ function packet(row,add=true){
     else{s.last[record.raw]=tick();s.gated++}
   }
  }else s.isCount++;
+ ingest(record,add);return record;
 }
 function preset(mode){
  blank();s.op=mode;
  if(mode==='none'){draw();return}
  s.rx=true;s.bound=s.hz;s.user='BI1QSO-7';s.rfcall='BI1QSO-7';
- if(mode==='gate'){s.page='gate'}
+ if(mode==='alert'){
+   packet(sample[2],false);s.lastLetter=['W8TEST-9','message',null,null,'MSG','MEET ON THE HILL AT 1200 UTC{X4','RF',s.rfcall];s.serial=4;
+   packet(s.lastLetter);service(tick())
+ }else if(mode==='duplex'){
+   s.online=true;s.phase='ok';s.pass='ok';s.manual=true;s.relay=1;s.page='gate';
+   packet(['W8TEST-9','position',-85,-49,'/>','Mobile station'],false);s.gateMode=2;ask('relay');return
+ }else if(mode==='delivery'){
+   s.manual=true;s.dest='W8TEST-9';s.body='TEST 01';s.page='messages';outgoing();return
+ }else if(mode==='alerts'){s.page='alerts'}
+ else if(mode==='gate'){s.page='gate'}
  else{
-  [0,1,2,3,4,5].forEach(i=>packet(sample[i],false));s.page=mode==='message'?'messages':mode;s.mpp=30;
+  [0,1,2,3,4,5].forEach(i=>packet(sample[i],false));s.page=mode==='message'?'messages':mode;if(mode==='message')s.source=3;s.mpp=30;
  }
  draw();
 }
 function show(to,clear=false){
  if(!ids.includes(to))return;
+ if(s.pop&&to!=='home')dismiss();
+ if(to==='messages'&&s.letters.length)s.source=3;
+ if((to==='rx'||to==='stations')&&s.source===3)s.source=0;
  if(clear)s.trail=[];
  if(to===s.page&&!clear)return;
  const existing=s.trail.findLastIndex?s.trail.findLastIndex(x=>x[0]===to):s.trail.map(x=>x[0]).lastIndexOf(to);
@@ -96,6 +114,7 @@ function show(to,clear=false){
  draw()
 }
 function back(){
+ if(s.pop){dismiss();draw();return}
  if(s.keyboard){s.keyboard=null;draw();return}
  if(s.page==='map'&&(s.help||s.expanded)){s.help?s.help=false:s.expanded=false;draw();return}
  if(s.page==='quick'){show('home',true);return}
@@ -109,15 +128,15 @@ const bar=(...k)=>[...k,['exit',T('返回','Back')]].map(([op,n],i)=>btn(5+i*119
 const tile=(i,id,t,val,on=false)=>btn(5+i%2*238,39+Math.floor(i/2)*59,232,55,id,`<small class="${on?'cyan':'lite'}">${esc(t)}</small><b>${esc(val)}</b>`,'tile'+(on?' ac':''));
 const topBand=()=>box(0,0,480,37,'','top');
 function head(){
- return topBand()+title(11,3,179,28,tab(s.page),18,'section')+btn(193,2,90,34,'go:rx',T('记录','RX List'))+
+ return topBand()+(s.page==='setup'?title(10,4,82,28,T('设置','Setup'),18,'section')+btn(92,2,96,34,'go:alerts',T('弹窗','RX Alert')):title(11,3,179,28,tab(s.page),18,'section'))+btn(193,2,90,34,'go:rx',T('记录','RX List'))+
   (s.page==='setup'?btn(288,2,91,34,'go:gate','iGate'):btn(288,2,91,34,'go:setup',T('设置','Setup')))+btn(384,2,91,34,'go:map',T('地图','Map'),'ac')
 }
 function home(){
- let activity=verified()&&watch()&&s.relay?'IG':hasIS()?'IS':s.rx?'AP':'';
+ let activity=verified()&&watch()&&s.relay?(s.relay===2?'2W':'IG'):hasIS()?'IS':s.rx?'AP':'';
  let pic=`<img draggable="false" alt="" class="homebase" src="${ASSETS.home[zh?'zh':'en']}">`;
  if(s.hz!==144640000)pic+=box(74,58,309,50,frequency(s.hz),'',44,'background:#0b0f14;font-weight:600;letter-spacing:-.7px');
  if(activity)pic+=box(167,0,28,21,activity,watch()?'green':'lite',12);
- return pic;
+ return pic+badge()+(s.pop?popup():'');
 }
 function quickList(){return [
  ['rx',T('APRS 接收记录','APRS RX List')],['stations',T('APRS 台站','APRS Stations')],['map',T('APRS 地图','APRS Map')],['gate','iGate / APRS-IS'],
@@ -133,7 +152,7 @@ function hereName(){return ({gps:'GPS',fixed:T('固定坐标','Fixed'),none:T('�
 function setup(){return head()+
  tile(0,'bind',T('绑定当前 FM 并接收','Bind current FM + RX'),frequency(s.hz)+' FM')+
  tile(1,'rxen',T('后台接收','Background RX'),rfstate()+'  '+frequency(s.bound),watch())+
- tile(2,'manual',T('QUICK 射频权限','QUICK radio access'),s.manual?T('接收和手动发射','RX + manual TX'):T('仅接收','RX only'),s.manual)+
+ tile(2,'manual',T('QUICK 射频权限','QUICK radio access'),s.manual?T('接收和发射','RX + TX'):T('仅接收','RX only'),s.manual)+
  tile(3,'go:gps',T('本机位置','My position'),hereName(),!!loc())+
  tile(4,'go:legacy',T('原 APRS 面板','APRS panel'),T('雷达 / 定时信标','Radar / Timer'))+
  tile(5,'go:gate','iGate / APRS-IS',state(),hasIS())+
@@ -142,7 +161,7 @@ function setup(){return head()+
 
 function rows(){
  let a=(s.source===0?s.rf:s.source===1?s.is:[...s.rf,...s.is].sort((a,b)=>b.seq-a.seq)).slice();
- if(s.page==='messages')a=a.filter(p=>p.kind==='message');
+ if(s.page==='messages')a=s.source===3?s.letters.slice():a.filter(p=>p.kind==='message'&&!p.duplicate&&!p.control);
  if(s.page==='stations'){
   a=a.filter((p,i)=>a.findIndex(v=>v.call===p.call)===i);
   if(s.filter)a=a.filter(p=>[true,p.d!=null,p.kind==='weather',p.kind==='object'][s.filter]);
@@ -154,24 +173,26 @@ function rows(){
 function typeName(p){return ({position:T('位置','Pos'),object:T('物件','Obj'),message:T('消息','Msg'),weather:T('气象','WX'),igate:'iGate'})[p.kind]}
 function list(){
  const a=rows();s.sel=clamp(s.sel,0,Math.max(a.length-1,0));const k=Math.floor(s.sel/4);
- let t=topBand()+title(10,3,136,28,tab(s.page),18,'section')+btn(150,2,94,34,'source',['RF','APRS-IS','RF + IS'][s.source],'ac');
+ const msg=s.page==='messages';
+ let t=topBand()+title(10,3,msg?99:136,28,tab(s.page),18,'section')+btn(150,2,94,34,'source',['RF','APRS-IS','RF + IS',T('本台','Mine')][s.source],'ac');
+ if(msg&&inboxCount())t+=box(111,5,28,26,inboxCount(),'unread',16,'border-radius:11px');
  if(s.page==='stations')t+=btn(249,2,109,34,'sort',T(['最近收到','按呼号','按距离'],['Last heard','Callsign','Distance'])[s.sort])+btn(363,2,112,34,'filter',T(['全部','有距离','气象','物件'],['All','In range','Weather','Objects'])[s.filter]);
- else t+=(s.page==='rx'?btn(249,2,109,34,'go:stations',T('台站','Stations')):btn(249,2,109,34,'new',T('新建','New')))+btn(363,2,112,34,'go:gate','iGate');
+ else t+=(s.page==='rx'?btn(249,2,109,34,'go:stations',T('台站','Stations')):btn(249,2,109,34,'new',T('新建','New')))+(msg?btn(363,2,112,34,'go:outbox',T('发件箱','Outbox'),'ac'):btn(363,2,112,34,'go:gate','iGate'));
  if(!a.length)t+=title(18,73,453,30,T('暂无符合条件的 APRS 报文','No matching APRS packets yet'),18)+title(18,108,447,32,'RF   '+rfstate()+'      APRS-IS   '+state(),16,'cyan')+btn(16,157,200,43,'go:setup',tab('setup'),'ac')+btn(222,157,186,43,'go:gate','iGate / APRS-IS');
  a.slice(4*k,4*k+4).forEach((p,i)=>{
- const b=box(6,5,40,34,esc(p.symbol),'tag',16)+title(54,0,145,22,p.call,18,'section')+title(54,21,145,21,p.kind==='message'?p.to:dist(p),14,'lite')+
+ const b=box(6,5,40,34,esc(p.symbol),'tag',16)+(p.unread?box(37,2,10,10,'','',0,'background:#ffc258;border-radius:7px'):'')+title(54,0,145,22,p.call,18,p.unread?'warm section':'section')+title(54,21,145,21,p.kind==='message'?p.to:dist(p),14,'lite')+
  title(202,0,153,22,p.source+'   '+typeName(p),14,p.source==='RF'?'green':'cyan')+title(202,21,153,21,p.comment,14,'lite')+
  title(365,0,100,22,p.when,16)+title(365,21,100,21,p.date,14,'lite');
  t+=btn(5,39+46*i,470,44,'row:'+(4*k+i),b,'row'+(s.sel===4*k+i?' ac':'')+(p.source==='IS'?' net':''));
  });
- return t+btn(5,225,65,42,'prev','▲')+box(76,225,118,42,(k+1)+' / '+Math.max(1,Math.ceil(a.length/4))+'   UTC','',16)+btn(199,225,63,42,'next','▼')+btn(267,225,105,42,'go:setup',T('设置','Setup'))+btn(377,225,98,42,'exit',T('返回','Back'),'ac')
+ return t+btn(5,225,65,42,'prev','▲')+box(76,225,118,42,(k+1)+' / '+Math.max(1,Math.ceil(a.length/4))+'   UTC','',16)+btn(199,225,63,42,'next','▼')+btn(267,225,105,42,msg?'go:msgtools':'go:setup',msg?T('消息工具','Tools'):T('设置','Setup'))+btn(377,225,98,42,'exit',T('返回','Back'),'ac')
 }
 function detail(){
  const p=s.detail,net=p.source==='IS';
  let v=topBand()+title(12,1,178,34,p.call,22,'section')+title(205,2,265,30,p.date+'  '+p.when+' UTC',16,'lite')+title(12,40,456,24,(net?'APRS-IS':'RF   '+frequency(p.hz))+'    '+typeName(p)+'  '+p.symbol,16,net?'cyan':'green');
  if(!s.raw)v+=title(12,70,451,25,p.x!=null?coords(p.x,p.y):'→  '+p.to,18)+title(12,100,457,24,p.x!=null?T('距离 / 方位','Range / Bearing')+'  '+dist(p)+'  '+p.to:'',16,'cyan');
  v+=box(12,s.raw?73:137,454,s.raw?142:77,esc(s.raw?p.raw:p.comment),'radio-card',s.raw?14:16);
- return v+bar(['raw',s.raw?T('详情','Details'):T('原始报文','Raw')],['locate',T('地图','Map')],[net?'go:gate':'reply',net?'iGate':T('回复','Reply')])
+ return v+bar(['raw',s.raw?T('详情','Details'):T('原始报文','Raw')],p.mine?['unread',T('标为未读','Unread')]:['locate',T('地图','Map')],[net?'go:gate':p.control?'go:outbox':'reply',net?'iGate':p.control?T('发件箱','Outbox'):T('回复','Reply')])
 }
 function gate(){
  const link=s.page==='gate';
@@ -182,11 +203,11 @@ function gate(){
  tile(1,'edit:pass',T('验证码 · 仅本次','Passcode · RAM only'),s.pass?T('已设置','Set'):T('空白为只读','Blank = read only'))+
  tile(2,'server',T('服务器 · TCP 14580','Server · TCP 14580'),hosts[s.server])+
  tile(3,'connect',s.online?T('点按断开','Tap to disconnect'):T('点按连接','Tap to connect'),state(),s.online)+
- tile(4,'relay',T('射频转网络 · 单向','RF to APRS-IS only'),!s.relay?T('关闭','Off'):watch()?T('转发中','On'):T('频点暂停','Off channel'),s.relay)+
+ tile(4,'relay',T('iGate 转发模式','iGate mode'),!s.relay?toggle(false):!watch()?T('频点暂停','Off channel'):s.relay===2?T('双向  RF ↔ IS','Two-way  RF ↔ IS'):T('单向  RF → IS','One-way  RF → IS'),s.relay)+
  tile(5,'near',T('订阅附近台站','Nearby stations'),toggle(s.near)+'  '+s.radius+' km',s.near)+
  bar(['go:wlan','WLAN'],['retry',T('重连','Retry')],['go:services',T('网络服务','Services')]);
- return topRow+title(10,39,460,24,state()+'   RF '+s.rfCount+'   IS '+s.isCount+'   '+T('转发','Gated')+' '+s.gated,16,'cyan')+
- title(10,65,461,24,T('过滤','Filtered')+' '+s.drops+'   '+T('丢弃','Lost')+' 0   '+T('发布','Posts')+' '+s.posts+'   RF '+rfstate(),14,'lite')+
+ return topRow+title(10,39,460,24,state()+'   RF '+s.rfCount+'   IS '+s.isCount+'   '+T('上行','Up')+' '+s.gated+'   '+T('下行','Down')+' '+s.down,16,'cyan')+
+ title(10,65,461,24,T('过滤','Filtered')+' '+s.drops+' / '+s.filtered+'   '+T('丢弃','Lost')+' '+s.loss+'   '+T('发布','Posts')+' '+s.posts+'   ACK '+s.ackCount,14,'lite')+
  tile(2,'edit:radius',T('订阅半径 · 1 至 500 km','Radius · 1 to 500 km'),s.radius+' km',s.near)+
  tile(3,'post',T('网络位置 · 公开','Public IS position'),T('发布一次','Post once'))+
  tile(4,'auto',T('定时发布本机位置','Periodic IS position'),s.period?s.period+' min':toggle(0),!!s.period)+
@@ -199,25 +220,30 @@ function compose(){
  title(244,43,227,25,frequency(s.bound)+' FM  '+rfstate(),16,'cyan')+(b?
  title(10,84,457,26,validPos()?coords(...loc()):T('需要 GPS 或固定坐标','GPS or selected fixed site needed'),18)+btn(9,129,225,47,'go:gps',T('本机位置','My position'))+btn(240,129,231,47,'go:legacy',T('雷达 / 定时信标','Radar / Timer')):
  title(10,83,100,35,T('收件人','To'),16,'lite')+btn(113,76,357,47,'edit:dest',s.dest||T('呼号及 SSID','Call and SSID'))+
- title(10,140,100,33,T('正文','Text'),16,'lite')+btn(113,132,357,47,'edit:body',s.body||T('输入最多 24 个字符','Up to 24 characters')))+
- title(10,184,460,26,!s.manual?T('仅接收。可到设置开启手动发射','RX only. Enable manual TX in Setup'):T('单次发送，不会自动重发','Single send. No automatic retries'),14,'warm')+
+ title(10,140,100,33,s.body.length+' / 67',16,'lite')+btn(113,132,357,47,'edit:body',s.body?esc(s.body.length>24?s.body.slice(0,21)+'...':s.body):T('输入正文','Message text')))+
+ title(10,184,460,26,!s.manual?T('仅接收。可到设置开启收发','RX only. Enable RX + TX in Setup'):b?T('仅发送一次信标','One beacon only'):s.retry?T('等待 ACK，每 30 秒重发，共最多 5 次','ACK wait 30 s, up to 5 attempts'):T('仅发送一次，等待 ACK','One attempt, then wait for ACK'),14,'warm')+
  bar(['go:setup',T('设置','Setup')],['go:messages',T('消息','Messages')],['send',T('发送','Send')])
 }
 function askUI(){
  const a={
  connect:[T('连接 APRS-IS','Connect to APRS-IS'),s.user+'  ·  '+hosts[s.server],T('明文 TCP。只在可信网络使用','Plain TCP. Use a trusted network')],
  near:[T('订阅附近台站','Nearby stations'),T('服务器将收到本机位置和半径','The server receives your location and radius'),T('仅用于订阅。无定位时暂停','Subscription only. Pauses without a fix')],
- relay:[T('开启单向 iGate','Enable one-way iGate'),T('将接收的合规 RF 报文转到公开网络','Eligible RF traffic will go to public APRS-IS'),T('网络报文不会转成射频发射','No Internet traffic will be retransmitted on RF')],
- manual:[T('允许 QUICK 手动发射','Allow manual RF via QUICK'),T('仅本次开机有效。仍需确认每次发射','For this boot. Confirm each transmission'),T('全局发射开关和保护继续生效','Master TX and all interlocks still apply')],
- send:[T('确认单次射频发射','Confirm one RF transmission'),s.rfcall+'   '+frequency(s.hz)+' FM   →   '+(s.dest||'APRS'),s.dest?s.body:T('公开发送当前位置','Transmit current position publicly')],
+ relay:[T('iGate 转发模式','iGate mode'),[T('停止射频与网络间的转发','Stop relaying in both directions'),T('只把收到的合规 RF 报文转到公开网络','Forward eligible RF packets to APRS-IS'),T('网络定向消息将经电台自动发射','Internet messages will transmit on RF')][s.gateMode],s.gateMode===2?T('仅限 30 分钟内直接听到的台站','Only stations heard directly in 30 min'):T('不从网络自动发射','No Internet traffic on RF')],
+ manual:[T('允许 QUICK 收发','Allow QUICK RX and TX'),T('仅本次开机。回执和双向网关另行开启','Session only. ACK and two-way need consent'),T('全局发射开关和保护继续生效','Master TX and all interlocks still apply')],
+ ackMode:[T('自动回复 ACK','Automatic ACK'),T('对本台收到的带号短消息自动发回执','Auto TX a receipt for numbered RF messages'),T('只在绑定频率有效。请确认允许发射','Bound FM only. Check TX permission')],
+ withdraw:[T('取消待发消息','Cancel message'),T('取消后不再重发，保留发件记录','Stop retries and keep the outbox entry'),T('已发出的报文无法撤回','Sent packets cannot be recalled')],
+ clearSent:[T('清除已结束的消息','Clear finished messages'),T('保留正在等待发送或回执的消息','Active entries will be kept'),T('清除后无法恢复','Cleared records cannot be restored')],
+ send:[s.dest?T('发送射频短消息','Send RF message'):T('确认单次射频发射','Confirm one RF transmission'),s.rfcall+'   '+frequency(s.hz)+' FM   →   '+(s.dest||'APRS'),s.dest?s.body:T('公开发送当前位置','Transmit current position publicly')],
  post:[T('公开发布本机位置','Publish my location'),T('通过 APRS-IS 发布一次','Send once to public APRS-IS'),T('仅通过网络。位置可被他人长期保存','Internet only. Others may retain this position')],
  auto:[T('公开发布本机位置','Publish my location'),s.interval?T('每 '+s.interval+' 分钟发布一次，持续到断开','Every '+s.interval+' min until disconnected'):T('关闭定时发布','Stop periodic position posts'),T('仅通过网络。位置可被他人长期保存','Internet only. Others may retain this position')]
  }[s.ask];
- return title(16,7,449,35,a[0],22,'cyan section')+box(13,51,454,2,'','',0,'background:#30455c')+title(16,69,451,34,a[1])+title(16,110,451,34,a[2],16,'warm')+
+ return title(16,7,449,35,a[0],22,'cyan section')+box(13,51,454,2,'','',0,'background:#30455c')+title(16,69,451,34,a[1])+(s.ask==='send'&&s.dest?box(16,106,448,88,esc(a[2]),'wrap26 warm',16):title(16,110,451,34,a[2],16,'warm'))+
+ (s.ask==='relay'?[0,1,2].map(i=>btn(12+i*155,146,148,42,'gateMode:'+i,[T('关闭','Off'),T('单向','One-way'),T('双向','Two-way')][i],s.gateMode===i?'ac':'')).join(''):'')+
  (s.ask==='auto'?[0,10,30,60].map((k,i)=>btn(12+i*116,149,109,40,'minutes:'+k,k?k+' min':T('关闭','Off'),k===s.interval?'ac':'')).join(''):'')+
  btn(12,199,223,56,'exit',T('取消','Cancel'))+btn(243,199,225,56,'accept',T('确认','Confirm'),'ac')
 }
 function keyboard(){
+ if(s.keyboard.id==='body')return box(0,0,480,272,messagePad(s.keyboard),'',0,'background:#080f19');
  let q=s.keyboard,sec=q.id==='pass',num=sec||q.id==='radius',s1=sec?'*'.repeat(q.v.length):q.v;
  let v=title(12,4,163,26,({user:'APRS-IS CALL',pass:'APRS-IS PASS',rfcall:'APRS RF CALL',dest:'APRS TO',body:'APRS TEXT',radius:'1 - 500 km'})[q.id],16,'cyan')+
  box(171,5,289,23,esc(s1)+'_','inp',16);
@@ -300,17 +326,23 @@ function simple(){
 }
 function render(){
  lcd.dataset.page=s.page;
- const fn=({home,quick,gate,services:gate,setup,rx:list,messages:list,stations:list,map:mapView,detail,beacon:compose,compose,ask:askUI})[s.page]||simple;
- lcd.innerHTML=fn()+(s.keyboard?keyboard():'');
+ const fn=({alerts:alertPage,msgtools:mailTools,outbox,receipt,home,quick,gate,services:gate,setup,rx:list,messages:list,stations:list,map:mapView,detail,beacon:compose,compose,ask:askUI})[s.page]||simple;
+ lcd.innerHTML=s.keyboard?.id==='body'?keyboard():fn()+(s.keyboard?keyboard():'');
 }
 function text(id,v){$(id).textContent=v}
 function knobsInfo(){
+ if(s.pop)return T('点详情查看原始报文，按 EXIT 暂时收起。主页橙色 ▶ 可重开来信，绿色 ▶ 可查看最近的位置。','Details opens the packet. EXIT leaves a message unread. Reopen with ▶ above the VFO.')
+ if(s.page==='ask'&&s.ask==='relay')return T('点单向或双向后确认。试试「定向下行」和「非本地下行」，到网络服务查看统计。','Choose a direction and confirm. Try IS to local and IS to distant, then open Services for counters.')
+ if(s.page==='receipt'||s.page==='outbox')return T('用下方快进 30 秒观察同编号重发，或注入 ACK 和 REJ。未确认时可以取消。','Skip 30 s to see the same ID retry. Inject an ACK or REJ, or cancel while pending.')
+ if(s.page==='alerts')return T('选显示时间，返回主页后点新来信。只关闭弹窗会保留未读标记。','Choose a duration and return home. Inject New mail. Dismissing it leaves the unread mark.')
+ if(s.page==='msgtools')return T('先选接收和发射，再单独确认自动回执。仅接收时可查看来信和设置弹窗。','Enable RX + TX, then confirm Automatic ACK separately. Alerts and the inbox work in RX only.')
  if(s.keyboard)return s.keyboard.id==='pass'?T('仅在模拟键盘输入 12345 演示验证成功，留空为只读。请勿输入真实验证码。','Use 12345 on the simulated keypad or leave it blank for read-only access. Never enter real credentials.'):T('用屏幕键盘输入，确认保存到本页临时状态。EXIT 取消。','Use the on-screen keys. ENT saves in memory only. EXIT cancels.');
  if(s.page==='func1'||s.page==='func2')return T('点第 2 页可直达 APRS 设置和 iGate。本预览只模拟这两个入口。','Select page 2 for APRS or iGate. Only these shortcuts are active here.');
  if(s.page==='quick')return T('点按条目，或用 MULTI 和主旋钮选择，按 MULTI 进入。上下箭头翻页。','Tap a row or turn either knob and press MULTI. The arrows turn pages.');
  if(s.page==='map')return T('单指拖动平移。主旋钮缩放，MULTI 选台。长按右侧定位键半秒展开方向键，轻点定位恢复跟随。','Drag to pan. MAIN zooms. MULTI selects stations. Hold the crosshair for 0.5 s for arrows. Tap it to follow.');
+ if(s.page==='home'&&(s.letters.length||s.lastPosition))return T('点 VFO 上方的 ▶ 查看未读或位置。用新来信、重复来信和本地位置包测试。','Tap ▶ above VFO for messages or position. Try New mail, Duplicate and Local RF.');
  if(s.page==='home')return T('按 QUICK 打开快捷菜单。首次使用点「APRS 接收记录 → APRS 设置 → 绑定当前 FM 并接收」，再注入样例。','Press QUICK. Open APRS RX List → APRS Settings → Bind current FM + RX, then inject samples.');
- if(s.page==='gate'||s.page==='services')return T('演示呼号 BI1QSO-7。点验证码输入 12345，连接后再开启射频转网络。服务页可模拟公开位置发布。','Use BI1QSO-7 and demo passcode 12345. Connect before enabling RF to APRS-IS. Services simulates position posts.');
+ if(s.page==='gate'||s.page==='services')return T('用模拟码 12345 登录。双向需相同的射频呼号和网络呼号，再启用收发。注入本地位置包后试定向下行。','Use demo code 12345. Two-way needs RX + TX and matching calls. Try Local RF, then IS to local.');
  if(['rx','stations','detail'].includes(s.page))return T('点 RF 切换到 APRS-IS 或合并查看。点有位置的报文，再点地图。台站页可排序和筛选。','Tap RF to change sources. Open a position report and tap Map. Stations offers sorting and filters.');
  if(s.page==='ask')return T('确认只会改变本预览的状态。按 EXIT 可以取消。','Confirmation changes this preview only. Press EXIT to cancel.');
  if(s.page==='setup')return T('绑定使用当前 FM 频率。仅接收是默认值，手动发射权限只在本次开机有效。','Binding uses the current FM frequency. RX only is the default. Manual TX expires on restart.');
@@ -321,27 +353,31 @@ function selectField(id,label,opts,value){
  return `<label>${label}<select data-option="${id}" aria-label="${esc(label)}">${opts.map(([key,v])=>`<option value="${key}" ${String(key)===String(value)?'selected':''}>${esc(v)}</option>`).join('')}</select></label>`;
 }
 function controls(){
- text('ctitle',tab(s.page));text('tip',knobsInfo());text('rf',s.rfCount);text('is',s.isCount);text('up',s.gated);text('drop',s.drops);
+ summary26();text('ctitle',s.pop?(s.pop.p.x==null?T('APRS 来信','APRS Message'):T('APRS 位置','APRS Position')):tab(s.page));text('tip',knobsInfo());text('rf',s.rfCount);text('is',s.isCount);text('up',s.gated);text('drop',s.drops);
  text('tag',state());document.querySelector('.blip').style.background=hasIS()?'#26a671':s.online?'#e79c28':'#93a7aa';
  $('inputs').innerHTML=selectField('net',T('模拟网络','Network'),[['ok',T('正常','Normal')],['down',T('WLAN 断开','Wi-Fi off')],['reject',T('验证失败','Denied')],['fail',T('服务器超时','Timeout')]],s.net)+
  selectField('position',T('位置来源','Location'),[['gps',T('GPS 定位','GPS')],['fixed',T('固定坐标','Fixed site')],['saved',T('保存点 · 仅查看','Saved · view only')],['none',T('无定位','No fix')]],s.position)+
  selectField('air',T('FM 信道','FM channel'),[['a','144.640 MHz'],['b','144.800 MHz'],['busy',T('144.640 忙','144.640 busy')],...([144640000,144800000].includes(s.hz)?[]:[['current',(s.hz/1e6).toFixed(3)+' MHz']])],s.busy?'busy':s.hz===144640000?'a':s.hz===144800000?'b':'current')+
- selectField('sd',T('离线底图','Local map'),[['yes',T('示例 O7M','Sample O7M')],['no',T('未安装','Missing')]],s.sd?'yes':'no');
- document.querySelectorAll('#launchers button').forEach(b=>b.classList.toggle('active',b.dataset.op==='preset:'+({map:'map',gate:'gate',services:'gate',rx:'rx',stations:'rx',detail:'rx',compose:'message',beacon:'message',messages:'message'})[s.page]));
+ selectField('sd',T('离线底图','Local map'),[['yes',T('示例 O7M','Sample O7M')],['no',T('未安装','Missing')]],s.sd?'yes':'no')+
+ selectField('master',T('模拟发射保护','Simulated TX'),[['yes',T('允许演示','Allow demo')],['no',T('锁定','Locked')]],s.master?'yes':'no');
+ let key=({map:'map',gate:s.op==='duplex'?'duplex':'gate',services:s.op==='duplex'?'duplex':'gate',rx:'rx',stations:'rx',detail:'rx',compose:'message',beacon:'message',messages:'message',alerts:'alerts',home:s.letters.length?'alert':'',receipt:'delivery',outbox:'delivery',msgtools:'message'})[s.page];
+ if(s.page==='ask'&&s.ask==='relay')key='duplex';
+ document.querySelectorAll('#launchers button').forEach(b=>b.classList.toggle('active',b.dataset.op==='preset:'+key));
  $('dial').querySelector('[role=slider]').setAttribute('aria-valuetext',s.page==='map'?s.mpp+' m/px':frequency(s.hz));
 }
 function chrome(){
+ mailActions();
  document.documentElement.lang=zh?'zh-CN':'en';
  text('lang',zh?'EN':'中文');text('reset',T('重置到待机','Reset radio'));
- text('heading',T('APRS 与离线地图','APRS and offline maps'));
- text('subtitle',T('从 QUICK 进入收包记录、台站与 iGate。点击旋钮旁的 ± 或使用鼠标滚轮。','Use QUICK for packets, stations and iGate. Turn the knobs with a mouse wheel or tap ±.'));
+ text('heading',T('APRS 来信与双向网关','APRS messages and two-way iGate'));
+ text('subtitle',T('点主页小箭头重看来信，或从 QUICK 进入收件箱。旋钮支持拖动和鼠标滚轮。','Tap ▶ to reopen a packet or press QUICK for the inbox. Drag or scroll either knob.'));
  text('demo',T('离线模拟 · 无发射','OFFLINE · NO RF'));
  text('demos',T('载入演示场景','Load a demo'));text('input',T('模拟输入','Simulation'));
- $('launchers').innerHTML=[['rx',T('接收与台站','RX list')],['map',T('地图操作','Map')],['gate','iGate'],['message',T('短消息','Messages')]].map(([k,v])=>`<button data-op="preset:${k}">${icon(k)}${v}</button>`).join('');
- text('feed',T('注入样例报文','Inject packets'));text('fast',T('快进 10 分钟','Skip 10 min'));text('upload',T('转发','Gated'));text('dropped',T('过滤','Filtered'));
+ $('launchers').innerHTML=[['alert',T('来信弹窗','New mail')],['delivery',T('回执与重发','Retry / ACK')],['duplex',T('双向网关','Two-way')],['alerts',T('弹窗设置','RX Alert')],['message',T('收发件箱','Messages')],['gate',T('网关连接','Login')],['rx',T('接收与台站','RX list')],['map',T('离线地图','Map')]].map(([k,v])=>`<button data-op="preset:${k}">${icon(k)}${v}</button>`).join('');
+ text('feed',T('注入样例报文','Inject packets'));text('fast',T('快进 10 分钟','Skip 10 min'));text('upload',T('上行','Up'));text('dropped',T('过滤','Filtered'));
  text('foot',T('所有呼号、报文和地图均为演示数据。切换场景会重载样例。页面不联网，不写卡，不控制电台。','All calls, packets and streets are synthetic. Demos reload the sample state. No network, SD writes or radio access.'));
  text('notes',T('预览范围与操作说明','Scope and controls'));
- text('details',T('重置到待机后，按 QUICK 从关闭状态开始。点主旋钮或用方向键调整列表，按 MULTI 进入，ESC 返回。绿色台标来自 RF，浅蓝色来自网络，黄色为 iGate 符号。模拟网络只验证演示数字 12345，真实电台需要合法呼号对应的 APRS-IS 验证码。网络服务的快进仅用于演示定时发布。真实电台的发射开关、台架保护与通信质量不能在本页验证。预览只覆盖本次更新，旧菜单仅保留相关入口。','Reset starts in FM standby with monitoring off. Use QUICK, arrow keys, Enter and Escape. Mint indicates RF, blue the network, amber an iGate symbol. The fake server accepts 12345 only. Real radios need their own APRS-IS passcode. Time skip is for periodic position posts. Only the new functions and related legacy shortcuts are simulated. No RF, hardware or network validation.'));
+ text('details',T('重置到待机后，按 QUICK 从关闭状态开始。点主旋钮或用方向键调整列表，按 MULTI 进入，ESC 返回。绿色台标来自 RF，浅蓝色来自网络，黄色为 iGate 符号。模拟网络只验证演示数字 12345，真实电台需要合法呼号对应的 APRS-IS 验证码。快进会推进回执、重发和位置发布。演练区的模拟发射保护仅用于测试成功和拒绝场景。真实电台的发射开关、台架保护与通信质量不能在本页验证。预览只覆盖本次更新，旧菜单仅保留相关入口。','Reset starts in FM standby with monitoring off. Use QUICK, arrow keys, Enter and Escape. Mint indicates RF, blue the network, amber an iGate symbol. The fake server accepts 12345 only. Real radios need their own APRS-IS passcode. Skipping time advances delivery and position timers. Simulated TX tests permission responses only. Only the new functions and related legacy shortcuts are simulated. No RF, hardware or network validation.'));
 }
 function draw(){render();controls()}
 function updateKnobs(){for(const k of ['multi','dial'])document.querySelector('#'+k+' .black').style.transform='rotate('+angles[k]+'deg)'}
@@ -349,6 +385,9 @@ function zoom(v){s.mpp=clamp(v>0?Math.floor(s.mpp/2):s.mpp*2,1,30720);render()}
 function pan(dx,dy){s.x=clamp(s.x+dx*s.mpp/30,-50000,50000);s.y=clamp(s.y+dy*s.mpp/30,-50000,50000);s.follow=false;s.selected='';render()}
 function turn(id,n){
  angles[id]+=n*(id==='dial'?22:32);updateKnobs();if(s.keyboard)return;
+ if(s.pop)dismiss();
+ if(s.page==='outbox'){s.sel=clamp(s.sel+n,0,Math.max(0,s.outbox.length-1));render();return}
+ if(s.page==='ask'&&s.ask==='relay'){s.gateMode=clamp(s.gateMode+n,0,2);render();return}
  if(s.page==='map'){
    if(s.help)return;
    if(id==='dial')zoom(n);
@@ -361,16 +400,18 @@ function turn(id,n){
  }else if(['quick','rx','messages','stations'].includes(s.page)){
    s.sel=clamp(s.sel+n,0,Math.max((s.page==='quick'?quickList():rows()).length-1,0));render()
  }else if(s.page==='home'){
-   s.hz=clamp(s.hz+n*5000,144000000,148000000);s.busy=false;draw()
+   s.hz=clamp(s.hz+n*5000,144000000,148000000);s.busy=false;if(!watch())stopRF();draw()
  }
 }
 function disconnect(clear=true){
- clearTimeout(connectionTimer);s.phase='off';s.relay=s.online=false;s.period=0;
+ clearTimeout(connectionTimer);s.queue=s.queue.filter(q=>q.kind!=='down');s.phase='off';s.relay=s.online=false;s.period=0;
  if(clear){s.pass=s.near=false}
 }
 function connect(recover=false){
  clearTimeout(connectionTimer);
- if(!recover){s.relay=false;s.period=0}
+ s.queue=s.queue.filter(q=>q.kind!=='down');
+ if(!recover){s.relay=0;s.period=0}
+ else if(s.relay===2)s.relay=1;
  s.online=true;
  const setPhase=p=>{s.phase=p;draw()};
  if(s.net==='down')return setPhase('wait');
@@ -391,6 +432,8 @@ function change(id,v){
  if(id==='net'){s.net=v;if(s.online)connect(true)}
  if(id==='air'&&v!=='current'){s.hz=v==='b'?144800000:144640000;s.busy=v==='busy'}
  if(id==='sd')s.sd=v==='yes';
+ if(id==='master')s.master=v==='yes';
+ if(!watch()||!s.master)stopRF();
  if(id==='position'){s.position=v;if(s.follow&&loc())[s.x,s.y]=loc()}
  draw()
 }
@@ -404,7 +447,7 @@ function inject(){
 }
 function minutesList(n){const k=[0,10,30,60];s.interval=k[clamp(k.indexOf(s.interval)+n,0,3)];render()}
 function fast(){
- s.now+=600;
+ jump(600);
  if(s.phase==='retry')connect(true);
  if(s.period&&verified()&&validPos()&&tick()>=s.next){s.posts++;s.postAt=tick();s.next=tick()+60*s.period}
  s.altX=(s.altX+16)%55;
@@ -423,7 +466,9 @@ function enter(){
   s.radius=Number(v);
  }else{
   if(id!=='body'&&!validCall(v)&&!(id==='rfcall'&&!v)){draw();return note(T('请输入有效呼号和 SSID','Enter a valid call and SSID'))}
-  if(id==='user')disconnect();s[id]=v;
+  if(id==='user')disconnect();
+  if(id==='rfcall'&&s.rfcall!==v)stopRF();
+  s[id]=v;
  }
  draw()
 }
@@ -437,7 +482,7 @@ function rfOK(){
  if(s.busy){note(T('信道忙','Channel busy'));return false}
  if(!s.rfcall){note(T('请先设置本机射频呼号','Set the RF call first'));return false}
  if(s.page==='beacon')return positionOK();
- if(!s.dest||s.dest===s.rfcall||!s.body.trim()){note(T('请检查对方呼号和正文','Check recipient and text'));return false}
+ if(!s.dest||s.dest===s.rfcall||!s.body.trim()||/^(ack|rej|\?|PARM\.|UNIT\.|EQNS\.|BITS\.)/.test(s.body)){note(T('请检查对方呼号和正文','Check recipient and text'));return false}
  return true
 }
 function accept(){
@@ -445,11 +490,20 @@ function accept(){
  switch(a){
   case 'connect':connect();return;
   case 'near':s.near=true;break;
-  case 'relay':if(verify()&&requireRX())s.relay=true;else return;break;
+  case 'relay':
+   if(s.gateMode&&(!verify()||!requireRX()))return;
+   if(s.gateMode===2&&!mailReady(true))return;
+   s.relay=s.gateMode;if(s.relay!==2)s.queue=s.queue.filter(q=>q.kind!=='down');break;
+  case 'ackMode':if(!mailReady())return;s.autoAck=true;break;
+  case 'clearSent':s.outbox=s.outbox.filter(awaiting);s.sel=0;break;
+  case 'withdraw':if(awaiting(s.row))s.row.state='cancel';break;
   case 'manual':if(requireRX())s.manual=true;else return;break;
   case 'auto':if(s.interval&&(!verify()||!positionOK()))return;s.period=s.interval;s.next=tick()+s.period*60;break;
   case 'post':if(!verify()||!positionOK())return;if(tick()-s.postAt<60)return note(T('位置发布间隔至少 60 秒','Wait 60 s between position posts'));s.postAt=tick();s.posts++;break;
-  case 'send':if(rfOK()){show('legacy',true);note(T('模拟发射保护 · 发射关闭','Simulated interlock · TX off'))}return
+  case 'send':
+    if(!rfOK())return;
+    if(s.page==='compose'){if(mailReady())outgoing();return}
+    show('legacy',true);note(T('模拟发射保护 · 发射关闭','Simulated interlock · TX off'));return
  }
  draw()
 }
@@ -463,17 +517,22 @@ function act(cmd){
  if(op==='feed')return inject();
  if(op==='fast')return fast();
  if(op==='exit')return back();
+ if(op==='jump'||op==='stim')return actionMail(op,v);
+ if(s.pop){if(op==='alert')return actionAlert(v);dismiss()}
  if(s.keyboard){
-  const q=s.keyboard,limit=q.id==='pass'?5:q.id==='radius'?3:q.id==='body'?24:9;
+  const q=s.keyboard,limit=q.id==='pass'?5:q.id==='radius'?3:q.id==='body'?67:9;
+  if(op==='case')q.lower=!q.lower;
   if(op==='ent')return enter();
   if(op==='del')q.v=q.v.slice(0,-1);
   if(q.v.length<limit){if(op==='space'&&q.id==='body')q.v+=' ';if(op==='input'&&(!(q.id==='pass'||q.id==='radius')||/\d/.test(v)))q.v+=v}
   render();return
  }
+ if(actionMail(op,v))return;
  switch(op){
  case 'multi':case 'dial':return turn(op,Number(v));
  case 'push':if(s.page==='quick')return act('quickitem:'+quickList()[s.sel][0]);
    if(s.page==='map')return act('help');
+   if(s.page==='outbox'&&s.outbox.length)return act('sent:'+s.sel);
    if(['rx','messages','stations'].includes(s.page)&&rows().length)return act('row:'+s.sel);return;
  case 'go':show(v);return;
  case 'quickitem':if(v==='old')return act('old');show(v,true);return;
@@ -483,14 +542,15 @@ function act(cmd){
  case 'funcpage':show('func'+v,true);return;
  case 'menu':show(s.page==='menu'?'home':'menu',true);return;
  case 'next':case 'prev':{
+  if(s.page==='outbox')return turn('multi',op==='next'?1:-1);
   let n=s.page==='quick'?quickList().length:rows().length;
   s.sel=Math.min(Math.max(0,Math.floor(s.sel/4)+(op==='next'?1:-1)),Math.max(0,Math.ceil(n/4)-1))*4;break}
- case 'bind':s.bound=s.hz;s.rx=true;s.relay=s.manual=false;break;
- case 'rxen':if(!s.bound)return requireRX();s.rx=!s.rx;s.relay=s.manual=false;break;
- case 'source':s.source=(s.source+1)%3;s.sel=0;break;
+ case 'bind':stopRF();if(s.bound!==s.hz){s.heard={};s.lastPosition=null}s.bound=s.hz;s.rx=true;s.relay=s.manual=false;break;
+ case 'rxen':if(!s.bound)return requireRX();stopRF();s.rx=!s.rx;s.relay=s.manual=false;break;
+ case 'source':s.source=(s.source+1)%(s.page==='messages'?4:3);s.sel=0;break;
  case 'sort':s.sort=(s.sort+1)%3;s.sel=0;break;
  case 'filter':s.filter=(s.filter+1)%4;s.sel=0;break;
- case 'row':s.sel=Number(v);s.detail=rows()[s.sel];if(s.detail)return show('detail');return;
+ case 'row':s.sel=Number(v);s.detail=rows()[s.sel];if(s.detail){s.detail.unread=s.detail.pending=false;return show('detail')}return;
  case 'raw':s.raw=!s.raw;break;
  case 'locate':if(s.detail.x!=null){s.follow=false;s.x=s.detail.x;s.y=s.detail.y;s.selected=s.detail.call}show('map');return;
  case 'pick':s.selected=v;break;
@@ -502,12 +562,12 @@ function act(cmd){
  case 'server':disconnect();s.server=(s.server+1)%4;break;
  case 'connect':case 'retry':if(op==='connect'&&s.online){disconnect();break}
    if(!validCall(s.user))return note(T('请设置有效呼号和 SSID','Set a valid call and SSID'));return ask('connect');
- case 'relay':if(s.relay){s.relay=false;break}if(verify()&&requireRX())ask(op);return;
+ case 'relay':if(s.relay||verify()){s.gateMode=s.relay||1;ask(op)}return;
  case 'near':if(s.near){s.near=false;break}return ask(op);
  case 'minutes':if(s.page==='ask'&&s.ask==='auto')s.interval=Number(v);break;
  case 'auto':if(s.period||verify()){s.interval=s.period||10;ask(op)}return;
  case 'post':if(verify())ask(op);return;
- case 'manual':if(s.manual){s.manual=false;break}return ask(op);
+ case 'manual':if(s.manual){stopRF();s.manual=false;break}return ask(op);
  case 'forget':disconnect();break;
  case 'accept':return accept();
  case 'new':case 'reply':s.dest=op==='reply'&&s.detail?.source==='RF'?s.detail.call:'';s.body='';return show('compose');
@@ -566,11 +626,11 @@ document.addEventListener('keydown',e=>{
  if(e.target.matches('select,summary')||e.ctrlKey||e.altKey||e.metaKey)return;
  const k=e.key;if(k==='Escape'){e.preventDefault();act('exit');return}
  if(s.keyboard){
-  if(k==='Enter')act('ent');else if(k==='Backspace')act('del');else if(k===' ')act('space');else if(/^[a-zA-Z0-9\/-]$/.test(k))act('input:'+k.toUpperCase());else return;
+  if(k==='Enter')act('ent');else if(k==='Backspace')act('del');else if(k===' ')act('space');else if(s.keyboard.id==='body'&&/^[a-zA-Z0-9.,?\/-]$/.test(k))act('input:'+k);else if(/^[a-zA-Z0-9\/-]$/.test(k))act('input:'+k.toUpperCase());else return;
   e.preventDefault();return;
  }
  if(k==='Enter'&&e.target.matches('button'))return;
  const alias={ArrowDown:'multi:1',ArrowUp:'multi:-1',ArrowLeft:'dial:-1',ArrowRight:'dial:1','+':'dial:1','-':'dial:-1',q:'quick',Q:'quick',Enter:'push'};
  if(alias[k]){e.preventDefault();act(alias[k])}
 });
-chrome();preset('map');
+chrome();preset('alert');setInterval(clock26,180);

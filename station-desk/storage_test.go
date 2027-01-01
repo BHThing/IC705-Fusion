@@ -148,7 +148,7 @@ func TestFusionInstallRestore(t *testing.T) {
 	if sc().State != "fusion" {
 		t.Fatal("resume")
 	}
-	updated, e := pkg.edit(EditRequest{pkg.View.ID, Metadata{"P2.5-LAB", "", ""}, map[string]string{appDir + "SSTV.BIN": "1.0"}})
+	updated, e := pkg.edit(EditRequest{pkg.View.ID, Metadata{"P2.6-LAB", "", ""}, map[string]string{appDir + "SSTV.BIN": "1.0"}})
 	must(t, e)
 	r2 := perform(t, s, v, updated, "install", "")
 	if r2.Changes != 2 || inspectVolume(v, updated).Matched != 48 {
@@ -159,7 +159,7 @@ func TestFusionInstallRestore(t *testing.T) {
 	}
 	perform(t, s, v, nil, "restore", r2.BackupID)
 	if sc().Matched != 48 {
-		t.Fatal("restore previous P2.5")
+		t.Fatal("restore previous P2.6")
 	}
 	perform(t, s, v, nil, "restore", r.BackupID)
 	card := sc()

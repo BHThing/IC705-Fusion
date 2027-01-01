@@ -90,6 +90,7 @@
 #include "splash.h"
 #include "p2_tools.h"
 #include "p2_gate.h"
+#include "p2_mail.h"
 extern const char *wx_panel_tab(void);
 #include "p2_place_ui.h"
 #include "p2_coord.h"
@@ -707,6 +708,18 @@ int sim_command(char *line)
     if (same_text(argv[0],"p25wifi") && argc==2) {
         p2_gate_sim_peer(atoi(argv[1]));return 0;
     }
+    if (same_text(argv[0],"p26bench") && argc==2) {
+        extern void p26_test_bench(int);
+        p26_test_bench(atoi(argv[1]));return 0;
+    }
+    if (same_text(argv[0],"p26receipt") && argc==2) {
+        struct mail_row row;
+        char s[120];
+        if (!p2_mail_row(0,0,&row)) return -1;
+        snprintf(s,sizeof s,"%s>APRS::%-9s:%s%s",same_text(argv[1],"wrong")?"N0BAD":row.to,
+                 row.own,same_text(argv[1],"rej")?"rej":"ack",row.id);
+        p2_gate_rf(s,(int)strlen(s));return 0;
+    }
     if (same_text(argv[0],"p25state")) {
         extern void p25_map_state(void);
         extern const char *p25_aprs_view(int *text);
@@ -716,6 +729,16 @@ int sim_command(char *line)
         p2_gate_read(&v);
         printf("P25 page=%s viewid=%s textlen=%d bind=%u rx=%d watch=%d manual=%d rf=%u is=%u phase=%d relay=%d nearby=%d pass=%d posts=%u up=%u dup=%u auto=%d km=%u\n",
             menu_ui_page(),view,nch,v.cfg.hz,v.cfg.rx,v.watch,v.manual,v.rf,v.net,v.phase,v.relay,v.near,v.pass,v.posted,v.relayed,v.discard,v.minutes,v.cfg.km);
+        extern int p26_popup(void),p26_badge(void);
+        struct mail_view m;
+        struct mail_row row={0};
+        p2_mail_view(&m);
+        int n=0;
+        while (n<MAIL_ROWS && p2_mail_row(n,0,&row)) n++;
+        if (n) p2_mail_row(0,0,&row);
+        printf("P26 box=%d mstate=%d tries=%d retry=%d ack=%d acks=%u down=%u mfilt=%u dupmsg=%u waiting=%d popup=%d arrow=%d unread=%u local=%u pend=%u alert=%u loc=%u id=%s\n",
+            n,n?row.state:-1,row.tries,m.retry,m.ack,m.acks,m.down,m.filter,m.duplicate,m.waiting,
+            p26_popup(),p26_badge(),v.unread,v.local,v.pend,v.cfg.alert,v.location,n?row.id:"-");
         p25_map_state();
         return 0;
     }

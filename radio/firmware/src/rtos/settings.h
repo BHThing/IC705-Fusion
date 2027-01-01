@@ -28,7 +28,7 @@ struct saved_aprs {
     uint32_t version,hz;
     int32_t lat,lon;
     uint16_t scale,km;
-    uint8_t rx,follow,server,pad;
+    uint8_t rx,follow,server,alert;     /* P2.6 RX Alert, zero = messages, 10 s */
     char user[12],rfcall[12];          /* APRS-IS login and optional manual RF identity */
 };
 struct settings {

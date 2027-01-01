@@ -3744,12 +3744,26 @@ def main():
     ok(all(x in body(axui,"ready") for x in ("!g->manual","!g->watch","radio.squelch_open",
        "radio_tx_freq(","radio_rx_hz(","RADIO_FM","radio_want_hz","radio_tx.on")),
        "QUICK checks permission, FM binding, busy, pending tune and actual TX frequency")
-    for path in ("app/p2_gate.c","app/p2_packet.c","wifi/fusion_igate.c","app/p2_map.c"):
+    for path in ("app/p2_gate.c","app/p2_letter.c","app/p2_mail.c","app/p2_packet.c","wifi/fusion_igate.c","app/p2_map.c"):
         source=strip_comments((root/path).read_text())
         ok(not re.search(r"\b(aprs_tx_\w+|gen_tx_\w+|radio_tx_ask|radio_request|sbx_aprs_send_\w+|p2_aprs_handoff)\s*\(|\bradio_want_tx\s*=",source),
            path+" cannot initiate a radio transmission or retune")
     ok("!h.detail.net" in body(axui,"handle") and "!net && f->version" in
        body(strip_comments((root/"app/p2_gate.c").read_text()),"record"), "No IS to RF reply prefill or feedback loop")
+    lane=strip_comments((root/"app/p2_lane.c").read_text())
+    arm=body(lane,"p2_mail_arm")
+    mp=body(lane,"p2_mail_poll")
+    ok("gen_tx_arm(GEN_TX_APRS)" in arm and "gen_tx_locked(GEN_TX_DIGI)" in arm
+       and all(x in arm for x in ("g.manual","g.watch","g.cfg.user","radio.squelch_open","gen_tx_check("))
+       and lane.count("gen_tx_arm(")==1,"Message arm requires operator, channel and bench checks")
+    ok("gen_tx_arm(" not in mp and "mail_live(" in mp and "mail_pick(" in mp and
+       "gen_tx_start(&mail_mode,job.hz,RADIO_FM)" in mp and ".src=TXG_SRC_DIGI" in lane
+       and "radio.squelch_open" in mp and "gen_tx_locked(GEN_TX_DIGI)" in mp and
+       all(x not in lane for x in ("radio_tx_ask(","radio_request(","gen_tx_unlock(","radio_want_tx =")),
+       "APRS mailbox must use the guarded packet channel and never enable or retune")
+    ok("sbx_aprs_send_info(" in body(lane,"load_info") and lane.count("sbx_aprs_send_info(")==1
+       and "sbx_aprs_send_info(" not in mp and "GEN_TX_DONE && loaded" in mp,
+       "Count only completed FREQ frames and never queue from GUI or network")
     # (the timed beacon, Bruce 2026-12-18: aprs_timer.h; its own mode,
     #  lock and source; started only by the TIMER key's minutes typed)
     tsend = body(asx, "timer_send")
@@ -3816,9 +3830,9 @@ def main():
             ok(not re.search(r"\baprs_tx_quick\(",s2),rel+" cannot request APRS QUICK RF output")
         if rel not in ("app/aprs_tx.c", "app/aprs_ui.c") and "sim" not in p.parts:
             ok(not re.search(r"\baprs_tx_beacon\(", s2), "%s sends an APRS beacon (the APRS page's BEACON only)" % rel)
-        if rel not in ("app/aprs_tx.c", "app/pkt_link.c", "app/aprs_digi.c") and "sim" not in p.parts:
+        if rel not in ("app/aprs_tx.c", "app/pkt_link.c", "app/aprs_digi.c", "app/p2_lane.c") and "sim" not in p.parts:
             ok(not re.search(r"\bsbx_aprs_(tx_\w+|send_\w+|set_call|set_path|set_deviation|set_txdelay)\(", s2),
-               "%s runs or loads APRS's modulator (aprs_tx.c, pkt_link.c, aprs_digi.c only)" % rel)
+               "%s runs or loads APRS's modulator (aprs_tx.c, pkt_link.c, aprs_digi.c and p2_lane.c only)" % rel)
         if rel != "app/pkt_link.c" and "sim" not in p.parts:
             ok(not re.search(r"\bsbx_ax25_(set_call|listen|connect|send|tick)\(|\bsbx_axsw_\w+\(|\bsbx_bbs_(enable|poll)\(", s2),
                "%s runs the AX.25 link (pkt_link.c only)" % rel)

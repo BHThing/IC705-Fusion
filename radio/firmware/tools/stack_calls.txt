@@ -200,7 +200,10 @@ fd_net_poll: %io &fd_net_poll
 fd_net_start: %io
 fd_net.c:keep_last: %io
 fd_net.c:send_cb: %io
-~5fdnet4wire: ~8fdnet_if
+# crates/shackbox-ffi/src/fdnet_if.rs do_receive passes its send
+# closure to wire::handle. The enclosing function is not a callback.
+# Match the closure and its vtable shim (Rust v0 name, suffix 0).
+~5fdnet4wire: ~8fdnet_if10do_receive0
 ~8fdnet_if: fd_net.c:send_cb
 scan_ui.c:start: menu_ui.c:close_all              # scan_ui_build's done
 scan.c:advance: radio_mode_ok

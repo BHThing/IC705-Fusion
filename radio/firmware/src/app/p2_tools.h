@@ -20,6 +20,9 @@ void p2_tools_card(void);
 
 void p2_aprs_open(lv_obj_t *root,const char *arg,void (*back)(void));
 void p2_aprs_tick(void);
+void p2_alert_create(lv_obj_t *screen);
+int p2_alert_input(const struct input_event *e);
+void p2_alert_update(int idle);
 void p2_aprs_handoff(void);
 void p2_aprs_closed(void);
 int p2_aprs_input(const struct input_event *e);
