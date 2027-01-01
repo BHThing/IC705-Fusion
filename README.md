@@ -2,7 +2,7 @@
 
 **[固件转换与预览网站](https://bhthing.github.io/IC705-Fusion/)**　·　[电台交互体验](https://bhthing.github.io/IC705-Fusion/IC705-Fusion-P2.6-APRS.html)　·　[地图制作](https://bhthing.github.io/IC705-Fusion/IC705-Fusion-P2.6-Map.html)　·　[写卡校验](https://bhthing.github.io/IC705-Fusion/IC705-P2-Check.html)　·　[English](README.en.md)
 
-**P2.6 开发版** · **Station Desk 1.2.7** · [版本记录](manuals/HISTORY.zh.md) · [全部发行包](https://github.com/BHThing/IC705-Fusion/releases)
+**P2.6 开发版** · **Station Desk 1.2.7** · [版本记录](manuals/HISTORY.zh.md) · [发布复核](manuals/PUBLICATION.zh.md) · [全部发行包](https://github.com/BHThing/IC705-Fusion/releases)
 
 IC-705 Fusion 是基于 ShackBox 和 Open705 开发的非官方中英双语 SD 卡固件，支持 APRS 消息与双向 iGate、离线地图、28 种 SSTV 制式、FT8/FT4、卫星跟踪及天气与传播查询。项目提供固件源码、Windows 安装与测试工具、离线转换工具和交互式界面预览。仅限非商业用途，适用于已具备兼容 SD 启动环境的 IC-705。
 

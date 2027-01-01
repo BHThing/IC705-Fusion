@@ -36,3 +36,16 @@ The converter verifies an exact known ZIP before reading entries. It can extract
 ## 构建网页工具包
 
 在项目根目录执行 `python3 tools/build_web.py dist/web`。输出目录应为新目录。生成的 `-Web.zip` 含相对链接、八个 HTML 页面与全部许可，可整体离线使用。`-Converter.html` 是内嵌脚本、样式与电台预览画面的单文件转换器，附属工具链接指向 GitHub Pages。编译前可运行 `python3 tools/check_site.py` 核对本地资源和发行指纹。
+
+## 浏览器回归
+
+`tools/test_web.py` 使用 Python Playwright 与 Chromium，仅启动临时回环 HTTP 服务。可在安装 Playwright 和 Chromium 的开发环境里运行下列命令。已有 Chromium 时，可以用 `--chromium` 指定可执行文件路径。
+
+```sh
+python3 -m pip install playwright
+python3 -m playwright install chromium
+python3 tools/test_web.py
+python3 tools/test_web.py --assets /path/to/P2.6
+```
+
+不传目录时检查中英文、四种屏宽、预览切换和无效输入。带目录时使用该目录中的Fusion 发行文件 `IC705-Station-Desk-Win64-v1.2.7.zip`，在浏览器断网状态下完成 Windows 包 → 卡根目录包 → 原版 SD 包的下载和逐字节比对。如果目录中也有 `IC705-Fusion-P2.6-SD.zip`，脚本还会比对独立发行包。不会操作电台或存储卡。
