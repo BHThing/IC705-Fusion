@@ -105,7 +105,12 @@ GUI     := gui/lv_port.c gui/tiles.c $(filter-out ui/str_en.c,$(wildcard ui/*.c 
            ui/lang/str_en_base.c ui/layout_default.S \
            $(P2_LVGL)
 
-BOOT_SRC   := boot/start.S boot/main.c boot/screen.c $(COMMON)
+# The loader does not link settings.c. Keep its weak console hooks on
+# the unextended ABI and check that the resulting BOOT.BIN matches P2.
+BOOT_SRC   := boot/start.S boot/main.c boot/screen.c $(subst remote/dsp_cmd.c,remote/boot_console.c,$(COMMON))
+$(OUT)/obj/remote/boot_console.o: remote/dsp_cmd.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -DFUSION_BOOT_CONSOLE=1 -c $< -o $@
 # the vocoders, in float on the VFP (start.S switches it on; FPU_CFLAGS below)
 VOCODER    := vocoder/ambe_enc.c vocoder/ambe_dec.c vocoder/ambe_frame.c vocoder/ambe_parms.c \
               vocoder/ambe_tables.c vocoder/ambe_dstar_tables.c vocoder/vmath.c vocoder/voc_bench.c \
@@ -259,6 +264,12 @@ APP_SRC += apps/kit/kit_radio.c         # the pages' parts shared with the apps 
 $(OUT)/obj/app/dig_ui.o $(OUT)/obj/app/js8_ui.o: CFLAGS += -Iapps/kit
 APP_SRC += app/apps.c app/apps_ui.c app/app_cmd.c
 APP_SRC += $(wildcard app/p2_*.c)
+# Only APP.BIN supports a confirmed post-shutdown DC session. Keep the
+# small BOOT.BIN and the kit's ordinary switch-off byte-for-byte unchanged.
+APP_SRC := $(subst drivers/power.c,drivers/power_dc.c,$(APP_SRC)) drivers/dc_watch.c
+$(OUT)/obj/drivers/power_dc.o: drivers/power.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -DFUSION_DC_MONITOR=1 -c $< -o $@
 # the HamClock web page's feed and its card files (hamclock-web; left out of its merge)
 APP_SRC += app/hc_feed.c app/hc_card.c
 $(OUT)/obj/app/dtmf_tx.o: CFLAGS += -Imodes
@@ -309,6 +320,8 @@ KIT_STATION_VIEW := $(KIT_STATION_SRC) apps/kit/kit_legacy_view.c \
 # The apps that are ShackBox's own pages (apps/pages.mk): the kit's page
 # (apps/kit/kit_page.c) and what the pages share, on the kit with a larger heap
 include apps/pages.mk
+APP_SRC += $(filter-out $(APP_SRC),$(FUSION_TOOLS) apps/hamclock/hc_stations.c)
+$(OUT)/obj/app/p2_tools.o $(OUT)/obj/app/p2_map.o: CFLAGS += $(PAGE_INC) -Iapp -Iapps/map -Iapps/hamclock
 # XARA (apps/xara/xara.h): the ARQ modem of shackbox-modes, its heap the
 # app's free RAM (about 7 MB): no room left for the station page (KIT_STATION_OWN)
 XARA_SRC := apps/xara/xara.c apps/xara/xara_tx.c apps/xara/xara_q.c apps/xara/xara_app.c apps/xara/xara_kit.c app/sstv_pic.c \
@@ -333,7 +346,7 @@ HAMCLOCK_SRC := apps/hamclock/hamclock_app.c apps/hamclock/hc_ui.c apps/hamclock
 # APRS and decoded stations (STATIONS.CSV via apps/hamclock/hc_stations.c)
 # and our own place; receive and display only, so no --app-tx. No heap
 # (static buffers), as HamClock.
-MAP_SRC := apps/map/map_app.c apps/map/map_ui.c apps/map/map_render.c apps/map/map_draw.c \
+MAP_SRC := $(PLACE_SRC) apps/map/map_app.c apps/map/map_ui.c apps/map/map_render.c apps/map/map_draw.c \
            app/world_st.c app/maiden.c app/hs_pos.c app/world_map.c app/sun.c apps/hamclock/hc_stations.c \
            $(KIT_SRC)
 # JS8 (apps/js8/js8_app.c): our JS8 receiver and sender (shackbox-modes'
@@ -745,6 +758,7 @@ HOSTCC ?= gcc
 TESTS := lib log boot_gap app_image apps web_enc voc_bench log_card nwp wdt sd divsi3 fat settings upgrade txreview_cp tx_open touch sublink dials keys json scope3d scope_scale memory scan ft8_slot audio_spec others display meters sd_text dig_text dig_half dig_tune aprs_view station mpad passband conn apo timeset af_scope recfile dv_filter dv_cs rpt dv_set dtmf picfile pic dextra dvstream hotspot_json hs_core hbp m17net ysfnet hs_frame hs_pos hs_set hs_auto hs_multi hs_nets hs_pass udp_peer hs_tune bbs_msg bbs_mon bbs_json hell_strip sstv_pic sstv_pd sstv_modes ft8_view maiden dtmf_det home_cfg home_seq http_req mqtt_pkt ssb_tx codec_detect dsp_load tx_guard tx_guard_jp tx_enable radio_region rx800 radio_band radio_band800 wspr_slot dsp_files wspr_rx dig_rx hell_rx sstv_rx aprs_rx scope_view sun world_map prefix world_st ft8_bg fpga_choice dv_area eebackup menu_nav dmm_line dmm_stat console transfer navtex_msg navtex_rx tz autoid psk_dec dprs dstar_pos rx_filt filpreset sat_sgp4 sat_list sat_sky page_mem log_all pack pack_card sd_layout lang lang_card  card_packs pota pota_spot pota_card scout replay fox_log fox_card chirp_csv chirp_file scanner acars_msg acars_rx dpmr_rx ais_msg ais_rx pocsag_msg pocsag_rx lang_font civ usb_desc uac_rate usb_audio fpga_link dsb_isb ssb_rx web_ptt kmem dr aprs_note vmem rptdir track themes theme_card contest contest_card rtty_tx hell_tx aprs_tx gen_tx sweep_tx wspr_tx ft8_tx sstv_tx psk_tx ssb_comp cw_key emg rptdir_sim rptdir_lib route_sim meter_draw fd_net fd_net_sim hc_feed hc_card sdcard refcal wl_text tcp_stream wl_run wlgw_run dv_tx dv_tx_air dv_send olivia_tx js8_tx tx_auto pkt_csma pkt_auto bbs_cmd pkt_link aprs_timer pkt_cfg guard audio_pair splash start_why batt_low voice_set dig_cfg dig_cfg2 tci tci_server board recover leave morse flash_wait web_kbd bt_frames usb_pkt layout_mem cfg_file preset wx pskrep nfm_meter macro_set p25_trunk wfm_deemph nb nr tpf mon heard https_get wx_fetch cubesat packet_mon input dsc_msg p25net nxdnnet qso_time qso_ntp qso_log qso_entry
 # test_nfm_distortion: the FM receiver's THD+N and its channel filter's
 # noise bandwidth (dsp/nfm.c, #included)
+TESTS += p2_coord dc_watch
 TESTS += nfm_distortion
 # test_setup_wiz: the first-run setup wizard's rules (app/setup_wiz.c), its
 # NARROWER key on tx_guard's own answers and SET > Function's row (menu_nav.c)

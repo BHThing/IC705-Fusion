@@ -159,7 +159,7 @@ func TestFusionInstallRestore(t *testing.T) {
 	}
 	perform(t, s, v, nil, "restore", r2.BackupID)
 	if sc().Matched != 48 {
-		t.Fatal("restore previous P2")
+		t.Fatal("restore previous P2.1")
 	}
 	perform(t, s, v, nil, "restore", r.BackupID)
 	card := sc()

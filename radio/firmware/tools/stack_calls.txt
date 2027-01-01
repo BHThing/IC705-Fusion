@@ -31,11 +31,11 @@ __udivmodsi4: -
 remote_task: =remote_task_extend:3 =remote_task_poll:1
 # the street map behind the APRS radar (aprs_map_card.c, aprs_map.c): the
 # file's reader, and the lines drawn (no label callback given)
-~7mapfile10fetch_into: aprs_map_card.c:src_read aprs_map_card.c:src_size
-~7mapfile4open: aprs_map_card.c:src_read aprs_map_card.c:src_size
-~10TileReader6crc_of: aprs_map_card.c:src_read aprs_map_card.c:src_size
-~5tiles8open_map: aprs_map_card.c:src_read aprs_map_card.c:src_size
-~16sbx_mapfile_draw: aprs_map.c:seg_cb
+~7mapfile10fetch_into: aprs_map_card.c:src_read aprs_map_card.c:src_size map_render.c:src_read map_render.c:src_size
+~7mapfile4open: aprs_map_card.c:src_read aprs_map_card.c:src_size map_render.c:src_read map_render.c:src_size
+~10TileReader6crc_of: aprs_map_card.c:src_read aprs_map_card.c:src_size map_render.c:src_read map_render.c:src_size
+~5tiles8open_map: aprs_map_card.c:src_read aprs_map_card.c:src_size map_render.c:src_read map_render.c:src_size
+~16sbx_mapfile_draw: aprs_map.c:seg_cb map_render.c:seg_cb
 # the commands (remote.h struct remote_command) and the links
 remote_poll: %commands %common %ui_commands %usb_link %netcon_link %web_links %config
 remote_open: %usb_link %netcon_link %web_links
@@ -256,6 +256,9 @@ dvmem_ui.c:use: menu_ui.c:close_all menu_ui.c:go_back
 lv_event_send*: =lv_obj_add_event_cb:2/LV_EVENT_DELETE =lv_obj_add_event_cb:2/LV_EVENT_VALUE_CHANGED
     label_event_cb lv_keyboard_def_event_cb
 lv_indev_read_timer_cb/lv_event_send: =lv_obj_add_event_cb:2 label_event_cb lv_keyboard_def_event_cb
+    sat_ui.c:on_details sat_ui.c:on_flip sat_ui.c:on_track sat_ui.c:on_row sat_ui.c:on_return
+    wx_panel.c:select_page wx_panel.c:details wx_panel.c:refresh wx_panel.c:language
+    wx_ui.c:on_unit wx_ui.c:on_return p2_map.c:button p2_charge.c:choose p2_place_ui.c:on_choice
 lv_keyboard_def_event_cb/lv_event_send: =lv_obj_add_event_cb:2/LV_EVENT_READY
     =lv_obj_add_event_cb:2/LV_EVENT_CANCEL =lv_obj_add_event_cb:2/LV_EVENT_DELETE label_event_cb
 web_kbd_lv_poll/lv_event_send: =lv_obj_add_event_cb:2/LV_EVENT_READY =lv_obj_add_event_cb:2/LV_EVENT_CANCEL
@@ -389,3 +392,13 @@ unreached: ?lv_theme_get_color_primary
 unreached: lv_arc.c:* lv_calendar.c:* lv_calendar_header_arrow.c:* lv_calendar_header_dropdown.c:* lv_chart.c:*
     lv_checkbox.c:* lv_led.c:* lv_line.c:* lv_menu.c:* lv_roller.c:* lv_scale.c:* lv_slider.c:* lv_spinbox.c:*
     lv_spinner.c:* lv_switch.c:* lv_table.c:* lv_tabview.c:* lv_tileview.c:* lv_win.c:*
+
+# Fusion resident map/forecast pages: the return callback comes from the
+# menu, the HTTP body callback from HF/VU and the translation from wx_panel.
+p2_map.c:button: menu_ui.c:go_back
+p2_charge.c:choose: menu_ui.c:go_back
+wl_http_feed: hf_fetch.c:body
+wx_current_text: wx_panel.c:words
+wx_day_text: wx_panel.c:words
+wx_hour_text: wx_panel.c:words
+wx_period_text: wx_panel.c:words

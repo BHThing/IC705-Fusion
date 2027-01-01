@@ -27,9 +27,12 @@ int sbx_js8_inbox_handle(void *mem, const char *my_call, const char *text, uint3
     return 0;
 }
 
+static int32_t centre_lat,centre_lon;
+static uint32_t mpp = 60;
 int sbx_map_set_view(int32_t lat_e6, int32_t lon_e6, uint32_t m_per_px, uint16_t width, uint16_t height)
 {
-    (void)lat_e6, (void)lon_e6, (void)m_per_px, (void)width, (void)height;
+    (void)width; (void)height;
+    centre_lat = lat_e6; centre_lon = lon_e6; mpp = m_per_px;
     return 0;
 }
 
@@ -52,5 +55,26 @@ int sbx_mapfile_draw_in(void *work, uint32_t work_len, const struct sbx_mapsrc *
                         struct sbx_mapstats *stats)
 {
     (void)work, (void)work_len, (void)src, (void)info, (void)ctx, (void)segment, (void)label, (void)stats;
+    return -1;
+}
+
+/* No synthetic roads or distances. For real coordinates and O7M input
+ * use the simulator's shackbox-card target, linked to the host library. */
+int sbx_map_get_view(int32_t *lat, int32_t *lon, uint32_t *m)
+{
+    if (lat) *lat = centre_lat;
+    if (lon) *lon = centre_lon;
+    if (m) *m = mpp;
+    return 0;
+}
+void sbx_map_zoom_in(void) { if (mpp > 1) mpp /= 2; }
+void sbx_map_zoom_out(void) { if (mpp < 32768) mpp *= 2; }
+void sbx_map_pan(int16_t dx,int16_t dy) { (void)dx; (void)dy; }
+int sbx_map_to_screen(int32_t lat,int32_t lon,int16_t *x,int16_t *y) { return -1; }
+int sbx_map_scale_bar(uint16_t max_px,uint32_t *metres,uint16_t *px) { return -1; }
+uint32_t sbx_map_distance_m(int32_t a,int32_t b,int32_t c,int32_t d) { return 0; }
+uint16_t sbx_map_bearing_deg(int32_t a,int32_t b,int32_t c,int32_t d) { return 0; }
+int sbx_mapfile_verify_in(void *work,uint32_t len,const struct sbx_mapsrc *src,const struct sbx_mapinfo2 *info)
+{
     return -1;
 }

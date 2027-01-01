@@ -11,9 +11,10 @@ import (
 	"time"
 )
 
-// Optional read-only P2 console telemetry. The two periodic queries are
+// Optional read-only P2.1 console telemetry. The two periodic queries are
 // fixed literals. Never use the Icom A/B ports as a text console.
 type P2Status struct {
+	Live                                                                                     *LiveSample
 	Label, LabelSHA, LabelAt, LabelNote                                                      string
 	Sequence                                                                                 int
 	LogWarnings, LogErrors                                                                   int
@@ -38,7 +39,7 @@ type OpenP2 struct {
 }
 
 var (
-	bannerRE = regexp.MustCompile(`(?m)^Fusion P2 / ShackBox \(FreeRTOS [A-Za-z0-9._+-]{1,28}, LVGL [0-9.]+\)[ \t]*$`)
+	bannerRE = regexp.MustCompile(`(?m)^Fusion P2\.1 / ShackBox \(FreeRTOS [A-Za-z0-9._+-]{1,28}, LVGL [0-9.]+\)[ \t]*$`)
 	usbRE    = regexp.MustCompile(`USB address [0-9]+, ([0-9]+) requests, ([0-9]+) bus resets`)
 	heapRE   = regexp.MustCompile(`Heap: ([0-9]+) bytes \([0-9]+ of them after BOOT.BIN\), ([0-9]+) free, at least ([0-9]+) free since the start`)
 	uiRE     = regexp.MustCompile(`LVGL: the whole screen in [0-9]+ us; ([0-9]+) rounds, the slowest ([0-9]+) ms, ([0-9]+) ms copying to the LCD`)
@@ -63,9 +64,10 @@ func parseInfo(raw string, prev P2Status) (P2Status, error) {
 	civ := civRE.FindStringSubmatch(raw)
 	audio := audioRE.FindStringSubmatch(raw)
 	if banner == "" || heap == nil || ui == nil || usb == nil || civ == nil {
-		return prev, errors.New("Fusion P2 回包不完整或版本不受支持")
+		return prev, errors.New("Fusion P2.1 回包不完整或版本不受支持")
 	}
 	p := prev
+	p.Live = parseLive(raw)
 	p.Banner = strings.TrimSpace(banner)
 	p.Time = nowUTC()
 	p.Total = count64(heap[1])
@@ -147,7 +149,7 @@ func (c *p2Console) receive(timeout time.Duration, match string) (string, error)
 		}
 		time.Sleep(time.Millisecond * 3)
 	}
-	return "", errors.New("P2 诊断端口超时或会话数据过长")
+	return "", errors.New("P2.1 诊断端口超时或会话数据过长")
 }
 func (c *p2Console) query(dsp bool) (string, error) {
 	if c.mock {
@@ -182,7 +184,7 @@ func (c *p2Console) mockReply(dsp bool) string {
 		return "rxcheck: 51 polls in ~800 ms, 51 answered, 0 with no reply; 102 status words\nthe DSP is answering\n"
 	}
 	c.n++
-	return fmt.Sprintf("Fusion P2 / ShackBox (FreeRTOS V11.1.0, LVGL 9.2.2)\nUSB address 3, 5 requests, 1 bus resets, 334 bytes in, 982 out\nHeap: 1600000 bytes (12800 of them after BOOT.BIN), 902160 free, at least 765432 free since the start\nLVGL: the whole screen in 3000 us; %d rounds, the slowest 23 ms, 2 ms copying to the LCD\ncard log: IC-705/LOG.TXT, 4510 bytes; 273 written this run, 0 waiting\nCI-V USB: ON, address A4; %d frames, 0 NG\nUSB Audio: ON, streaming; 22 packets, 4416 samples to the PC, 2 stream starts; dropped 0 (full) 0 (stall), 0 underruns\nic705> ", c.n*432, c.n*30)
+	return fmt.Sprintf("Fusion P2.1 / ShackBox (FreeRTOS V11.1.0, LVGL 9.2.2)\nUSB address 3, 5 requests, 1 bus resets, 334 bytes in, 982 out\nHeap: 1600000 bytes (12800 of them after BOOT.BIN), 902160 free, at least 765432 free since the start\nLVGL: the whole screen in 3000 us; %d rounds, the slowest 23 ms, 2 ms copying to the LCD\nFusion live: ready=1 src=DC input=13760 pack=7552 ichg=64 on=1 charging=1 lang=ZH page=WEATHER site=FIXED\ncard log: IC-705/LOG.TXT, 4510 bytes; 273 written this run, 0 waiting\nCI-V USB: ON, address A4; %d frames, 0 NG\nUSB Audio: ON, streaming; 22 packets, 4416 samples to the PC, 2 stream starts; dropped 0 (full) 0 (stall), 0 underruns\nic705> ", c.n*432, c.n*30)
 }
 func (r *Radio) endConsole() {
 	if r.console != nil && r.console.wire != nil {
@@ -193,7 +195,7 @@ func (r *Radio) endConsole() {
 }
 func (r *Radio) startConsole(req OpenP2, demo bool) (err error) {
 	if !r.Connected || r.Session != req.Session || !req.Confirm || r.Reading.TX {
-		return errors.New("请先在接收状态连接目标 P2，并确认独立控制台端口")
+		return errors.New("请先在接收状态连接目标 P2.1，并确认独立控制台端口")
 	}
 	if r.console != nil {
 		return errors.New("诊断口已连接")
@@ -220,17 +222,17 @@ func (r *Radio) startConsole(req OpenP2, demo bool) (err error) {
 			}
 		}
 		if nP2 != 1 || nConsole != 1 || !console.Console || console.Name == r.Device.Name {
-			return errors.New("请只连接一台 P2 并选中同一设备的 MI_00 控制台")
+			return errors.New("请只连接一台 P2.1 并选中同一设备的 MI_00 控制台")
 		}
 		c.name = console.Name
 		c.wire, err = openConsolePort(console)
 		if err != nil {
 			return err
 		}
-		greeting, e := c.receive(2600*time.Millisecond, "Fusion P2 / ShackBox")
+		greeting, e := c.receive(2600*time.Millisecond, "Fusion P2.1 / ShackBox")
 		if e != nil || !bannerRE.MatchString(strings.ReplaceAll(greeting, "\r", "\n")) {
 			_ = c.wire.Close()
-			return errors.New("缺少 P2 启动标识和提示符，未发送文本查询")
+			return errors.New("缺少 P2.1 启动标识和提示符，未发送文本查询")
 		}
 	}
 	r.console = c

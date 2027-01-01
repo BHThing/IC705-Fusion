@@ -55,9 +55,9 @@ SIZE = {"uint8_t": 1, "int8_t": 1, "char": 1,
         "uint16_t": 2, "int16_t": 2, "uint32_t": 4, "int32_t": 4}
 
 
-def struct_body(text):
+def struct_body(text, name="settings"):
     """The text between `struct settings {` and its matching `}`."""
-    m = re.search(r"struct\s+settings\s*\{", text)
+    m = re.search(r"struct\s+" + re.escape(name) + r"\s*\{", text)
     if not m:
         raise ValueError("no `struct settings {` found")
     i = m.end()
@@ -70,12 +70,20 @@ def struct_body(text):
         j += 1
     if depth:
         raise ValueError("struct settings { not closed")
-    return text[i:j - 1]
+    # The boot-only console omits the extension. It never links settings.c.
+    # Validate the layout used by APP and all settings readers/writers.
+    body = text[i:j - 1]
+    return re.sub(r"^#ifndef FUSION_BOOT_CONSOLE\n([^#]+)^#endif$", r"\1", body, flags=re.M)
 
 
 def layout(text):
+    fields, size, _align = natural_layout(text, "settings")
+    return fields, size
+
+
+def natural_layout(text, structure):
     """[(name, offset, nbytes), ...], total size. Raises on an unknown type."""
-    body = re.sub(r"/\*.*?\*/", " ", struct_body(text), flags=re.S)
+    body = re.sub(r"/\*.*?\*/", " ", struct_body(text, structure), flags=re.S)
     off = 0
     maxalign = 1
     fields = []
@@ -84,20 +92,24 @@ def layout(text):
         if not decl:
             continue
         typ, _, rest = decl.partition(" ")
-        if typ not in SIZE:
+        if typ == "struct" and rest.startswith("saved_place ") and structure == "settings":
+            typ, _, rest = rest.partition(" ")
+            _, base, align = natural_layout(text, typ)
+        elif typ in SIZE:
+            base = align = SIZE[typ]
+        else:
             raise ValueError("unknown type in %r" % decl)
-        base = SIZE[typ]
         for name in rest.split(","):
             name = name.strip()
             n = base
             for d in re.findall(r"\[(\d+)\]", name):
                 n *= int(d)
             ident = name.split("[")[0].strip()
-            off += (-off) % base            # align to this type
+            off += (-off) % align            # align to this type
             fields.append((ident, off, n))
             off += n
-            maxalign = max(maxalign, base)
-    return fields, off + ((-off) % maxalign)
+            maxalign = max(maxalign, align)
+    return fields, off + ((-off) % maxalign), maxalign
 
 
 # --- the byte each field documents for itself ---------------------------
@@ -156,7 +168,7 @@ def documented_bytes(text):
         seg = body[pos:semi]
         # strip any comments inside the declaration segment
         decl = re.sub(r"/\*.*?\*/", " ", seg, flags=re.S).strip()
-        m = re.match(r"(uint\d+_t|int\d+_t|char)\s+(.*)", decl, re.S)
+        m = re.match(r"(uint\d+_t|int\d+_t|char|struct\s+saved_place)\s+(.*)", decl, re.S)
         if m:
             first = m.group(2).split(",")[0].split("[")[0].strip()
             # a trailing comment on the same line, right after the ';'

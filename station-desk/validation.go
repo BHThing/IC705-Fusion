@@ -92,11 +92,11 @@ func templates() []TestCase {
 	add("C07", "扩展仪表", "自动", "读取当前固件提供的静噪和仪表，未支持项单列")
 	add("C08", "原厂设置快照", "自动", "在识别出的原厂端口读取 USB、截图、DV 和功率上限。比较相邻快照并提示设置变化")
 	add("C09", "USB 键控复核", "自动", "读取原厂 USB SEND 和两项 USB Keying，检查是否均为 OFF")
-	add("P01", "P2 运行信息", "P2", "读取独立控制台 info，核对系统标识与 CI-V 地址")
-	add("P02", "接收 DSP", "P2", "在 RX 状态运行 rxcheck，检查 DSP 应答和状态字")
-	add("P03", "界面任务与内存", "P2", "对比连续两次 info，检查 LVGL 计数和堆余量。不能替代触摸验证")
-	add("P04", "USB 音频流", "P2", "音频流开启时比较丢包和欠载计数")
-	add("P05", "P2 卡内发布版本", "P2", "读取 LANG.TXT 并核对内容。有关联 P2 包时比较此文件的 SHA-256，不能证明当前 CPU 版本或全卡内容")
+	add("P01", "P2.1 运行信息", "P2.1", "读取独立控制台 info，核对系统标识与 CI-V 地址")
+	add("P02", "接收 DSP", "P2.1", "在 RX 状态运行 rxcheck，检查 DSP 应答和状态字")
+	add("P03", "界面任务与内存", "P2.1", "对比连续两次 info，检查 LVGL 计数和堆余量。不能替代触摸验证")
+	add("P04", "USB 音频流", "P2.1", "音频流开启时比较丢包和欠载计数")
+	add("P05", "P2.1 卡内发布版本", "P2.1", "读取 LANG.TXT 并核对内容。有关联 P2.1 包时比较此文件的 SHA-256，不能证明当前 CPU 版本或全卡内容")
 	add("A01", "设置接收频率并回读", "操作", "在控制台确认设置另一个接收频率，程序读取实际值比较")
 	add("A02", "设置模式并回读", "操作", "确认切换接收模式或 FIL，程序校验 ACK 和回读")
 	add("A03", "前面板响应", "操作", "设定目标后在电台面板操作，电脑连续两次核对目标频率或模式。此项不发送设置帧")
@@ -113,6 +113,10 @@ func templates() []TestCase {
 	add("M08", "APRS、GPS 和卫星", "人工", "测试定位、地图、过境预报和收包，核对时间与显示频率")
 	add("M09", "数字模式与 ACARS", "人工", "使用已知样本逐项核对 DMR、C4FM、P25、NXDN、M17、FreeDV 和 ACARS")
 	add("M10", "其他现场问题", "人工", "记录触发步骤、期望和实际结果，可补充未列出的用例")
+	add("P06", "开机电源与位置来源", "P2.1", "读取最近开机样本的电源、充电状态、界面语言及定位来源。USB 断开即停止取样，不能据此判定关机后是否充电。")
+	add("M11", "扩展菜单及语言", "人工", "中文模式分别打开天气/传播、卫星、地图，退出后立即核对文字。记录最长黑屏时间、菜单是否保持中文和诊断口是否重连。")
+	add("M12", "保存与切换固定坐标", "人工", "保存一次有效定位，切回实时 GPS，手动输入一组测试坐标。重新开机后核对位置来源、方向和地图。不要在报告中填写私人坐标。")
+	add("M13", "关机后接 DC 的补电测试", "人工", "仅在符合随包说明时测试。先结束 USB 监测，拔掉 USB。全程看护，关机后两分钟内接稳压 13.8 V。单独记录橙灯、电流证据和停充。无电流证据请标记未覆盖，开机数据不能验证关机充电。")
 	return list
 }
 func newRun(r *Radio, p *Package, demo bool, req StartRequest) (*Run, error) {
@@ -351,12 +355,17 @@ func (x *Run) observeP2(p P2Status) {
 			level = "error"
 		}
 		message := "开机后 " + lf.Elapsed + " 秒 · " + lf.Detail
-		x.issue(level, "P2-"+lf.Level+"-"+lf.Tag, "P2 运行日志", "控制台 "+lf.Level+" · "+lf.Tag, message, "核对设备运行秒数与现场操作，结合 SD 日志复测。接收时间可能晚于发生时间", nil)
+		x.issue(level, "P2-"+lf.Level+"-"+lf.Tag, "P2.1 运行日志", "控制台 "+lf.Level+" · "+lf.Tag, message, "核对设备运行秒数与现场操作，结合 SD 日志复测。接收时间可能晚于发生时间", nil)
 	}
 	x.lastP2 = &p
 	x.P2 = &p
 	x.Device.RuntimeBanner = p.Banner
 	x.test("P01", "pass", p.Banner)
+	var prior *LiveSample
+	if prev != nil {
+		prior = prev.Live
+	}
+	x.observeLive(p.Live, prior)
 	if p.DSPTime != "" && (prev == nil || p.DSPTime != prev.DSPTime || p.DSP != prev.DSP) {
 		s := "pass"
 		detail := fmt.Sprintf("%s · %d/%d 应答，%d 状态字", p.DSP, p.Answered, p.Polls, p.Words)
@@ -397,7 +406,7 @@ func (x *Run) observeP2(p P2Status) {
 		x.test("P03", "pass", fmt.Sprintf("界面轮次 +%d，可用堆 %d B", p.Frames-prev.Frames, p.Free))
 	}
 	if p.NG > prev.NG {
-		x.issue("warn", "NG", "协议", "P2 拒绝指令计数增加", fmt.Sprintf("%d → %d", prev.NG, p.NG), "核对频率、模式与当前支持的指令", nil)
+		x.issue("warn", "NG", "协议", "P2.1 拒绝指令计数增加", fmt.Sprintf("%d → %d", prev.NG, p.NG), "核对频率、模式与当前支持的指令", nil)
 	}
 	if p.Resets > prev.Resets {
 		x.issue("warn", "USB-RESET", "通信", "USB 总线复位计数增加", fmt.Sprintf("%d → %d", prev.Resets, p.Resets), "排查线缆、更换端口或供电变化", nil)

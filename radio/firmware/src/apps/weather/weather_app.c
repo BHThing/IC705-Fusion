@@ -12,6 +12,30 @@
 #include "remote.h"
 #include "wx_ui.h"
 #include "wx_panel.h"
+#include "wx_host.h"
+#include "kit_launch.h"
+#include "kit_guard.h"
+
+uint16_t *wx_host_pixels(void)
+{
+    static uint16_t pixels[WX_PIXELS] __attribute__((aligned(4)));
+    return pixels;
+}
+
+void wx_host_net(int *on,int *joined,int *checked)
+{
+    struct kit_net net;
+    struct kit_roots roots;
+    kit_net_get(&net);
+    kit_roots_get(&roots);
+    *on = net.on;
+    *joined = net.joined;
+    *checked = roots.on;
+}
+
+uint32_t wx_host_utc(void) { return kit_utc(); }
+const char *wx_host_tab(void) { return kit_launch_arg("tab"); }
+void wx_host_note(const char *text) { kit_note(text); }
 
 static int cmd_weather(int argc, char **argv)
 {

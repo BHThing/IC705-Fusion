@@ -9,6 +9,7 @@
 #include "app_kit.h"
 #include "entry.h"
 #include "gps.h"
+#include "p2_coord.h"
 #include "handover.h"
 #include "hf_ref.h"
 #include "kit_page.h"
@@ -141,7 +142,9 @@ static void from_gps_if_empty(void)
 
     if (u.from[0])
         return;
-    gps_grid(g);
+    struct saved_place site;
+    if (p2_place_effective(&site))
+        p2_coord_grid(site.lat_e6,site.lon_e6,g);
     if (sbx_prop_grid_valid(g)) {
         take_grid(g, u.from);
         recompute();

@@ -2,8 +2,8 @@ LANGUAGE 0, 0
 1 ICON "desk.ico"
 1 24 "desk.manifest"
 1 VERSIONINFO
-FILEVERSION 1,2,0,0
-PRODUCTVERSION 1,2,0,0
+FILEVERSION 1,2,1,0
+PRODUCTVERSION 1,2,1,0
 FILEFLAGSMASK 0x3fL
 FILEFLAGS 0x0L
 FILEOS 0x40004L
@@ -16,11 +16,11 @@ BEGIN
   BEGIN
    VALUE "CompanyName", "Station Desk Project\0"
    VALUE "FileDescription", "Station Desk | IC-705 Validation and SD Tools\0"
-   VALUE "FileVersion", "1.2.0.0\0"
+   VALUE "FileVersion", "1.2.1.0\0"
    VALUE "InternalName", "IC705-Station-Desk\0"
    VALUE "OriginalFilename", "IC705-Station-Desk.exe\0"
    VALUE "ProductName", "IC-705 Station Desk\0"
-   VALUE "ProductVersion", "1.2.0\0"
+   VALUE "ProductVersion", "1.2.1\0"
   END
  END
  BLOCK "VarFileInfo"

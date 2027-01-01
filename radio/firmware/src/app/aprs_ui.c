@@ -12,6 +12,8 @@
 #include "aprs_ui.h"
 #include "aprs_map_card.h"
 #include "gps.h"
+#include "p2_coord.h"
+#include "p2.h"
 #include "entry.h"
 #include "lib.h"
 #include "heap_room.h"
@@ -641,8 +643,14 @@ static void draw_status(void)
     else if (!snap.fix)
         lv_snprintf(t, sizeof t, tr(STR_APRS_STATIONS_FRAMES_NO_GPS), snap.stations,
                     (unsigned long)snap.frames, lost);
-    else
-        lv_snprintf(t, sizeof t, tr(STR_APRS_STATIONS_FRAMES), snap.stations, (unsigned long)snap.frames, lost);
+    else {
+        struct saved_place site;
+        if (p2_place_saved(&site) && site.use_fixed)
+            lv_snprintf(t,sizeof t,P2("固定位置 · %d 站  %lu 帧%s","Fixed · %d stn  %lu frames%s"),
+                        snap.stations,(unsigned long)snap.frames,lost);
+        else
+            lv_snprintf(t, sizeof t, tr(STR_APRS_STATIONS_FRAMES), snap.stations, (unsigned long)snap.frames, lost);
+    }
     lv_label_set_text(a.status, t);
 }
 
@@ -713,7 +721,9 @@ static void map_tick(void)
         aprs_map_card_open(RADAR_W, RADAR_H);
         a.map_opened = 1;
     }
-    aprs_map_card_view(gps.on && gps.fix, gps.lat_e6, gps.lon_e6, scale);
+    struct saved_place site;
+    int pos_source = p2_place_effective(&site);
+    aprs_map_card_view(pos_source != SITE_NONE, site.lat_e6, site.lon_e6, scale);
     buf = aprs_map_card_buffer(&bw, &bh);
     if (!a.map_canvas)
         return;
@@ -742,7 +752,7 @@ static void map_tick(void)
         if (r.has_map && r.credit_len) {
             lv_label_set_text(a.credit, (const char *)r.credit);
             lv_obj_clear_flag(a.credit, LV_OBJ_FLAG_HIDDEN);
-        } else if (gps.on && gps.fix) {
+        } else if (pos_source != SITE_NONE) {
             lv_label_set_text(a.credit, tr(STR_APRS_NO_MAP_HERE));
             lv_obj_clear_flag(a.credit, LV_OBJ_FLAG_HIDDEN);
         } else {

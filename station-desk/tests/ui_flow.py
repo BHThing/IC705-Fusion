@@ -126,7 +126,10 @@ try:
         expect(pg.locator('#p2Panel')).to_contain_text('有应答')
         act('probe');ready()
         act('label');ready()
-        expect(pg.locator('#p2Panel')).to_contain_text('发布标题 P2')
+        expect(pg.locator('#p2Panel')).to_contain_text('发布标题 P2.1')
+        expect(pg.locator('#p2Panel')).to_contain_text('固定位置')
+        expect(pg.locator('#p2Panel')).to_contain_text('64 mA')
+        expect(pg.locator('#p2Panel')).to_contain_text('USB 断开后停止监测')
         act('screen-dialog');ready()
         act('grab-screen');ready()
         expect(pg.locator('#legend1')).to_contain_text('测试图案')
@@ -151,7 +154,7 @@ try:
         expect(pg.locator('#caseRows [data-id="A04"]')).to_contain_text('通过')
         record('PASS passive panel challenge and consent-gated 1 kHz round trip')
         act('end');accept()
-        record('PASS core checks, receive controls, frame export, P2 diagnostics, baseline')
+        record('PASS core checks, receive controls, frame export, P2.1 diagnostics, baseline')
         act('start');pg.fill('#runTitle','开发版回归验证');pg.fill('#runTag','P2.1');accept()
         act('screen-dialog');ready()
         act('sample-visual');ready()
@@ -237,7 +240,7 @@ try:
         copy=download('export-package','test-fusion.zip')
         with zipfile.ZipFile(copy) as z:
             assert z.testzip() is None
-            assert z.read('IC705-Fusion-P2-SD/IC-705/APPS/SSTV.BIN')[88:95]==b'1.6-lab'
+            assert z.read('IC705-Fusion-P2.1-SD/IC-705/APPS/SSTV.BIN')[88:95]==b'1.6-lab'
         set_file('#bundleInput',copy)
         assert pg.input_value('#metaVersion')=='P2.2'
         assert pg.input_value('#appVersion')=='1.6-lab'
@@ -251,16 +254,16 @@ try:
         expect(pg.locator('#cardInfo')).to_contain_text('48 / 48')
         receipt=json.loads(download('save-receipt').read_text())
         assert receipt['Demo'] and receipt['Verified']==48
-        act('post-flash');pg.fill('#observed','Fusion P2')
+        act('post-flash');pg.fill('#observed','Fusion P2.1')
         boot=json.loads(download('accept').read_text())
-        assert boot['ObservedVersion']=='Fusion P2'
+        assert boot['ObservedVersion']=='Fusion P2.1'
         confirm_card('stock')
         expect(pg.locator('#switchBoot')).to_contain_text('已停用')
         confirm_card('resume')
         expect(pg.locator('#switchBoot')).to_contain_text('已启用')
         confirm_card('restore')
         expect(pg.locator('#cardInfo')).to_contain_text('0 / 48')
-        record('PASS actual P2 package edit/export/reimport, 48-file simulated install, stock/resume and old-file restore')
+        record('PASS actual P2.1 package edit/export/reimport, 48-file simulated install, stock/resume and old-file restore')
         nav('monitor')
         act('settings');ready()
         expect(pg.locator('.setting-list tbody tr')).to_have_count(22)

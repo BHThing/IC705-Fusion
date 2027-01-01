@@ -23,9 +23,12 @@
 #include "heap.h"
 #include "battery_est.h"
 #include "charger.h"
+#include "p2_charge.h"
+#include "dc_watch.h"
 #include "dials.h"
 #include "dsp.h"
 #include "input.h"
+#include "keys.h"
 #include "irq.h"
 #include "lcd.h"
 #include "lib.h"
@@ -48,6 +51,9 @@
 #include "radio_region.h"
 #include "radio_ui.h"
 #include "p2.h"
+#include "p2_return.h"
+#include "p2_tools.h"
+#include "p2_place_ui.h"
 #include "p2_band.h"
 #include "remote.h"
 #include "remote_task.h"
@@ -159,7 +165,7 @@
 #include "apps.h"
 #include "utc_clock.h"
 
-#define APP_NAME "Fusion P2 / ShackBox (FreeRTOS " tskKERNEL_VERSION_NUMBER ", LVGL 9.2.2)"
+#define APP_NAME "Fusion P2.1 / ShackBox (FreeRTOS " tskKERNEL_VERSION_NUMBER ", LVGL 9.2.2)"
 const char app_name[] = APP_NAME;      /* SET > Others (others_ui.h) */
 
 #define C_BG     0x10141C
@@ -236,6 +242,11 @@ static void show_input(lv_obj_t *key, lv_obj_t *dials)
         startup_cw_input(&e);           /* the start-up greeting: not, or no more (startup_cw.h) */
         if (display_ui_input(&e))       /* it only woke the screen saver */
             continue;
+        if (p2_return_active()) {
+            if (e.type == INPUT_KEY && e.id == KEY_EXIT && e.value && !e.from_start)
+                p2_return_cancel();
+            continue;
+        }
         if (p2_start_input(&e)) {
             if (e.type == INPUT_TOUCH && !e.from_start)
                 lv_port_touch(e.id != TOUCH_UP, e.x, e.y);
@@ -310,7 +321,7 @@ static void gui_task(void *arg)
     fm = label(scr, 24, 236, &ui_font_bold_28, C_GREY, "");
     radio_ui_create();
     radio_ui_show();                    /* the first frame is the radio's screen */
-    {   /* dark until the start screen is read, or known not to be there
+    if (!apps_back(0)) {   /* cold boot: dark until the start screen is read, or known not to be there
          * (splash.h): the picture is then the first thing lit, never
          * after the main screen; SPLASH_WAIT_MS at most */
         TickType_t from = xTaskGetTickCount();
@@ -320,28 +331,11 @@ static void gui_task(void *arg)
         if (!splash_settled())
             LOGW("the start screen not read within %d ms: the screen lit without it", SPLASH_WAIT_MS);
         splash_poll();                  /* the picture, if read, over the first frame */
-    }
-    {
-        struct handover h;
-
-        int page, digi;
-
-        if (apps_back(&h) && (page = app_tile_back(h.page, &digi)) != P_NONE) {
-            if (page == P_DIGI)
-                menu_ui_ask(P_DIGI, digi);      /* its tile's page */
-            else
-                menu_ui_show((enum page)page);  /* back from an app: the page it was started from */
-        }
-        {
-            const char *m = apps_back_msg();    /* what it says at its end (launch.h MSG) */
-
-            if (m[0])
-                menu_ui_note(m);
-        }
-    }
-
-    if (!apps_back(0)) {
         p2_start_open(boot_english);
+    } else {
+        struct handover h;
+        if (apps_back(&h))
+            p2_return_begin(now_ms(),h.page,apps_back_msg());
     }
     {
         uint32_t t = ticks();
@@ -407,6 +401,7 @@ static void gui_task(void *arg)
                 settings_get(&set);     /* charging while on, as SET (or "charger") says */
                 charger.enabled = !set.charge_off;
                 charger_poll();         /* the source, the charger's limits, the CHARGE LED */
+                p2_live_capture();      /* diagnostic copy, no bus activity */
                 utc_clock_poll();       /* the clock chip, on the same bus (utc_clock.h) */
                 /* the pack time-left estimate (battery_est.h, #86): the
                  * charger's ADC and the transmit flag, once a second */
@@ -456,7 +451,7 @@ static void gui_task(void *arg)
             }
             radio_sub_apply();          /* the sub-CPU's part of tuning */
             radio_region_poll(now_ms());    /* E or J, once the sub-CPU has reported (radio_region.h) */
-            if (!p2_start_active())
+            if (!p2_start_active() && !p2_return_active())
                 setup_ui_poll(now_ms());    /* the first-run setup wizard, once, when the radio is up (setup_ui.h) */
             switch (ui_request) {
             case UI_REQ_MAIN:   radio_ui_show(); break;
@@ -476,8 +471,11 @@ static void gui_task(void *arg)
                 __asm__ volatile("" ::: "memory");
                 ui_layout_state = UI_LAYOUT_DONE;
             }
-            if (radio_ui_shown())
+            if (radio_ui_shown()) {
+                p2_return_poll(now_ms());
                 radio_ui_update();
+                menu_ui_update(RADIO_MODE_DV(radio.mode));
+            }
             {   /* a transmit refused or stopped by a safeguard (tx_guard.h) */
                 char t[64];
 
@@ -565,6 +563,7 @@ static void info(void)
     say("V/UHF LO: UNLK (P0_4) %s at %lu Hz%s; sub-CPU radio inits asked %u\n",
         radio_pll_unlk() ? "high" : "low", (unsigned long)radio.hz,
         radio.hz < 25000000 ? " (LO off below 25 MHz)" : "", sublink_stats()->radio_inits);
+    p2_live_info();
     eebackup_info();                    /* the EEPROM backup this boot (eebackup.h) */
     log_card_info();                    /* the log on the card (log_card.h) */
     {
@@ -659,8 +658,13 @@ static void power_task(void *arg)
             held = 0;
         else if (!held)
             held = xTaskGetTickCount();
-        else if (xTaskGetTickCount() - held >= pdMS_TO_TICKS(1000))
+        else if (xTaskGetTickCount() - held >= pdMS_TO_TICKS(1000)) {
+            /* Only a manual hold on the explicitly confirmed page.
+             * Not the low-battery, timer, remote or original-boot path. */
+            if (p2_charge_armed() && !batt_off && !apo_off && !p2_start_off() && !radio_tx.on)
+                dc_request_once();
             app_switch_off();
+        }
         if (apo_off || p2_start_off())  /* Fusion confirmation or SET > Function > Auto Power OFF: as the key */
             app_switch_off();
         if (batt_off)                   /* the battery nearly empty (batt_low.h): the same */
@@ -917,6 +921,7 @@ static void card_ready(void)
     sdp_move();                         /* \IC-705's MEMORY.CSV and the like, once, into \SHACKBOX\CONFIG */
     hf_card_load();                     /* the WX app's UTC-stamped propagation reports */
     boot_english = !lang_card_chosen(s.lang_card);
+    p2_return_language(!boot_english);
     splash_load();                      /* SPLASH.BMP: the gui task shows it (splash.h) */
     {
         int rebuild = lang_card_load_if(lang_card_chosen(s.lang_card));    /* LANG.TXT if chosen (lang_card.h) */
@@ -928,6 +933,7 @@ static void card_ready(void)
         card_packs_start(&s, fonts_dir, icons_dir);
         ui_cmd_started(rebuild);        /* then LAYOUT.JSN; the screen built again if either changed it */
     }
+    p2_return_ready();
     call_log_load();
     wifi_file_load();
     memory_load();
@@ -959,6 +965,8 @@ static void card_poll(void)
     rptdir_file_poll();                 /* MENU > DIGITAL > RPT DIR: REPEATER.CSV, when asked */
     vmem_card_poll();                   /* MENU > DIGITAL > VOICE MEM: its files, when asked */
     kmem_file_poll();                   /* MENU > DIGITAL > KEYER: KEYER.TXT, when asked */
+    p2_place_card();
+    p2_tools_card();
     cfg_file_poll();                    /* a page's \SHACKBOX\CONFIG file (PRESETS.TXT ...), when asked */
     capture_poll();                     /* SET > Function > Screen Capture: the screen to the card, when asked (capture.h) */
 #ifdef SBX_BUGRPT

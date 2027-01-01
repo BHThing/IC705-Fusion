@@ -82,6 +82,15 @@
 #include "vmem.h"
 #include "sdcard.h"
 #include "splash.h"
+#include "p2_tools.h"
+extern const char *wx_panel_tab(void);
+#include "p2_place_ui.h"
+#include "p2_coord.h"
+#include "p2_charge.h"
+#include "charger.h"
+#include "p2_return.h"
+#include "keys.h"
+#include "menu_ui.h"
 #include "lang_card.h"
 #include "track_card.h"
 #include "emg_card.h"
@@ -130,6 +139,20 @@
 /* ------------------------------------------------------------- the card */
 
 /* app/main.c's card_ready(): the remote task, once the card is open */
+/* Reproduce a fast or very slow SD card without blocking the GUI. A
+ * simulated return carries the same saved page as the ARM handover. */
+static uint32_t delayed_language_ms;
+static void publish_resources(void)
+{
+    struct settings s;
+    settings_get(&s);
+    int rebuild = lang_card_load_if(lang_card_chosen(s.lang_card));
+    rebuild |= theme_card_start(&s);
+    ui_cmd_started(rebuild);
+    p2_return_ready();
+    delayed_language_ms = 0;
+}
+
 static void card_ready(void)
 {
     struct settings s;
@@ -166,12 +189,12 @@ static void card_ready(void)
     sdp_start();
     hf_card_load();                     /* the WX app's UTC-stamped propagation reports */
     splash_load();
-    {
-        int rebuild = lang_card_load_if(lang_card_chosen(s.lang_card));    /* as main.c */
-
-        rebuild |= theme_card_start(&s);    /* SET > Display > Theme, as main.c */
-        ui_cmd_started(rebuild);
-    }
+    p2_return_language(lang_card_chosen(s.lang_card));
+    const char *delay = getenv("FUSION_LANG_DELAY_MS");
+    if (delay && atoi(delay) > 0)
+        delayed_language_ms = (uint32_t)atoi(delay);
+    else
+        publish_resources();
     call_log_load();
     memory_load();
     p2_bank_init();
@@ -197,6 +220,8 @@ static void fpga_started(int ours)
 /* app/main.c's card_poll(): the remote task's turn with the card */
 static void card_poll(void)
 {
+    if (delayed_language_ms && sim_ms >= delayed_language_ms)
+        publish_resources();
     settings_poll();
     ids_poll();
     stn_card_poll();                    /* the station look-up every page asks (stn_card.h) */
@@ -215,6 +240,8 @@ static void card_poll(void)
     rpt_file_poll();
     rptdir_file_poll();
     aprs_map_card_poll();               /* the street map behind the APRS radar (aprs_map_card.h) */
+    p2_place_card();
+    p2_tools_card();
     cfg_file_poll();
     capture_poll();                     /* SET > Function > Screen Capture (capture.h) */
     vmem_card_poll();
@@ -257,6 +284,11 @@ static void inputs(void)
     while (ui_inject_get(&e)) {
         if (display_ui_input(&e))
             continue;
+        if (p2_return_active()) {
+            if (e.type == INPUT_KEY && e.id == KEY_EXIT && e.value)
+                p2_return_cancel();
+            continue;
+        }
         if (!p2_start_input(&e))
             radio_ui_input(&e);
         if (e.type == INPUT_TOUCH)
@@ -310,8 +342,11 @@ static void tenth(void)
         vPortFree(text);
         ui_layout_state = UI_LAYOUT_DONE;
     }
-    if (radio_ui_shown())
+    if (radio_ui_shown()) {
+        p2_return_poll(sim_ms);
         radio_ui_update();
+        menu_ui_update(RADIO_MODE_DV(radio.mode));
+    }
     if (tx_guard_note(t, sizeof t))
         menu_ui_note(t);
 }
@@ -513,6 +548,54 @@ int sim_command(char *line)
         sim_step();
         return 0;
     }
+    if (same_text(argv[0],"p21dc") && (argc==3 || argc==4)) {
+        charger.vbus_mv=atoi(argv[1]);
+        charger.vbat_mv=atoi(argv[2]);
+        charger.source=!!charger.vbus_mv;
+        charger.ok=charger.vbat_mv>=0;
+        charger.sample_valid=charger.ok;
+        sim_usb_cable(argc==4?atoi(argv[3]):charger.source && charger.vbus_mv<=CHARGER_DC_MV);
+        charger.polls+=2;
+        return 0;
+    }
+    if (same_text(argv[0],"p21live") && argc==1) {
+        int saved=sim_verbose;
+        sim_verbose=1;
+        p2_live_capture();
+        p2_live_info();
+        sim_verbose=saved;
+        return 0;
+    }
+    if (same_text(argv[0],"p21power") && argc==1) {
+        printf("DC armed=%d\n",p2_charge_armed());
+        return 0;
+    }
+    if (same_text(argv[0],"p21reload") && argc==1) {
+        settings_load();               /* read the on-card copies again */
+        return 0;
+    }
+    if (same_text(argv[0],"p21site") && argc==1) {
+        struct saved_place active,saved,live;
+        char grid[7] = "-";
+        int site=p2_place_effective(&active);
+        int valid=p2_place_saved(&saved);
+        int fresh=p2_place_live(&live);
+        if (site)
+            p2_coord_grid(active.lat_e6,active.lon_e6,grid);
+        printf("SITE src=%d active=%d,%d height=%d grid=%s valid=%d saved=%d,%d origin=%u fixed=%d live=%d raw=%d,%d\n",
+               site,active.lat_e6,active.lon_e6,active.alt_dm,grid,valid,saved.lat_e6,saved.lon_e6,
+               saved.origin,!!saved.use_fixed,fresh,gps.lat_e6,gps.lon_e6);
+        return 0;
+    }
+    if (same_text(argv[0],"p21state") && argc==1) {
+        printf("UI ms=%u lang=%s pending=%d rx_only=%d guard=%d on_air=%d hz=%u free=%lu page=%s\n",
+               (unsigned)sim_ms,p2_zh() ? "zh" : "en",p2_return_active(),p2_tools_rx_only(),
+               !!menu_ui_tx_missing(radio.mode,TXG_SRC_MIC),radio_tx.on,(unsigned)radio.hz,
+               (unsigned long)xPortGetFreeHeapSize(),menu_ui_page());
+        if (!strcmp(menu_ui_page(),"WEATHER"))
+            printf("tab=%s\n",wx_panel_tab());
+        return 0;
+    }
     if (same_text(argv[0],"p2state") && argc==1) {
         printf("Fusion boot=%d off=%d TX=%d %u %s FT=%d meters=%d\n",
                p2_start_active(),p2_start_off(),tx_guard_enabled(),radio.hz,
@@ -571,7 +654,10 @@ int sim_command(char *line)
         } else return -1;
         return 0;
     }
-    if (same_text(argv[0], "card") && argc == 2) {    /* card gone: no write taken; card back */
+    if (same_text(argv[0], "card") && argc == 2 &&
+        (same_text(argv[1],"gone") || same_text(argv[1],"back"))) {
+        /* Only the legacy aliases belong here. Forward error injection
+         * (card writefail, readfail etc.) to sim_common. */
         static uint32_t dir;
 
         if (!dir)
@@ -872,7 +958,15 @@ int main(int argc, char **argv)
     radio_ui_create();
     radio_ui_show();
     splash_poll();                      /* as main.c: the start screen over the first frame */
-    if (getenv("FUSION_BOOT")) {
+    if (getenv("FUSION_RETURN")) {
+        int g;
+        enum page saved = menu_nav_find(getenv("FUSION_RETURN"),&g);
+        if (!saved) {
+            fprintf(stderr,"No such saved page\n");
+            return 1;
+        }
+        p2_return_begin(sim_ms,saved,0);
+    } else if (getenv("FUSION_BOOT")) {
         tx_guard_set_enabled(0);
         p2_start_open(!strcmp(getenv("FUSION_BOOT"), "en"));
     }

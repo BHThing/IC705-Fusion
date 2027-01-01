@@ -3,9 +3,11 @@
  * procedural, with no third-party art or files needed on the card. */
 #include <stdint.h>
 #include "wx_scene.h"
+#include "wx_host.h"
 
 enum { W = 480, H = 141, SZ = 20 };
-static uint16_t pixels[H * W] __attribute__((aligned(4)));
+_Static_assert(H * W == WX_PIXELS,"scene extent");
+static uint16_t *pixels;
 static uint8_t icon[WX_ICONS][SZ * SZ] __attribute__((aligned(4)));
 static lv_image_dsc_t alpha[WX_ICONS];
 static int shown;
@@ -191,6 +193,9 @@ static void tower(void)
 
 lv_obj_t *wx_scene_new(lv_obj_t *root)
 {
+    pixels = wx_host_pixels();
+    if (!pixels)
+        return 0;
     lv_obj_t *obj = lv_canvas_create(root);
     lv_canvas_set_buffer(obj, pixels, W, H, LV_COLOR_FORMAT_RGB565);
     lv_obj_remove_flag(obj, LV_OBJ_FLAG_CLICKABLE);
@@ -201,7 +206,7 @@ lv_obj_t *wx_scene_new(lv_obj_t *root)
 void wx_scene_show(lv_obj_t *canvas, int page, int night, int weather)
 {
     int state = page * 16 + (page == WX_LOCAL ? night * 8 + weather : 0);
-    if (state == shown)
+    if (!canvas || state == shown)
         return;
     shown = state;
     if (page != WX_LOCAL)

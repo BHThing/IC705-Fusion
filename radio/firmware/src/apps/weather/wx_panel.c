@@ -3,8 +3,9 @@
  * one touch away and is restored under the kit's usual status bar. */
 #include <string.h>
 #include "gps.h"
+#include "p2_coord.h"
 #include "kit_page.h"
-#include "kit_launch.h"
+#include "wx_host.h"
 #include "kit_radio.h"
 #include "lang.h"
 #include "settings.h"
@@ -80,6 +81,11 @@ static void details(lv_event_t *e)
     *d.dirty = 1;
 }
 
+const char *wx_panel_tab(void)
+{
+    return d.page==WX_HF ? "hf" : d.page==WX_VU ? "vu" : "local";
+}
+
 int wx_panel_back(void)
 {
     if (d.help) {
@@ -140,7 +146,7 @@ static void refresh(lv_event_t *e)
         message = d.wx->wait_ms ? STR_WX_WITHIN_RATE : STR_WX_CHECKING;
     }
     if (message)
-        kit_note(txt(message));
+        wx_host_note(txt(message));
     d.message = message;
     *d.dirty = 1;
 }
@@ -181,7 +187,7 @@ void wx_panel_make(lv_obj_t *detail, int top, struct hf_fetch *fetch, struct wx_
 {
     static const int x[4] = { 6, 105, 204, 307 };
     memset(&d, 0, sizeof d);
-    const char *tab = kit_launch_arg("tab");
+    const char *tab = wx_host_tab();
     if (tab && !strcmp(tab,"hf"))
         d.page = WX_HF;
     else if (tab && !strcmp(tab,"vu"))
@@ -270,7 +276,7 @@ static void name(lv_obj_t *l, const char *s)
         lv_label_set_text(l, s);
 }
 
-static void header(const char *grid, int fix)
+static void header(const char *grid, int source, const struct saved_place *site)
 {
     static const uint16_t pages[] = { STR_WX_OVERVIEW, STR_WX_HF_TAB, STR_WX_VU_TAB };
     for (int i = 0; i < 3; i++) {
@@ -290,12 +296,16 @@ static void header(const char *grid, int fix)
     name(d.vu_label, txt(STR_WX_UPDATE_VU));
     name(d.lang_label, lang_active() ? d.english ? tr(STR_WX_LANGUAGE) : "EN" : "...");
     char loc[8] = "";
-    if (fix)
-        gps_grid(loc);
+    if (source != SITE_NONE)
+        p2_coord_grid(site->lat_e6,site->lon_e6,loc);
     for (char *p = loc; *p; ++p)
         if (*p >= 'a' && *p <= 'z')
             *p -= 32;
-    mid(310, 5, 65, 34, FOG, 0, MID, "%s", *loc ? loc : d.have_site ? grid : "--");
+    mid(310, 2, 65, 21, FOG, 0, MID, "%s", *loc ? loc : d.have_site ? grid : "--");
+    int zh = p2_zh() && !d.english;
+    const char *origin = source==SITE_FIXED ? (zh ? "固定" : "Fixed") :
+                         source==SITE_GPS ? "GPS" : d.have_site ? (zh ? "网格" : "Grid") : "--";
+    mid(310,24,65,16,source==SITE_FIXED ? F_WARM : FOG,0,SMALL,"%s",origin);
     int t = d.now ? ((int)(d.now / 60 % 1440) + 1440 + d.offset/60) % 1440 : 0;
     mid(375, 3, 60, 21, INK, 0, BIG, d.now ? "%02d:%02d" : "--:--", t/60, t%60);
     mid(375, 24, 60, 16, FOG, 0, SMALL, "%s", d.offset ? txt(STR_WX_LOCAL) : "UTC");
@@ -652,7 +662,8 @@ static void local(void *wx, const struct sbx_wx_status *st, const char *why)
 int wx_panel_draw(uint32_t now, void *wx, const struct sbx_wx_status *st, int joined, const char *why)
 {
     char grid[7];
-    int fix = gps.on && gps.fix;
+    struct saved_place site;
+    int source=p2_place_effective(&site),fix=source != SITE_NONE;
     int offset = d.page == WX_DETAIL ? KIT_PAGE_TOP : 0;
     lv_obj_set_y(d.root, offset);
     lv_obj_set_height(d.root, 272 - offset);
@@ -665,11 +676,11 @@ int wx_panel_draw(uint32_t now, void *wx, const struct sbx_wx_status *st, int jo
     d.now = now;
     d.joined = joined;
     d.offset = tz_clock_known() ? tz_clock_offset_q() * 900 : 0;
-    d.have_site = vu_site_of(fix, gps.lat_e6, gps.lon_e6, grid, &d.site);
-    int period = hf_period(now, fix, gps.lat_e6, gps.lon_e6, grid);
+    d.have_site = vu_site_of(fix, site.lat_e6, site.lon_e6, grid, &d.site);
+    int period = hf_period(now, fix, site.lat_e6, site.lon_e6, grid);
     d.night = period == HF_NIGHT;
     d.i = 0;
-    header(grid, fix);
+    header(grid, source, &site);
     if (d.help)
         legend();
     else if (d.page == WX_HF)

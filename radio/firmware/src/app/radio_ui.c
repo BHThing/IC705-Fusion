@@ -75,6 +75,7 @@
 #include "wspr_rx.h"
 #include "func_popup.h"
 #include "gps.h"
+#include "p2_coord.h"
 #include "ts_popup.h"
 #include "view_popup.h"
 #include "keys.h"
@@ -1382,8 +1383,9 @@ static void band_snapshot(struct band_report *b)
     struct settings s;
     struct vu_site here;
     char grid[7];
-    int fix = gps.on && gps.fix;
-    int32_t lat = gps.lat_e6, lon = gps.lon_e6;
+    struct saved_place site;
+    int fix = p2_place_effective(&site) != SITE_NONE;
+    int32_t lat = site.lat_e6, lon = site.lon_e6;
     settings_get(&s);
     memcpy(grid, s.ft8_grid, 6);
     grid[6] = 0;
@@ -3671,7 +3673,8 @@ void radio_ui_update(void)
         multi_values();
         ui_multi_popup_refresh();
     }
-    menu_ui_update(RADIO_MODE_DV(radio.mode));
+    /* LVGL touch handlers also use radio_ui_update(). The GUI task
+     * commits page changes only after these handlers have returned. */
     call_ui_update(rx_hz(), radio.rx && (RADIO_MODE_DV(radio.mode) || RADIO_MODE_FDV(radio.mode)),
                    radio.rx && radio.smeter >= 0 ? radio_smeter_db(radio.smeter) : -128);
 #ifdef SBX_FREEDV

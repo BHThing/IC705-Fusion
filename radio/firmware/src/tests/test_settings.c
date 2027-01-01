@@ -560,7 +560,9 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, split_hz), 944);  /* SPLIT's TX frequency */
     CHECK_EQ((int)offsetof(struct settings, bcl_on), 948);    /* Busy Lockout (tx_guard.h) */
     CHECK_EQ((int)offsetof(struct settings, dstar_tx_msg), 952);      /* D-STAR TX message, 20 characters */
-    CHECK_EQ((int)sizeof(struct settings), 1036);       /* ... dstar_tx_msg 952..971, the jobs' block 972..1035 */
+    CHECK_EQ((int)offsetof(struct settings,place), 1036);
+    CHECK_EQ((int)sizeof(struct saved_place), 16);
+    CHECK_EQ((int)sizeof(struct settings), 1052);       /* ... dstar_tx_msg 952..971, the jobs' block 972..1035 */
     CHECK_EQ((int)sizeof(struct settings) % 4, 0);
     CHECK(HEADER + sizeof(struct settings) <= sizeof buf);     /* a file still fits settings.c's buffer */
     {
@@ -4404,6 +4406,62 @@ static void test_lang_byte(void)
     CHECK_EQ(s.setup_done | s.tx_enable, 0);
 }
 
+/* An unmodified Fusion P2 file has at most 1036 bytes of settings.
+ * Keep all of its radio choices, then reopen with and without a site. */
+static void test_p21_place(void)
+{
+    struct settings prior={0},current;
+    struct saved_place site={-12345678,123456789,0,2,0x5a,0x7051};
+    memcpy(prior.ft8_call,"TEST7",6);
+    memcpy(prior.ft8_grid,"AA00",5);
+    prior.lang_card=LANG_SAVED_CARD;
+    prior.tx_delay[2]=0x32;
+    CHECK_EQ(sizeof site,16);
+    CHECK_EQ(offsetof(struct settings,place),1036);
+    int old_version=put_version;
+    put_version=3;
+    put_file("SETTINGS.BIN",500,&prior,1036,1);
+    put_file("SETTINGS.BAK",0,"",0,0);
+    put_version=old_version;
+    restart();
+    settings_load();
+    settings_get(&current);
+    CHECK_EQ(current.place.signature,0);
+    CHECK(!memcmp(current.ft8_grid,prior.ft8_grid,sizeof prior.ft8_grid));
+    current.place=site;
+    settings_set(&current);
+    CHECK_EQ(settings_save(),0);
+    restart();
+    settings_load();
+    settings_get(&current);
+    CHECK(!memcmp(&current.place,&site,sizeof site));
+    CHECK(!memcmp(current.ft8_grid,prior.ft8_grid,sizeof prior.ft8_grid));
+    CHECK(!memcmp(current.ft8_call,prior.ft8_call,sizeof prior.ft8_call));
+    CHECK_EQ(current.tx_delay[2],0x32);
+    CHECK_EQ(current.lang_card,LANG_SAVED_CARD);
+    CHECK_EQ(current.tx_enable,0);
+    current.place.use_fixed=0;
+    settings_set(&current);
+    CHECK_EQ(settings_save(),0);
+    restart();
+    settings_load();
+    settings_get(&current);
+    CHECK_EQ(current.place.use_fixed,0);
+    CHECK_EQ(current.place.signature,site.signature);
+    CHECK_EQ(current.place.lat_e6,site.lat_e6);
+    CHECK_EQ(current.place.lon_e6,site.lon_e6);
+    current.place=(struct saved_place){0};
+    settings_set(&current);
+    CHECK_EQ(settings_save(),0);
+    restart();
+    settings_load();
+    settings_get(&current);
+    CHECK_EQ(current.place.signature,0);
+    CHECK_EQ(current.place.lat_e6,0);
+    CHECK_EQ(current.place.lon_e6,0);
+    CHECK(!memcmp(current.ft8_grid,prior.ft8_grid,sizeof prior.ft8_grid));
+}
+
 int main(void)
 {
     make_card();
@@ -4412,6 +4470,8 @@ int main(void)
     test_in_turn();
     test_damaged();
     test_layouts();
+    make_card();
+    test_p21_place();
     make_card();
     test_delayed_save();
     make_card();

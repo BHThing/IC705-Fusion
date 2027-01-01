@@ -111,7 +111,7 @@ try:
         audit=json.loads(download('accept','p2-audit.json').read_text())
         assert audit['Matched']==48 and audit['Edited']==0 and not audit['InternalFlashVerified']
         assert all(provision['Files'][x['Path']]==x['SHA256'] for x in audit['Files'])
-        log('P2 read-only recheck of all 48 digests and limited evidence scope')
+        log('P2.1 read-only recheck of all 48 digests and limited evidence scope')
         log('explicit compatible environment, automatic source load, 48-file provisioning, wrong phrase and changed card')
         tab('restore')
         expect(pg.locator('#setupRegion')).to_have_value('')
@@ -129,7 +129,7 @@ try:
         act('setup-audit')
         stock=json.loads(download('accept','factory-audit.json').read_text())
         assert stock['State']=='off' and stock['Matched']==48 and stock['Stock'][0]['Valid'] and not stock['InternalFlashVerified']
-        log('P2 stays disabled during factory DAT verification')
+        log('P2.1 stays disabled during factory DAT verification')
         expect(pg.locator('#setupAside')).to_contain_text('已停用')
         tab('fusion')
         expect(pg.locator('#setup [data-id="resume"]')).to_be_disabled()

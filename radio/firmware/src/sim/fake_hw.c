@@ -33,7 +33,7 @@
 
 int sim_verbose;
 
-const char app_name[] = "Fusion P1 simulator (RTOS V11.1.0 stub, LVGL 9.2.2)";
+const char app_name[] = "Fusion P2.1 simulator (RTOS V11.1.0 stub, LVGL 9.2.2)";
 
 /* ---------------------------------------------- the console and the log */
 
@@ -178,6 +178,8 @@ int sd_is_sdhc(void)
 
 /* ------------------------------------------------------------- the GPS */
 
+uint32_t gps_pos_ms;
+int gps_pos_valid;
 struct gps_state gps;
 static int64_t utc0 = 1797432415;       /* 2026-12-16 14:46:55 UTC at sim_ms 0 */
 static int gps_on = 1;
@@ -258,7 +260,7 @@ void sim_hw_poll(void)
     sub_poll();                         /* the sub-CPU, once */
 
     if (!gps_on) {
-        gps.on = gps.fix = gps.time_ok = 0;
+        gps.on = gps.fix = gps.time_ok = gps_pos_valid = 0;
         return;
     }
     if (t == shown)
@@ -276,6 +278,8 @@ void sim_hw_poll(void)
     gps.hh = (int)(s / 3600), gps.mm = (int)(s / 60 % 60), gps.ss = (int)(s % 60);
     gps.year = y, gps.month = m, gps.day = d;
     gps.rmc_ms = sim_ms / 1000 * 1000;
+    gps_pos_ms = gps.rmc_ms;
+    gps_pos_valid = 1;
     gps.cycle++;
     gps.best_snr = gps.best_snr_now = 44;
     for (int i = 0; i < gps.n_sat; i++) {
@@ -445,7 +449,7 @@ void bt_pair_stop(void)
 
 /* --------------------------------------------- the charger, the LCD, USB */
 
-struct charger_state charger = { .ok = 1, .enabled = 1, .source = 1, .type = 1, .input_ma = 500,
+struct charger_state charger = { .sample_valid = 1, .ok = 1, .enabled = 1, .source = 1, .type = 1, .input_ma = 500,
                                  .vbat_mv = 7800, .vsys_mv = 7800, .vbus_mv = 5000 };
 
 void charger_poll(void)
@@ -547,9 +551,12 @@ const struct sublink_stats *sublink_stats(void)
     return &sub_stats;
 }
 
+static int cable_connected=1;
+void sim_usb_cable(int plugged) { cable_connected=!!plugged; }
+
 enum usb_state usb_state(void)
 {
-    return USB_OPEN;
+    return cable_connected ? USB_OPEN : USB_NO_CABLE;
 }
 
 const char *usb_state_name(enum usb_state s)

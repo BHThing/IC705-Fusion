@@ -126,7 +126,9 @@ def check_voice(src):
     menu = nocomment(read(src, "app/menu_ui.c"))
     tiles, keyer = menu_tiles(menu)
     check(len(tiles) == 30, "30 MENU positions read (%d)" % len(tiles))
-    check([i for i,t in enumerate(tiles) if not t[0]] == [18,24,28,29], "only the four reserved positions are empty")
+    check([i for i,t in enumerate(tiles) if not t[0]] == [18,28,29], "only the three reserved positions are empty")
+    check(tiles[24:25] == [("power","关机充电","DC top-up","A_OPEN","P_DC")],
+          "top right on MENU 3 is the single-use DC test, not a shutdown action")
     check(keyer == [("keyer", "键控器", "Keyer", "A_KEYSET", "0")], "CW has its own keyer tile")
     voice = [t for t in tiles if t[2] == "Voice"]
     check(len(voice) == 1, "one VOICE tile")

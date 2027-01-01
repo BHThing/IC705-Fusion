@@ -8,6 +8,7 @@
 #include "aprs_digi.h"
 #include "aprs_tx.h"
 #include "gps.h"
+#include "p2_coord.h"
 #include "heap_room.h"
 #include "log.h"
 #include "shackbox_aprs.h"
@@ -204,8 +205,9 @@ static void snapshot(void)
 {
     struct aprs_snap *b = &build;
     uint32_t now = sbx_aprs_seconds(), mine = now_s();
-    int n = sbx_aprs_station_count(), fix = gps.on && gps.fix;
-    int32_t lat = gps.lat_e6, lon = gps.lon_e6;
+    struct saved_place site;
+    int n = sbx_aprs_station_count(), fix = p2_place_effective(&site) != SITE_NONE;
+    int32_t lat = site.lat_e6, lon = site.lon_e6;
 
     if (n > LIST_MAX)
         n = LIST_MAX;

@@ -13,6 +13,7 @@
 static struct {
     char *buf;                          /* lent by the GUI task; 0 cancelled */
     int cap, n, sdf;
+    unsigned generation;                /* an address can be reused after EXIT */
     int write;                          /* 1 write buf[0..n), 0 read into it */
     volatile int state;
 } f;
@@ -22,6 +23,7 @@ static struct {
 void cfg_file_read(int sdf, char *buf, int cap)
 {
     taskENTER_CRITICAL();
+    f.generation++;
     f.buf = buf;
     f.cap = cap;
     f.n = 0;
@@ -34,6 +36,7 @@ void cfg_file_read(int sdf, char *buf, int cap)
 void cfg_file_write(int sdf, const char *buf, int n)
 {
     taskENTER_CRITICAL();
+    f.generation++;
     f.buf = (char *)buf;
     f.cap = n;
     f.n = n;
@@ -56,6 +59,7 @@ int cfg_file_len(void)
 void cfg_file_cancel(void)
 {
     taskENTER_CRITICAL();
+    f.generation++;
     f.buf = 0;
     if (f.state == CFG_F_BUSY)
         f.state = CFG_F_NONE;
@@ -64,7 +68,7 @@ void cfg_file_cancel(void)
 
 /* the file into a block of our own, then into the lent buffer if it is
  * still lent: the card's wait never holds the GUI task's buffer */
-static int read_file(uint32_t dir, const char *name, int cap, int *n)
+static int read_file(uint32_t dir, const char *name, int cap, int *n, unsigned generation)
 {
     uint32_t cluster, size, room;
     uint8_t *t;
@@ -80,7 +84,7 @@ static int read_file(uint32_t dir, const char *name, int cap, int *n)
     if (size && fat_load(cluster, size, t, room))
         s = CFG_F_NOCARD;
     taskENTER_CRITICAL();
-    if (s == CFG_F_READ && f.buf && f.state == CFG_F_BUSY) {
+    if (s == CFG_F_READ && f.generation == generation && f.buf && f.state == CFG_F_BUSY) {
         memcpy(f.buf, t, size);
         f.buf[size] = 0;
     }
@@ -92,18 +96,18 @@ static int read_file(uint32_t dir, const char *name, int cap, int *n)
 
 /* the lent bytes to the card, from a copy of our own (fat_write wants it
  * aligned, and the page may close meanwhile: then nothing is written) */
-static int write_file(uint32_t dir, const char *name)
+static int write_file(uint32_t dir, const char *name, unsigned generation)
 {
     char *t;
     int n, r;
 
     taskENTER_CRITICAL();
-    n = f.buf ? f.n : -1;
+    n = f.generation == generation && f.buf ? f.n : -1;
     taskEXIT_CRITICAL();
     if (n < 0 || !heap_room((size_t)n + 4) || !(t = pvPortMalloc((size_t)n + 4)))
         return CFG_F_FAILED;
     taskENTER_CRITICAL();
-    if (f.buf && f.state == CFG_F_BUSY)
+    if (f.generation == generation && f.buf && f.state == CFG_F_BUSY)
         memcpy(t, f.buf, (unsigned)n);
     else
         n = -1;
@@ -119,21 +123,35 @@ void cfg_file_poll(void)
 {
     const char *name;
     uint32_t dir;
-    int s, n = 0;
+    int s, n = 0, sdf, write, cap;
+    unsigned generation;
 
     if (f.state != CFG_F_BUSY)
         return;
-    name = sdp_file_name(f.sdf);
-    if ((!ic705_dir && card_open()) || !ic705_dir || sdp_file_dir(f.sdf, &dir))
+    /* Snapshot the descriptor, not the GUI's pointer. A slow FAT read can
+     * outlive the page and even overlap a new read using the same address.
+     * Only the request that lent the buffer can receive bytes or a result. */
+    taskENTER_CRITICAL();
+    if (f.state != CFG_F_BUSY) {
+        taskEXIT_CRITICAL();
+        return;
+    }
+    generation = f.generation;
+    sdf = f.sdf;
+    write = f.write;
+    cap = f.cap;
+    taskEXIT_CRITICAL();
+    name = sdp_file_name(sdf);
+    if ((!ic705_dir && card_open()) || !ic705_dir || sdp_file_dir(sdf, &dir))
         s = CFG_F_NOCARD;
-    else if (f.write)
-        s = write_file(dir, name);
+    else if (write)
+        s = write_file(dir,name,generation);
     else
-        s = read_file(dir, name, f.cap, &n);
+        s = read_file(dir,name,cap,&n,generation);
     if (s == CFG_F_NOCARD || s == CFG_F_BIG)
         LOGW("%s: not read (%d)", name, s);
     taskENTER_CRITICAL();
-    if (f.state == CFG_F_BUSY && f.buf) {
+    if (f.generation == generation && f.state == CFG_F_BUSY && f.buf) {
         f.n = s == CFG_F_READ ? n : 0;
         f.state = s;
     }

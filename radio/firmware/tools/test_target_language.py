@@ -102,9 +102,9 @@ def languages(img):
     full = lang.read((ROOT / "firmware/src/ui/lang/zh.txt").read_bytes(), en).entries
     assert len(full) == len(en) == len(keys)
     (n,) = img.integers(img.addr["lang_str_n"])
-    # The fixture checks actual P1 ID counts and field offsets. Review
+    # The fixture checks P2.1 ID counts and field offsets. Review
     # these in ui/lang.h if the ABI or the catalog size changes.
-    assert n == (2567 if img.name == "APP" else 3982)
+    assert n == (2748 if img.name == "APP" else 3982), (img.name, n)
     order = [keys[h] for h in img.integers(img.addr["lang_key_hash"], n - 1)]
     assert len(set(order)) == n - 1
     if img.name == "APP":
@@ -123,7 +123,7 @@ def languages(img):
     verify(en)
     raw = (SD / "IC-705/LANG.TXT").read_bytes()
     f, work, arena = MEM, MEM + 0x1000, MEM + 0x50000
-    # ARMv7 EABI offsets, see struct lang_load in ui/lang.h, P1 (STR_N=3982).
+    # ARMv7 EABI offsets, see struct lang_load in ui/lang.h, P2.1 (STR_N=3982).
     index_bytes = ((n * 17 + 31) // 32) * 4
 
     def load(data, capacity=0, chunk=4096):
@@ -488,6 +488,10 @@ def view(name, kind, save, cases):
     screen = img.call("lv_screen_active")
     img.call("lv_obj_set_style_bg_color", screen, 0x10141C, 0)
     boot(img, kind)
+    # MAP's normal app_def.start() attaches the standalone canvas before
+    # FreeRTOS runs gui_build. Call just its non-peripheral setup here.
+    if name == "MAP":
+        img.call("map_render_init")
     img.call("gui_build", screen, budget=70000000)
     for case in cases:
         tag = name + "-" + case

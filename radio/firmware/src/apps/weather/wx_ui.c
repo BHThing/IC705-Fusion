@@ -5,9 +5,10 @@
 #include "cfg_file.h"
 #include "dig_ui.h"
 #include "gps.h"
+#include "p2_coord.h"
 #include "heap_room.h"
 #include "kit_page.h"
-#include "kit_wifi.h"
+#include "wx_host.h"
 #include "lang.h"
 #include "page_mem.h"
 #include "popup.h"
@@ -62,7 +63,7 @@ static uint32_t utc_now(void)
     int y, mo, d, hh, mm, ss;
 
     if (!timeset_ok(&gps, now_ms()))
-        return kit_utc();
+        return wx_host_utc();
     do {
         at = gps.rmc_ms;
         y = gps.year, mo = gps.month, d = gps.day;
@@ -125,19 +126,18 @@ static void return_state(void)
 static void tell(void)
 {
     struct settings s;
-    struct kit_net net;
+    int on,checked;
     char grid[7];
 
     settings_get(&s);
     memcpy(grid, s.ft8_grid, 6);
     grid[6] = 0;
-    sbx_wx_set_position_in(u.w, gps.on && gps.fix, gps.lat_e6, gps.lon_e6, grid);
-    kit_net_get(&net);
-    struct kit_roots roots;
-    kit_roots_get(&roots);
-    u.f.require_checked = roots.on;
-    u.joined = net.joined;
-    sbx_wx_set_net_in(u.w, net.on, u.joined);
+    struct saved_place site;
+    int fix=p2_place_effective(&site);
+    sbx_wx_set_position_in(u.w,fix != SITE_NONE,site.lat_e6,site.lon_e6,grid);
+    wx_host_net(&on,&u.joined,&checked);
+    u.f.require_checked = checked;
+    sbx_wx_set_net_in(u.w,on,u.joined);
 }
 
 static void on_return(lv_event_t *e)

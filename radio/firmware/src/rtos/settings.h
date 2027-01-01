@@ -13,6 +13,15 @@
 
 /* A new field goes at the end, with its default in settings.c */
 #define WIFI_ROOTS_ON 0x5a              /* wifi_roots */
+/* Fusion keeps the selected site apart from the receiver's actual fix
+ * and the station's callsign/grid. Signed microdegrees, altitude in dm.
+ * A zero record, old settings or an unknown signature means live GPS. */
+struct saved_place {
+    int32_t lat_e6, lon_e6, alt_dm;
+    uint8_t origin, use_fixed;
+    uint16_t signature;
+};
+
 struct settings {
     uint32_t starts;                    /* times the program started with the card */
     /* the lvgl program's receiver, as it was left */
@@ -804,6 +813,10 @@ struct settings {
      * reset) OFF */
     uint8_t tx_delay[3];
     uint8_t pad_j16;                      /* 1035 */
+#ifndef FUSION_BOOT_CONSOLE
+    struct saved_place place;              /* 1036..1051, local display/query site */
+#endif
+
 };
 
 
@@ -867,7 +880,7 @@ void settings_get(struct settings *s);  /* any task */
 void settings_set(const struct settings *s);
 /* Any task: @n bytes of the settings from byte @off into @dst, under
  * settings_get's lock: one field read without a whole struct settings
- * (960 bytes) on the caller's stack or kept static for it. Bytes past the
+ * (1052 bytes) on the caller's stack or kept static for it. Bytes past the
  * struct are not read. SETTINGS_FIELD names the field, its size checked
  * against @dst's at compile time: SETTINGS_FIELD(fd_node, &node). */
 void settings_read(size_t off, void *dst, size_t n);

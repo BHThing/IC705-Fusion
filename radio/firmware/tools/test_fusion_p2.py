@@ -173,9 +173,15 @@ def main(package, dest, tmp):
         (more+((144,174),),'MAP',''),(pic+((149,240),),'SSTV','view=album'),
         (pic+((265,245),),'SSTV','view=rx'),(pic+((408,246),),'SSTV','view=send'),
         ((band,(344,240)),'WEATHER','tab=hf'),(((34,75,1320),),'WEATHER','tab=hf')]:
-        s=run(*path,expected=('handover '+app+'.BIN','tx=0',arg))
-        assert s.count('handover ')==1
-    run(band,(344,245),radio='435800000 FM',expected=('handover WEATHER.BIN','tab=vu'))
+        if app in ('WEATHER','SAT','MAP'):
+            s=run(*path,'p21state','EXIT','p21state',
+                  expected=('page='+app,'rx_only=1 guard=1 on_air=0','rx_only=0 guard=0 on_air=0',arg))
+            assert 'handover ' not in s
+        else:
+            s=run(*path,expected=('handover '+app+'.BIN','tx=0',arg))
+            assert s.count('handover ')==1
+    s=run(band,(344,245),'p21state',radio='435800000 FM',expected=('page=WEATHER','tab=vu'))
+    assert 'handover ' not in s
     run(band,(148,135),'p2bank save','p2bank reload','p2bank get 5 0','p2bank get 2 0',
         band,(148,135,1250),(195,234),'p2bank save','p2bank reload','p2bank get 5 1',
         'p2bank truncate B','p2bank reload','p2bank get 5 0','p2bank get 5 1',

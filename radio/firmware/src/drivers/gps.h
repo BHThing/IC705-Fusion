@@ -46,6 +46,10 @@ struct gps_state {
 };
 
 extern struct gps_state gps;
+/* A complete, paired RMC position. rmc_ms can be fresh without one.
+ * Kept outside gps_state so the common boot monitor ABI stays intact. */
+extern uint32_t gps_pos_ms;
+extern int gps_pos_valid;
 
 void gps_init(void);            /* the GPS task (once, from APP.BIN); it waits for gps_set_on() */
 void gps_set_on(int on);        /* switch the receiver on (started) or off (stopped, saved, unpowered) */

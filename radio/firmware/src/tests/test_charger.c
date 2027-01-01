@@ -116,5 +116,27 @@ int main(void)
     on_dc();
     reg[0x26] = 0;
     CHECK_EQ(second(), 50);
+    /* One missing register must invalidate the diagnostic sample and
+     * shutdown opt-in, without changing the existing TX supply guard. */
+    CHECK(!charger.sample_valid);
+    for (int j=0;j<3;j++) {
+        int addr=j==0?0x28:j==1?0x2C:0x26;
+        on_dc();
+        CHECK(charger.sample_valid);
+        dead[addr]=1;
+        CHECK_EQ(second(),100);
+        CHECK(!charger.sample_valid);
+        dead[addr]=0;
+        CHECK_EQ(second(),100);
+        CHECK(charger.sample_valid);
+        bus_dead=1;
+        second();
+        CHECK(!charger.sample_valid);
+        bus_dead=0;
+        second();
+        CHECK(!charger.sample_valid);   /* no request during the error */
+        second();
+        CHECK(charger.sample_valid);
+    }
     return check_done("test_charger");
 }

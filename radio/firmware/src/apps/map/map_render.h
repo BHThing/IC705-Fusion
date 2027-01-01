@@ -42,6 +42,9 @@ struct map_read {
 
 /* main()/start: clear the state and the frame buffer */
 void map_render_init(void);
+/* SD owner only. Supply MAP_W * MAP_H pixels, or NULL to detach after
+ * the GUI has destroyed the canvas and the last poll has returned. */
+void map_render_attach(uint16_t *pixels);
 /* the remote task: our own place (from the GPS, or the grid), or none */
 void map_render_set_me(int have, int32_t lat_e6, int32_t lon_e6);
 /* the remote task: the station list the app loaded from STATIONS.CSV
@@ -55,6 +58,10 @@ int map_render_scan_files(void);
  * render if anything changed, verify one not-yet-checked file, and refill
  * the readout. @now_s: seconds, for fading the stations. */
 void map_render_poll(uint32_t now_s);
+/* Integrated UI: verify only the tiles actually used for a frame. An EXIT
+ * can stop a lengthy card read at a sector boundary. No LVGL on this task. */
+void map_render_visible(uint32_t now_s);
+void map_render_cancel(void);
 
 /* any task: the GUI's intents (applied by the next poll) */
 void map_render_pan(int dx, int dy);    /* drag the map by pixels */

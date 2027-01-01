@@ -8,6 +8,7 @@
 #include "sat_sky.h"
 #include "sat_trk.h"
 #include "sat_ui.h"
+#include "p2_coord.h"
 #include "theme.h"
 #include "sd_paths.h"
 #include "lang.h"
@@ -20,7 +21,7 @@
 #define COLS 4
 static struct {
     lv_obj_t *root, *sky, *row[DISPLAY_ROWS], *cell[DISPLAY_ROWS][COLS];
-    lv_obj_t *track, *track_lbl, *utc, *pager, *number, *note, *az, *down, *dop;
+    lv_obj_t *track, *track_lbl, *utc, *source, *pager, *number, *note, *az, *down, *dop;
     lv_obj_t *panel, *info, *title, *body, *list, *err, *details;
     void (*exit)(void);
     int built, second, detail, dirty;
@@ -194,7 +195,8 @@ void sat_ui_build(lv_obj_t *root,int top,void (*exit)(void))
     u.details=p2_label(u.panel,"",14,F_ACC,0,0);
     u.pager=p2_button(bar,209,3,52,37,F_BTN,0,0,0,on_flip,0);
     u.number=p2_label(u.pager,"",16,F_TXT,0,0);
-    u.utc=p2_label(bar,"",14,F_SUB,79,0);
+    u.utc=p2_label(bar,"",14,F_SUB,79,-10);
+    u.source=p2_label(bar,"",14,F_MINT,79,9);
     u.track=p2_button(bar,375,3,98,37,F_BTN,0,0,0,on_track,0);
     p2_icon(u.track,&p2_ic_gps,-31,0,F_ACC);
     u.track_lbl=p2_label(u.track,"",14,F_TXT,12,0);
@@ -329,7 +331,7 @@ static void show_details(const char *warning)
     else lv_snprintf(f,sizeof f,"--");
     lv_snprintf(t,sizeof t,"%s\n%s\n%s %s %s\n%s %s\n%s  %s",
                 pass,range,P2("下行","Down"),f,s.sel_down_hz?sat_list_mode_name(s.sel_mode):"",
-                P2("位置","Position"),s.from_grid?P2("网格估算","Grid estimate"):"GPS",
+                P2("位置","Position"),s.from_grid==2?P2("固定位置","Fixed"):s.from_grid?P2("网格估算","Grid estimate"):"GPS",
                 "TLE",P2("仅跟踪接收频率","Receive only"));
     lv_label_set_text(u.body,t);
 }
@@ -342,6 +344,13 @@ void sat_ui_update(void)
     if(!u.dirty && !memcmp(&s,&shown,sizeof s))return;
     u.dirty=0;
     int ok=s.state==SAT_ST_OK;
+    /* Remains visible even when the status line shows a stale TLE
+     * or when the receiver has a saved site but no valid UTC yet. */
+    struct saved_place site;
+    int fixed=ok ? s.from_grid==2 : p2_place_saved(&site) && site.use_fixed;
+    lv_label_set_text(u.source,fixed ? P2("固定位置","Fixed") : !ok ? "--" :
+                      s.from_grid ? P2("网格估算","Grid") : "GPS");
+    lv_obj_set_style_text_color(u.source,ui_c(fixed?F_WARM:F_MINT),0);
     if(!ok||s.n_rows<=DISPLAY_ROWS)u.second=0;
     if(!ok)u.detail=0;
     const char *why=ok?note_text(s.note,w,sizeof w):state_text(s.state,w,sizeof w);
@@ -414,7 +423,7 @@ void sat_ui_update(void)
         lv_label_set_text(u.note,t);
     }else{
         lv_snprintf(t,sizeof t,"%s  %s    ·    %s    ·    %s",s.sel_name,s.sel_down_hz?sat_list_mode_name(s.sel_mode):"",
-                    s.from_grid?P2("网格估算","Grid estimate"):"GPS",
+                    s.from_grid==2?P2("固定位置","Fixed"):s.from_grid?P2("网格估算","Grid estimate"):"GPS",
                     s.track&&s.tuning?P2("下行多普勒跟踪","Doppler tracking"):P2("仅接收","Receive only"));
         lv_label_set_text(u.note,t);
     }

@@ -15,6 +15,7 @@
 #include "app_kit.h"
 #include "fat.h"
 #include "gps.h"
+#include "p2_coord.h"
 #include "hc_stations.h"
 #include "lib.h"
 #include "maiden.h"
@@ -83,8 +84,9 @@ static void update_me(void)
     struct settings s;
     int32_t lat, lon;
 
-    if (gps.fix) {
-        map_render_set_me(1, gps.lat_e6, gps.lon_e6);
+    struct saved_place site;
+    if (p2_place_effective(&site)) {
+        map_render_set_me(1, site.lat_e6, site.lon_e6);
         return;
     }
     settings_get(&s);

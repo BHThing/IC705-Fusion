@@ -19,6 +19,7 @@
 #include "dials.h"
 #include "gps.h"
 #include "gps_ui.h"
+#include "p2_place_ui.h"
 #include "passband.h"
 #include "radio.h"
 #include "refcal_ui.h"
@@ -65,6 +66,8 @@
 #include "scout_run.h"
 #include "scout_ui.h"
 #include "app_go.h"
+#include "p2_tools.h"
+#include "p2_return.h"
 #include "apps.h"
 #include "contest_ui.h"
 #include "emg.h"
@@ -953,7 +956,7 @@ static const struct tile_def menu_tiles[MENU_PAGES][10] = {
         TILE(album,"相册","Album",F_BLUE,A_ALBUM,P_SSTV),
         TILE(phone,"手机传图","Phone",F_MINT,A_PHONE,P_SSTV),
         TILE(sat,"卫星","Satellite",F_WARM,A_OPEN,P_SAT),
-        {0},
+        TILE(power,"关机充电","DC top-up",F_WARM,A_OPEN,P_DC),
         TILE(weatherRadio,"天气/传播","WX / Prop",F_ACC,A_FORECAST,P_WEATHER),
         TILE(map,"地图","Map",F_BLUE,A_OPEN,P_MAP),
         TILE(display,"显示","Display",F_ACC,A_OPEN,P_DISP),
@@ -1700,7 +1703,7 @@ static void build_batt(void)
 /* a page that is a card app whose file is not on the card (apps.h) */
 static int not_installed(enum page p)
 {
-    const struct app_tile *t = app_tile(p);
+    const struct app_tile *t = p2_resident(p) ? 0 : app_tile(p);
 
     return t && apps_there(app_tile_of(t->file)) == 0;
 }
@@ -1708,6 +1711,19 @@ static int not_installed(enum page p)
 /* the page shows tiles that may be card apps: their files looked for, and
  * the page built again if the answer is not the one it was built with */
 static unsigned tiles_seq;
+static int tiles_zh, tiles_loaded;
+#define GRID_TEXT(zh,en) (tiles_zh ? (zh) : (en))
+
+static const char *grid_name(unsigned id)
+{
+    if (tiles_zh && !tiles_loaded) {
+        switch (id) {
+#include "p2_nav_zh.inc"
+        default: break;
+        }
+    }
+    return tr_id(id);
+}
 
 static void look_for_apps(void)
 {
@@ -1717,12 +1733,15 @@ static void look_for_apps(void)
 
 static void build_menu(int m)
 {
+    tiles_zh = p2_return_chinese();
+    tiles_loaded = lang_active();
+    pg.held = 0;
     lv_obj_t *root = pg.root = p2_box(lv_layer_top(),0,0,480,272,F_BG,0);
     lv_obj_add_flag(root,LV_OBJ_FLAG_CLICKABLE);
     lv_obj_t *bar = p2_box(root,0,0,480,44,F_TOP,0);
     p2_box(bar,0,43,480,1,F_EDGE,0);
     p2_label(bar,"MENU",18,F_TXT,m == 2 ? -24 : -8,0);
-    p2_label(bar,m == 0 ? "1" : m == 1 ? "2" : P2("扩展","More"),18,F_ACC,m == 2 ? 29 : 34,0);
+    p2_label(bar,m == 0 ? "1" : m == 1 ? "2" : GRID_TEXT("扩展","More"),18,F_ACC,m == 2 ? 29 : 34,0);
     for (int i = 0; i < 10; i++) {
         const struct tile_def *d = tile_at(m,i);
         if (!d->symbol || d->act == A_NONE)
@@ -1730,17 +1749,17 @@ static void build_menu(int m)
         int missing = d->page && not_installed((enum page)d->page);
         lv_obj_t *k = p2_button(root,8 + (i % 5)*94,51 + (i / 5)*86,88,80,
                                 missing ? F_TOP : F_TILE,0,0,0,on_tile,i);
-        const char *label = P2(d->zh,d->en);
+        const char *label = GRID_TEXT(d->zh,d->en);
         p2_icon(k,d->symbol,0,missing?-19:-14,
                 missing ? F_SUB : d->color);
         p2_label(k,label,16,missing?F_SUB:F_TXT,0,missing?5:18);
         if(missing)
-            p2_label(k,P2("未安装","Missing"),14,F_SUB,0,24);
+            p2_label(k,GRID_TEXT("未安装","Missing"),14,F_SUB,0,24);
     }
     look_for_apps();
     lv_obj_t *extra = p2_button(root,8,224,104,41,m==2?F_ACC:F_DEEP,0,0,0,on_page_no,2);
     p2_icon(extra,&p2_ic_grid,-19,0,m==2?F_INK:F_ACC);
-    p2_label(extra,P2("扩展","More"),16,m==2?F_INK:F_ACC,11,0);
+    p2_label(extra,GRID_TEXT("扩展","More"),16,m==2?F_INK:F_ACC,11,0);
     for (int i=0;i<2;i++)
         p2_button(root,184+60*i,224,53,41,m==i?F_ACC:F_BTN,i?"2":"1",18,m==i?F_INK:F_TXT,on_page_no,i);
     lv_obj_t *back = p2_button(root,384,224,87,41,F_BTN,0,0,0,on_return,0);
@@ -1850,8 +1869,8 @@ static const char *digi_tile_name(int r)
 {
     enum page p = menu_digi_modes[r].page;
 
-    return p == P_WLGW ? tr(STR_NAV_DIGI_TILE_WLGW) : p == P_VMEM ? tr(STR_NAV_DIGI_TILE_VMEM)
-           : p == P_KEYER ? tr(STR_NAV_DIGI_TILE_KEYER) : tr_id(menu_digi_modes[r].name);
+    return p == P_WLGW ? grid_name(STR_NAV_DIGI_TILE_WLGW) : p == P_VMEM ? grid_name(STR_NAV_DIGI_TILE_VMEM)
+           : p == P_KEYER ? grid_name(STR_NAV_DIGI_TILE_KEYER) : grid_name(menu_digi_modes[r].name);
 }
 
 /* the DIGITAL row of tile @i on the page shown, -1 an empty place */
@@ -1886,7 +1905,7 @@ static void on_digi_hold(lv_event_t *e)
     if (r < 0)
         return;
     pg.held = 1;
-    lv_snprintf(t, sizeof t, "%s: %s", tr_id(menu_digi_modes[r].name), tr_id(menu_digi_modes[r].what));
+    lv_snprintf(t, sizeof t, "%s: %s", grid_name(menu_digi_modes[r].name), tr_id(menu_digi_modes[r].what));
     menu_ui_note(t);
     lv_obj_set_size(note, 440, 64);
     lv_obj_align(note, LV_ALIGN_CENTER, 0, 0);
@@ -1914,6 +1933,8 @@ static void digi_shortcut(lv_event_t *e)
 
 static void build_digi(void)
 {
+    tiles_zh = p2_return_chinese();
+    tiles_loaded = lang_active();
     char t[12];
     if (pg.digi < 0 || pg.digi >= MENU_DIGI_PAGES)
         pg.digi = 0;
@@ -1923,8 +1944,8 @@ static void build_digi(void)
     lv_obj_t *bar = p2_box(root,0,0,480,44,F_TOP,0);
     p2_box(bar,0,43,480,1,F_EDGE,0);
     p2_icon(p2_button(bar,0,0,45,43,F_TOP,0,0,0,on_return,0),&p2_ic_back,0,0,F_TXT);
-    lv_obj_align(p2_label(bar,P2("数字模式","Digital"),18,F_TXT,0,0),LV_ALIGN_LEFT_MID,50,0);
-    lv_obj_align(p2_label(bar,tr_id(menu_digi_groups[pg.digi]),14,F_SUB,0,0),LV_ALIGN_RIGHT_MID,-142,0);
+    lv_obj_align(p2_label(bar,GRID_TEXT("数字模式","Digital"),18,F_TXT,0,0),LV_ALIGN_LEFT_MID,50,0);
+    lv_obj_align(p2_label(bar,grid_name(menu_digi_groups[pg.digi]),14,F_SUB,0,0),LV_ALIGN_RIGHT_MID,-142,0);
     int prev=(pg.digi+MENU_DIGI_PAGES-1)%MENU_DIGI_PAGES, next=(pg.digi+1)%MENU_DIGI_PAGES;
     p2_button(bar,345,2,40,39,F_BTN,"<",18,F_TXT,on_page_no,prev);
     p2_button(bar,433,2,41,39,F_BTN,">",18,F_TXT,on_page_no,next);
@@ -1934,7 +1955,7 @@ static void build_digi(void)
         int r=digi_tile_row(i);
         if(r<0)continue;
         enum page p=menu_digi_modes[r].page;
-        const struct app_tile *app=app_tile(p);
+        const struct app_tile *app=p2_resident(p) ? 0 : app_tile(p);
         int state=app?apps_there(app_tile_of(app->file)):1;
         const char *name=p==P_FT8?"FT8/FT4":digi_tile_name(r);
         int px=lv_text_get_width(name,lv_strlen(name),p2_font(16),0)<=84?16:14;
@@ -1947,11 +1968,11 @@ static void build_digi(void)
         lv_obj_t *title=p2_label(k,name,px,state==0?F_SUB:F_TXT,0,6);
         if(lv_text_get_width(name,lv_strlen(name),p2_font(px),0)>84)
             lv_obj_set_style_text_font(title,&ui_font_semi_12,0);
-        const char *note=!app?P2("内置","Built in"):state<0?P2("检查中","Checking"):
-                         state==0?P2("未安装","Missing"):P2("已安装","Installed");
+        const char *note=!app?GRID_TEXT("内置","Built in"):state<0?GRID_TEXT("检查中","Checking"):
+                         state==0?GRID_TEXT("未安装","Missing"):GRID_TEXT("已安装","Installed");
         p2_label(k,note,14,state>0?F_MINT:state==0?F_SUB:F_WARM,0,24);
     }
-    const char *labels[]={P2("图片","Picture"),P2("相册","Album"),P2("手机传图","Phone"),P2("主屏","Home")};
+    const char *labels[]={GRID_TEXT("图片","Picture"),GRID_TEXT("相册","Album"),GRID_TEXT("手机传图","Phone"),GRID_TEXT("主屏","Home")};
     const lv_image_dsc_t *const symbols[]={&p2_ic_picSmall,&p2_ic_albumSmall,&p2_ic_phoneSmall,&p2_ic_displaySmall};
     for(int i=0;i<4;i++){
         lv_obj_t *k=p2_button(root,8+117*i,224,113,41,i?F_BTN:F_DEEP,0,0,0,digi_shortcut,i);
@@ -1960,6 +1981,7 @@ static void build_digi(void)
     }
     look_for_apps();
 }
+#undef GRID_TEXT
 
 /* the MAIN dial on DIGITAL: @steps tile pages on, or back */
 static void digi_turn(int steps)
@@ -2868,6 +2890,11 @@ const char *menu_ui_tx_missing(int mode, int src)
 {
     struct settings s;
 
+    /* Native tools were receive-only as independent apps. Refuse all
+     * key-up sources at the same radio check as the station guard. */
+    if (p2_tools_rx_only())
+        return "RX ONLY";
+
     settings_get(&s);
     switch (mode) {
     case RADIO_DV:                      /* and a repeater route only as DR chose it (dr.h) */
@@ -3257,6 +3284,10 @@ int menu_ui_input(const struct input_event *e)
             ui_popup_close();
         return 1;
     }
+    if (pg.at==P_GPS && p2_place_input(e))
+        return 1;
+    if (p2_resident(pg.at) && !ui_popup_is_open() && p2_tools_input(e))
+        return 1;
     if (ui_popup_is_open() && pg.at == P_MYST)          /* the entry: the rest is its */
         return 1;
     if (e->type == INPUT_DIAL && e->id == DIAL_MAIN) {
@@ -3495,9 +3526,9 @@ void menu_ui_update(int dv)
         note = 0;
     }
     fpga_look_poll();                   /* SET > Function > FPGA's answer, once looked */
-    if ((pg.at == P_DIGI || menu_no(pg.at) >= 0) && tiles_seq != apps_there_seq() && !pg.held && pg.want == P_NONE &&
-        !pg.close)
-        want(pg.at);                    /* a card app's file come or gone: its tile says so */
+    if ((pg.at == P_DIGI || menu_no(pg.at) >= 0) && !pg.held && !pg.close && pg.want == P_NONE &&
+        (tiles_seq != apps_there_seq() || tiles_zh != p2_return_chinese() || tiles_loaded != lang_active()))
+        want(pg.at);                    /* Preserve the page and group when the card answers late. */
     if (pg.close || pg.want != P_NONE) {
         ask_close();                    /* a question over the page goes with it */
         if (pg.root != NULL)
@@ -3608,7 +3639,9 @@ void menu_ui_update(int dv)
             kmem_ui_closed();
         if (pg.at == P_FD)
             fd_ui_closed();             /* the network closed, the log kept */
-        if (app_tile(pg.at))
+        if (p2_resident(pg.at))
+            p2_tools_closed();
+        else if (app_tile(pg.at))
             app_go_closed();
         pg.root = 0;
         pg.at = P_NONE;
@@ -3623,6 +3656,15 @@ void menu_ui_update(int dv)
                 pg.wiz_to = P_NONE;     /* the wizard's way back: for the page it handed over to only */
             if (menu_no(pg.at) >= 0)
                 build_menu(menu_no(pg.at));
+            else if (p2_resident(pg.at)) {
+                if (pg.at == P_WEATHER)
+                    pg.root = frame(0,tr(STR_NAV_DIGI_WEATHER));
+                else {
+                    pg.root = p2_box(lv_layer_top(),0,0,480,272,F_BG,0);
+                    lv_obj_add_flag(pg.root,LV_OBJ_FLAG_CLICKABLE);
+                }
+                p2_tools_open(pg.at,pg.root,BAR_H,pg.entry_arg,go_back);
+            }
             else if (app_tile(pg.at))
                 build_app(app_tile(pg.at));
             else if (pg.at == P_GPS)
@@ -3854,7 +3896,9 @@ void menu_ui_update(int dv)
         kmem_ui_update();
     if (pg.at == P_FD)
         fd_ui_update();
-    if (app_tile(pg.at))
+    if (p2_resident(pg.at))
+        p2_tools_tick();
+    else if (app_tile(pg.at))
         app_go_update();
     dmm_ui_tick();                      /* the DMM alarm's bubble, the page open or not */
 }

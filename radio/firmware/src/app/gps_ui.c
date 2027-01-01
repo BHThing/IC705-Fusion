@@ -13,6 +13,9 @@
 #include "task.h"
 #include "gps.h"
 #include "gps_ui.h"
+#include "p2_place_ui.h"
+#include "p2_coord.h"
+#include "p2.h"
 #include "lib.h"
 #include "menu_ui.h"
 #include "popup.h"
@@ -25,6 +28,8 @@
 
 #define SKY_W   232                     /* the left half */
 #define KEY_H   38
+static lv_obj_t *fixed_mark;
+static int marked;
 #define COL_X   244                     /* the right half's two columns */
 #define COL2_X  364
 #define VAL_DX  40                      /* a value after its label: left column */
@@ -230,6 +235,9 @@ static void on_key(lv_event_t *e)
     case 3:
         gps.raw = !gps.raw;
         break;
+    case 4:
+        p2_place_open();
+        break;
     default:
         if (g.exit)
             g.exit();
@@ -251,7 +259,7 @@ static void on_log(lv_event_t *e)
 
 static lv_obj_t *key(int i, int y, const char *name, lv_obj_t **text)
 {
-    lv_obj_t *k = ui_box(g.root, 6 + i * 94, y, 88, KEY_H), *l;
+    lv_obj_t *k = ui_box(g.root, 5 + i * 79, y, 74, KEY_H), *l;
 
     ui_tile_style(k, UI_TILE_NORMAL);
     lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
@@ -299,13 +307,13 @@ void gps_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_obj_center(g.chip_text);
 
     /* the figures */
-    g.grid = field(COL_X, top + 6, "Grid", &ui_font_bold_18, UI_CYAN);
-    g.sats = field(COL2_X, top + 6, "Sats", &ui_font_bold_16, UI_FG);
-    g.pos = field(COL_X, top + 30, "Pos", &ui_font_semi_14, UI_FG);
-    g.alt = field(COL_X, top + 49, "Alt", &ui_font_semi_14, UI_FG);
+    g.grid = field(COL_X, top + 6, P2("网格","Grid"), &ui_font_bold_18, UI_CYAN);
+    g.sats = field(COL2_X, top + 6, P2("卫星","Sats"), &ui_font_bold_16, UI_FG);
+    g.pos = field(COL_X, top + 30, P2("坐标","Pos"), &ui_font_semi_14, UI_FG);
+    g.alt = field(COL_X, top + 49, P2("高度","Alt"), &ui_font_semi_14, UI_FG);
     g.hdop = field(COL2_X, top + 49, "HDOP", &ui_font_semi_14, UI_FG);
     g.utc = field(COL_X, top + 68, "UTC", &ui_font_semi_14, UI_FG);
-    g.local = field(COL2_X, top + 68, "Local", &ui_font_semi_14, UI_AMBER);
+    g.local = field(COL2_X, top + 68, P2("本地","Local"), &ui_font_semi_14, UI_AMBER);
 
     /* the GPS Logger: a row of its own, touched to turn it on or off */
     g.log_row = ui_box(root, COL_X - 4, top + 88, LV_HOR_RES - COL_X - 2, 20);
@@ -325,7 +333,7 @@ void gps_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 
     /* GPS on / off: a switch on its own (no key round it), green with its
      * knob right when on; a touch anywhere in the first key's place */
-    g.k_on = ui_box(root, 6, ky, 88, KEY_H);
+    g.k_on = ui_box(root, 5, ky, 74, KEY_H);
     lv_obj_add_flag(g.k_on, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(g.k_on, on_key, LV_EVENT_CLICKED, (void *)(intptr_t)0);
     g.track = ui_box(g.k_on, 0, 0, 48, 24);
@@ -339,7 +347,11 @@ void gps_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     key(1, ky, tr(STR_GPS_HOT), 0);                       /* a hot start (@GSP) */
     key(2, ky, tr(STR_GPS_COLD), 0);                      /* a cold start (@GCD) */
     g.k_log = key(3, ky, tr(STR_GPS_NMEA), 0);            /* the sentences to the log */
-    ui_return_icon(key(4, ky, "", 0));          /* back, as on the other pages */
+    key(4,ky,P2("位置","Position"),0);
+    fixed_mark=p2_label(root,"",14,F_WARM,0,0);
+    lv_obj_align(fixed_mark,LV_ALIGN_TOP_LEFT,9,1);
+    marked=-1;
+    ui_return_icon(key(5, ky, "", 0));          /* back, as on the other pages */
     g.cycle = gps.cycle - 1;                    /* everything at the first update */
     g.on = g.raw = -1;
     gps_ui_update();
@@ -347,6 +359,7 @@ void gps_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 
 void gps_ui_closed(void)
 {
+    p2_place_close();
     g.root = 0;
 }
 
@@ -404,6 +417,13 @@ void gps_ui_update(void)
 
     if (!g.root)
         return;
+    p2_place_tick();
+    struct saved_place site;
+    int fixed=p2_place_saved(&site) && site.use_fixed;
+    if (fixed!=marked) {
+        marked=fixed;
+        lv_label_set_text(fixed_mark,fixed?P2("固定位置已启用","Fixed position on"):"");
+    }
     if (on != g.on) {
         g.on = on;
         lv_obj_set_style_bg_color(g.track, ui_c(on ? UI_GREEN : UI_FAINT), 0);

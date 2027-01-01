@@ -78,7 +78,7 @@ func (a *station) benchRoute(action string, w http.ResponseWriter, r *http.Reque
 		if e := decode(w, r, &req); e != nil {
 			return nil, e
 		}
-		a.note("核对 P2 标识，检查接收 DSP", 0, 1)
+		a.note("核对 P2.1 标识，检查接收 DSP", 0, 1)
 		if e := rr.startConsole(req, a.data.demo); e != nil {
 			return nil, e
 		}
@@ -88,7 +88,7 @@ func (a *station) benchRoute(action string, w http.ResponseWriter, r *http.Reque
 		if e := decode(w, r, &req); e != nil {
 			return nil, e
 		}
-		a.note("读取并校验 P2 卡内发布标题", 0, 1)
+		a.note("读取并校验 P2.1 卡内发布标题", 0, 1)
 		if e := rr.readLabel(req.Session); e != nil {
 			if rr.ConsoleError != "" {
 				b.consoleFault(e)
@@ -101,7 +101,7 @@ func (a *station) benchRoute(action string, w http.ResponseWriter, r *http.Reque
 		rr.ConsoleError = ""
 	case "bench/probe":
 		if !rr.Connected || rr.console == nil || rr.Reading.TX {
-			return nil, errors.New("需要在 RX 状态连接 P2 诊断口")
+			return nil, errors.New("需要在 RX 状态连接 P2.1 诊断口")
 		}
 		if e := rr.probe(true, true); e != nil {
 			b.consoleFault(e)

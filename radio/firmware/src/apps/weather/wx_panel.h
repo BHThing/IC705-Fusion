@@ -6,6 +6,7 @@
 
 struct wx_fetch;
 int wx_panel_back(void);
+const char *wx_panel_tab(void);
 void wx_panel_turn(int steps);
 void wx_panel_make(lv_obj_t *detail, int top, struct hf_fetch *fetch, struct wx_fetch *wx, int *dirty);
 /* Nonzero when an overview is visible and detail labels can be skipped. */

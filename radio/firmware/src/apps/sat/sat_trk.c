@@ -5,6 +5,7 @@
 #include "task.h"
 #include "fat.h"
 #include "gps.h"
+#include "p2_coord.h"
 #include "heap_room.h"
 #include "kit_radio.h"
 #include "log.h"
@@ -37,6 +38,10 @@ static struct {
 } want = { 0, 0, -1 };
 static struct sat_status st;            /* the results, under the critical section */
 static TaskHandle_t task;
+/* EXIT and open can both occur before the next 250 ms worker tick.
+ * A previous session may finish computing but must not publish, tune,
+ * or take the new session's file buffers. */
+static unsigned session;
 
 /* the files: read by the remote task, handed over */
 static volatile int file_want;          /* 1: read them */
@@ -45,6 +50,7 @@ static char *tle_buf, *sats_buf;        /* the reader's to make, the task's to f
 static uint32_t tle_n, sats_n;
 
 struct ctx {
+    unsigned session;
     struct sat_set set;
     struct sat_pass pass[SAT_MAX];
     int64_t retry[SAT_MAX];             /* 0: pass[] good while it lasts; > 0 none till then; < 0 bad */
@@ -134,21 +140,33 @@ static void drop_files(void)
 
 void sat_file_poll(void)
 {
-    int r;
+    unsigned request;
+    int r, claimed, discard;
 
-    if (!file_want)
+    taskENTER_CRITICAL();
+    request = session;
+    claimed = want.open && file_want;
+    discard = !want.open && (tle_buf || sats_buf);
+    if (claimed)
+        file_want = 0;
+    taskEXIT_CRITICAL();
+    if (!claimed && !discard)
         return;
-    drop_files();                       /* left from a read nobody took */
+
+    drop_files();                        /* only this task reads the SD card */
+    if (!claimed)
+        return;
     r = load();
     taskENTER_CRITICAL();
-    file_want = 0;
-    file_res = r;
+    discard = !want.open || request != session;
+    if (!discard)
+        file_res = r;
     taskEXIT_CRITICAL();
-    if (!want.open)                     /* closed meanwhile: nobody will take them */
+    if (discard)
         drop_files();
 }
 
-/* --------------------------------------------------------- the task */
+/* ------------------------------------------------- satellite task */
 
 static int64_t utc_now(void)
 {
@@ -185,11 +203,13 @@ static int16_t deg(double x)
 /* our place: the fix, else the grid; 0 none */
 static int place(struct ctx *c, int32_t *lat, int32_t *lon, int32_t *h, int *from_grid)
 {
-    if (gps.on && gps.fix) {
-        *lat = gps.lat_e6;
-        *lon = gps.lon_e6;
-        *h = gps.alt_dm / 10;
-        *from_grid = 0;
+    struct saved_place site;
+    int source = p2_place_effective(&site);
+    if (source != SITE_NONE) {
+        *lat = site.lat_e6;
+        *lon = site.lon_e6;
+        *h = site.alt_dm / 10;
+        *from_grid = source == SITE_FIXED ? 2 : 0;
         return 1;
     }
     settings_get(&c->set_copy);
@@ -385,8 +405,13 @@ static void chosen(struct ctx *c, int64_t now)
         o->tuning = 1;
         hz = sat_tune_step(&c->tune, heard, rx.hz, e->mode == SAT_MODE_FM);
         if (hz) {
-            kit_rx_tune(KIT_RX_MAIN, hz, c->mode_sent ? KIT_MODE_KEEP : kit_mode_of(e->mode));
-            c->mode_sent = 1;
+            /* A page can close while the orbital calculation is running.
+             * Check again with the GUI excluded before posting any tune. */
+            taskENTER_CRITICAL();
+            if (c->session == session && want.open && want.track && want.sel == s &&
+                !kit_rx_tune(KIT_RX_MAIN,hz,c->mode_sent ? KIT_MODE_KEEP : kit_mode_of(e->mode)))
+                c->mode_sent = 1;
+            taskEXIT_CRITICAL();
         }
         o->tuned_hz = c->tune.asked[0];
     }
@@ -404,19 +429,18 @@ static void step(struct ctx *c)
     o->tuning = 0;
     o->track = want.track;
     if (!c->loaded) {
-        int r = file_res;
+        int r;
         char *t, *s;
         uint32_t tn, sn;
 
-        if (!r) {
-            o->state = SAT_ST_READING;
-            return;
-        }
-        if (r != SAT_ST_OK) {
-            o->state = r;
-            return;
-        }
         taskENTER_CRITICAL();
+        r = want.open && c->session == session ? file_res : 0;
+        if (r != SAT_ST_OK) {
+            taskEXIT_CRITICAL();
+            o->state = r ? r : SAT_ST_READING;
+            return;
+        }
+        file_res = 0;
         t = tle_buf;
         s = sats_buf;
         tn = tle_n;
@@ -487,7 +511,8 @@ static int leave(void)
     bye = !want.open;
     if (bye) {
         task = 0;
-        st.state = SAT_ST_OFF;
+        if (st.state != SAT_ST_NOMEM)
+            st.state = SAT_ST_OFF;
         st.track = st.tuning = 0;
     }
     taskEXIT_CRITICAL();
@@ -501,22 +526,34 @@ static void sat_task(void *arg)
     (void)arg;
     portTASK_USES_FLOATING_POINT();     /* sat_*.c are built for the VFP */
     c = heap_room(sizeof *c) ? pvPortMalloc(sizeof *c) : 0;
-    if (c) {
-        memset(c, 0, sizeof *c);
-        c->sel_for = -1;
-        c->track_for = -1;
-        c->path_aos = -1;
-    }
+    unsigned seen = 0;
+    int fresh = 1;
     for (;;) {
         if (leave())
             break;
+        taskENTER_CRITICAL();
+        unsigned active = session;
+        taskEXIT_CRITICAL();
+        if (c && (fresh || active != seen)) {
+            memset(c, 0, sizeof *c);
+            c->session = active;
+            c->sel_for = -1;
+            c->track_for = -1;
+            c->path_aos = -1;
+            seen = active;
+            fresh = 0;
+        }
         if (c)
             step(c);
         taskENTER_CRITICAL();
-        if (c)
-            st = c->out;
-        else
-            st.state = SAT_ST_NOMEM;
+        if (want.open && active == session) {
+            if (c)
+                st = c->out;
+            else {
+                st.state = SAT_ST_NOMEM;
+                want.open = file_want = file_res = 0;
+            }
+        }
         taskEXIT_CRITICAL();
         vTaskDelay(pdMS_TO_TICKS(TICK_MS));
     }
@@ -532,15 +569,15 @@ void sat_trk_open(void)
     int make;
 
     taskENTER_CRITICAL();
+    ++session;
     want.open = 1;
     want.track = 0;
     want.sel = -1;
     file_res = 0;
     file_want = 1;
+    memset(&st, 0, sizeof st);
+    st.sel = -1;
     st.state = SAT_ST_READING;
-    st.n_rows = 0;
-    st.path_n = 0;
-    st.note = SAT_NOTE_NONE;
     make = !task;
     taskEXIT_CRITICAL();
     if (make) {
@@ -548,9 +585,11 @@ void sat_trk_open(void)
                  xTaskCreate(sat_task, "sat", STACK, 0, tskIDLE_PRIORITY + 1, &task) == pdPASS;
 
         if (!ok) {
+            taskENTER_CRITICAL();
             task = 0;
-            want.open = 0;
+            want.open = file_want = file_res = 0;
             st.state = SAT_ST_NOMEM;
+            taskEXIT_CRITICAL();
             LOGE("no room for the satellite task (%u bytes free)", (unsigned)xPortGetFreeHeapSize());
         }
     }
@@ -559,8 +598,11 @@ void sat_trk_open(void)
 void sat_trk_close(void)
 {
     taskENTER_CRITICAL();
-    want.open = 0;
-    want.track = 0;
+    want.open = want.track = 0;
+    want.sel = -1;
+    file_want = file_res = 0;
+    st.state = SAT_ST_OFF;
+    st.track = st.tuning = 0;
     taskEXIT_CRITICAL();
 }
 

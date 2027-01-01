@@ -43,7 +43,7 @@ SIM_NOT += app/qso_log.c app/qso_ntp.c
 # the needed-flags module links the award-rules engine (sbx_needed_*), which
 # the simulator does not link: sim/fake_needed.c stands in (flags off)
 SIM_NOT += app/needed.c app/st4001.c app/sstv_jpeg.c
-SIM_SRC := $(filter-out $(SIM_NOT),$(wildcard app/*.c)) \
+SIM_SRC := $(FUSION_TOOLS) $(filter-out $(SIM_NOT),$(wildcard app/*.c)) \
            $(wildcard ui/*.c ui/fonts/*.c) gui/lv_port.c gui/tiles.c \
            lib/lib.c lib/json.c lib/app_image.c lib/handover.c lib/launch.c lib/launch_cp.c lib/ui_inject.c fs/fat.c fs/fat_wipe.c fs/sd_paths.c fs/pack.c fs/pack_card.c tests/host/host.c tests/host/psk_gen.c \
            $(filter-out $(SIM_NOT),$(wildcard modes/*.c vocoder/*.c)) rtos/settings.c remote/card.c drivers/rtc_rx8803.c \
@@ -58,7 +58,7 @@ SIM_KIT  := sim/sim_app.c apps/kit/kit_page.c apps/kit/kit_guard.c apps/kit/kit_
 SIM_APPS := $(PAGE_APPS) $(TX_PAGE_APPS) $(TEMPLATE_APPS)
 LVGL_SRC := $(shell find $(LVGL)/src -name '*.c' 2>/dev/null)
 
-SIM_INC := -Isim/include -Isim -Iapp -Iapps/hamclock -Iapps/cwskim -Iapps/wefax $(PAGE_INC) -Itests/host -Iinclude -Ilib -Idrivers -Ifs -Iremote -Irtos \
+SIM_INC := -Isim/include -Isim -Iapp -Iapps/map -Iapps/hamclock -Iapps/cwskim -Iapps/wefax $(PAGE_INC) -Itests/host -Iinclude -Ilib -Idrivers -Ifs -Iremote -Irtos \
            -Igui -Iui -I$(LVGL) -Iwifi -Imodes -Ivocoder -DLV_CONF_INCLUDE_SIMPLE
 # as the host tests (src/Makefile, test): no format checks, as uint32_t is
 # unsigned long on ARM (%lu) and unsigned int here
@@ -81,7 +81,7 @@ SIM_CFLAGS += -DSIM_SDL=1 $(shell sdl2-config --cflags)
 SIM_LIBS   += $(shell sdl2-config --libs)
 endif
 # the APRS radar's street map draws with MAP.BIN's own lines (app/aprs_map.c)
-SIM_SRC += apps/map/map_draw.c
+# apps/map/map_draw.c is already in FUSION_TOOLS.
 
 sim_objs = $(patsubst %,$(SIM_OUT)/obj/%.o,$(basename $(1)))
 SIM_OBJ  := $(call sim_objs,$(SIM_SRC))
@@ -125,6 +125,11 @@ $(foreach a,$(SIM_APPS),$(eval $(call sim_app,$(a))))
 # Optional offline verification with the production SBWX reader and no
 # made-up forecast. Supply the host Rust static library as in make test.
 ifneq ($(strip $(SBX_MODES_HOST_LIB)),)
+# Real Rust O7M geometry and forecast cache in the resident menu.
+$(SIM_OUT)/shackbox-card: $(filter-out $(SIM_OUT)/obj/sim/fake_inbox_map.o $(SIM_OUT)/obj/sim/fake_weather.o,$(SIM_OBJ)) \
+        $(SIM_OUT)/liblvgl.a $(SBX_MODES_HOST_LIB)
+	$(HOSTCC) $^ $(SIM_LIBS) -lpthread -ldl -Wl,-z,muldefs -o $@
+
 $(SIM_OUT)/WEATHER-card: $(call sim_objs,$(filter-out $(KIT_WIFI_SRC) wifi/%,$(WEATHER_PAGE)) $(SIM_KIT)) \
         $(filter-out $(SIM_OUT)/obj/sim/sim_main.o $(SIM_OUT)/obj/sim/fake_weather.o,$(SIM_OBJ)) \
         $(SIM_OUT)/liblvgl.a $(SBX_MODES_HOST_LIB)

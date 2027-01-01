@@ -748,6 +748,11 @@ def tasks_in(src):
                     headers.update(defines_of(f.read()))
             elif n.endswith(".c"):
                 files.append(os.path.join(top, n))
+    # apps/ is generally excluded: standalone programs have their own
+    # stack audits. Fusion also links the actual SAT worker into APP.
+    sat = os.path.join(src, "apps", "sat", "sat_trk.c")
+    if os.path.isfile(sat) and sat not in files:
+        files.append(sat)
     for path in files:
         with open(path, errors="replace") as f:
             text = f.read()

@@ -163,7 +163,7 @@ enum page menu_nav_back(enum page p)
     case P_MEM: case P_SCAN: case P_METER: case P_SWR: case P_MPAD: case P_AUDIO: case P_REC:
     case P_KEYSET:                      /* KEYER SET: MENU 1's VOICE tile in CW (upstream's) */
         return P_MENU1;
-    case P_DIGI:
+    case P_DIGI: case P_DC:
         return P_MENU3;
     case P_GPS: case P_CS: case P_DVMEM: case P_REPLY: case P_DTMF: case P_PIC: case P_HOTSPOT:
         return P_MENU2;
@@ -286,7 +286,7 @@ const char *menu_nav_name(enum page p)
         [P_ALE] = "ALE",
         [P_DSC] = "DSC",
         [P_NETVOICE] = "NET VOICE",
-        [P_AWARDSEL] = "AWARDS FLAG",
+        [P_AWARDSEL] = "AWARDS FLAG", [P_DC] = "DC CHARGE",
     };
 
     return (unsigned)p < P_N && names[p] ? names[p] : "?";

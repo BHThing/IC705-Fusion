@@ -27,7 +27,7 @@ struct mapf {
     uint8_t sector[512];
 };
 
-static uint16_t fb[MAP_W * MAP_H];
+static uint16_t *fb;
 static uint8_t work[MAP_WORK] __attribute__((aligned(4)));
 
 static struct mapf meta[MAP_FILES];
@@ -52,6 +52,12 @@ static char focus_call[WST_CALL];
 /* what the GUI reads */
 static struct map_read pub;
 static uint32_t gen;
+static unsigned cancelled;
+
+void map_render_cancel(void)
+{
+    __atomic_store_n(&cancelled,1u,__ATOMIC_RELEASE);
+}
 
 /* ---------------------------------------------------- the card as a source */
 
@@ -68,7 +74,8 @@ static uint32_t src_read(void *ctx, uint32_t off, uint8_t *buf, uint32_t n)
     while (n) {
         uint32_t sec = off & ~511u, within = off - sec, take;
 
-        if (fat_read_at(&m->reader, sec, m->sector, 512))
+        if (__atomic_load_n(&cancelled,__ATOMIC_ACQUIRE) ||
+            fat_read_at(&m->reader, sec, m->sector, 512))
             break;
         take = 512 - within;
         if (take > n)
@@ -294,8 +301,20 @@ static void set_credit(struct map_read *r, int which)
 
 void map_render_init(void)
 {
+    /* MAP.BIN has a dedicated framebuffer. This storage is not linked
+     * into APP.BIN, whose SD task lends the renderer its page buffer. */
+    static uint16_t dedicated[MAP_W * MAP_H] __attribute__((aligned(4)));
+    map_render_attach(dedicated);
+}
+
+void map_render_attach(uint16_t *pixels)
+{
+    fb = pixels;
+    if (!fb)
+        return;
     struct map_fb f = { fb, MAP_W, MAP_H };
 
+    __atomic_store_n(&cancelled,0u,__ATOMIC_RELEASE);
     memset(&pub, 0, sizeof pub);
     n_files = me_have = have_view = 0;
     focus_call[0] = 0;
@@ -357,7 +376,7 @@ static void ensure_view(void)
     have_view = 1;
 }
 
-void map_render_poll(uint32_t now_s)
+static void render(uint32_t now_s, int verify_all)
 {
     struct map_fb f = { fb, MAP_W, MAP_H };
     struct map_read r;
@@ -367,7 +386,7 @@ void map_render_poll(uint32_t now_s)
     int fsx, fsy;
 
     static int32_t last_lat, last_lon;
-    static int last_have, rendered;
+    static int last_have;
     static uint32_t last_seq, last_s;
     int changed;
 
@@ -382,12 +401,11 @@ void map_render_poll(uint32_t now_s)
 
     /* render only when something moved, our place or the stations changed,
      * or a couple of seconds passed (for the fades): not every poll */
-    changed = pan_dx || pan_dy || zoom || recentre || focus_d || !rendered
+    changed = pan_dx || pan_dy || zoom || recentre || focus_d || !gen
               || me_have != last_have || me_lat != last_lat || me_lon != last_lon
               || (stations && stations->seq != last_seq) || (now_s - last_s) >= 2;
     if (!changed)
         return;
-    rendered = 1;
     last_have = me_have;
     last_lat = me_lat;
     last_lon = me_lon;
@@ -460,7 +478,7 @@ void map_render_poll(uint32_t now_s)
     fill_focus(&r, focus_index(), c_lat, c_lon);
 
     /* verify one not-yet-checked file in the background (reads it whole) */
-    if (n_files > 0) {
+    if (verify_all && n_files > 0) {
         if (verify_next >= n_files)
             verify_next = 0;
         if (!verified[verify_next]) {
@@ -474,12 +492,15 @@ void map_render_poll(uint32_t now_s)
         verify_next++;
     }
 
-    gen++;
-    r.gen = gen;
+    r.gen = gen + 1;
     taskENTER_CRITICAL();
     pub = r;
+    __atomic_store_n(&gen,r.gen,__ATOMIC_RELEASE);
     taskEXIT_CRITICAL();
 }
+
+void map_render_poll(uint32_t now_s) { render(now_s,1); }
+void map_render_visible(uint32_t now_s) { render(now_s,0); }
 
 const uint16_t *map_render_fb(void)
 {
@@ -488,7 +509,7 @@ const uint16_t *map_render_fb(void)
 
 uint32_t map_render_gen(void)
 {
-    return gen;
+    return __atomic_load_n(&gen,__ATOMIC_ACQUIRE);
 }
 
 void map_render_read(struct map_read *out)

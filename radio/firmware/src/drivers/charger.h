@@ -20,6 +20,7 @@ struct charger_state {
     uint16_t status;                    /* ChargerStatus as last read: CHARGER_* */
     unsigned polls;                     /* charger_poll()s so far that read the source: a new reading */
     uint32_t at;                        /* ticks() at the last of them */
+    int sample_valid;                   /* fresh IBAT, VBAT and VBUS after an ADC request */
 };
 #define CHARGER_FAST    (1u << 10)      /* IN_FCHRG: fast charge */
 #define CHARGER_PRE     (1u << 9)       /* IN_PCHRG: pre-charge */
@@ -44,8 +45,8 @@ int charger_percent(void);
 int charger_no_battery(void);
 
 /* switching off: the CHARGE LED off, as nothing will keep it right. The
- * charger goes on as set (charging, if it was, until the chip finds the
- * battery full); stock's boot inhibits it again at the next power-on. */
+ * charger settings are not changed here. Do not rely on an unmonitored
+ * shutdown as a charging mode. See dc_watch.h for the separate timed test. */
 void charger_switch_off(void);
 
 /* For the console (another task: the bus is charger_poll()'s): set

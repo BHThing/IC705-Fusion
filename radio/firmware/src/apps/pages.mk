@@ -39,7 +39,8 @@ DSC_STACK := dsc_task apps/dsc/dsc_rx.c:STACK 2048
 FOX_PAGE := apps/fox/fox_app.c apps/fox/fox_ui.c apps/fox/fox_card.c apps/fox/fox_log.c \
             app/aprs_view.c app/maiden.c app/recfile.c
 
-SAT_PAGE := app/p2_widgets.c apps/sat/sat_app.c apps/sat/sat_ui.c apps/sat/sat_trk.c apps/sat/sat_list.c apps/sat/sat_look.c \
+PLACE_SRC := app/p2_coord.c app/p2_position.c
+SAT_PAGE := $(PLACE_SRC) app/p2_widgets.c apps/sat/sat_app.c apps/sat/sat_ui.c apps/sat/sat_trk.c apps/sat/sat_list.c apps/sat/sat_look.c \
             apps/sat/sat_math.c apps/sat/sat_sgp4.c apps/sat/sat_sky.c apps/sat/sat_tune.c app/maiden.c app/civil.c
 SAT_STACK := sat_task apps/sat/sat_trk.c:STACK 2048
 
@@ -86,12 +87,18 @@ PACKET_DISC := pkt_rx_start,pkt_rx_samples
 # TI's host driver; an app adds the connections it makes
 # (wifi_roots.c: the root certificates a checked link names, SET > WLAN Set)
 KIT_WIFI_SRC := apps/kit/kit_wifi.c wifi/nwp.c wifi/wifi.c wifi/wifi_roots.c $(SL_FILES)
-PROP_REF := app/hf_card.c app/hf_ref.c app/vu_ref.c app/maiden.c app/sun.c
+PROP_REF := $(PLACE_SRC) app/hf_card.c app/hf_ref.c app/vu_ref.c app/maiden.c app/sun.c
 WEATHER_PAGE := app/p2_widgets.c $(PROP_REF) apps/weather/hf_fetch.c apps/weather/hf_xml.c apps/weather/vu_data.c apps/weather/vu_psk.c \
                 apps/weather/wx_scene.c apps/weather/wx_panel.c apps/winlink/wl_http.c apps/winlink/wl_cfg.c \
                 apps/weather/weather_app.c apps/weather/wx.c apps/weather/wx_fetch.c apps/weather/wx_ui.c app/cfg_file.c \
                 app/track_log.c app/dig_ui.c wifi/tcp_stream.c $(KIT_WIFI_SRC)
 WEATHER_CALLS := wx_ui_build,wx_ui_update,wx_ui_closed
+
+# Fusion P2.1. Same renderers and protocols in APP and the independent
+# programs. The app kit shell and card startup code stay out of APP.
+FUSION_TOOLS := $(filter apps/sat/% apps/weather/% apps/winlink/%,$(filter-out %_app.c,$(SAT_PAGE) $(WEATHER_PAGE))) \
+                apps/map/map_render.c apps/map/map_draw.c
+
 
 # PROP (PROP.BIN): the HF propagation estimate (crates/propagation, sbx_prop_*).
 # Receive and display only: no decoder task, no transmit, no Wi-Fi; the gui

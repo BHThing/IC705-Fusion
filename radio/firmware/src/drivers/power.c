@@ -6,6 +6,10 @@
 #include "power.h"
 #include "radio.h"
 #include "wdt.h"
+#ifdef FUSION_DC_MONITOR
+#include "dc_watch.h"
+#include "dma_stop.h"
+#endif
 
 #define STBCR1   REG8(0xFCFE0020)       /* bits 7:6 = STBY, DEEP */
 #define DSCTR    REG8(0xFCFF1802)       /* deep-standby control: EBUSKEEPE, RAMBOOT */
@@ -106,6 +110,18 @@ void power_off(void)
     lcd_off();
     P11 &= ~SDPWS;
     P7 &= ~PWRS;
+#ifdef FUSION_DC_MONITOR
+    if (dc_requested()) {
+        /* No more tasks or DMA, including the RF, display and USB paths.
+         * The RZ and RIIC1 devices are on the always-on supply. If the
+         * charger does not answer, dc_watch_run leaves at once. */
+        __asm__ volatile("cpsid if" ::: "memory");
+        dma_stop_all();
+        dc_watch_run();
+        while (power_key())             /* a cancel is not a new boot */
+            ;
+    }
+#endif
     L2_POWER_CTRL = 1;                  /* L2 cache controller: standby mode */
     (void)L2_POWER_CTRL;
     DSCTR = 0;                          /* wake up through the normal boot */

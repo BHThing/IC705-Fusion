@@ -3,9 +3,9 @@
 `\IC-705\SETTINGS.BIN` and `SETTINGS.BAK` (`src/rtos/settings.c`): a
 20-byte header (`"IC705SET"`, u16 version, u16 size, u32 count, u32
 CRC-32), then `struct settings` (`src/rtos/settings.h`). int17 writes
-**version 3**, 1036 bytes of data (1056 with the header; the file buffer is
-1536 bytes, checked at build time; 1036 is a multiple of 4). Of the jobs'
-block at its end, 972..1035, only what is in use is written: the file ends
+**version 3**, 1052 bytes of data (1072 with the header). The 1536-byte file buffer is
+checked at build time. The job block occupies 972..1035 and Fusion P2.1
+appends an optional 16-byte site at 1036..1051. The file ends
 after the last 4-byte line that is not all 0, and with none in use it is
 beta.2 to beta.4's 972 (992 with the header), which reads the block 0 (see
 "Going back" below). Before xitbcl's
@@ -85,6 +85,7 @@ version 3: files of 864 or more read whole up to their own size, the rest 0.
 | 1024..1027 | job 14 (hotspot networks) uses no settings byte: XLX rides the existing D-STAR network, host and module. `pad_j14` stays reserved at 0 (a damaged value harmless) | b4-stockrest (2026-12-26); job 14 cloud/rc1-14-hotspot-xlx (2026-12-26) | 0 (`test_settings` `test_job_block`) |
 | 1028..1031 | kept for job 15 of docs/cloud/RC1_JOBS.md (`pad_j15`): its fields replace this line, together 4 bytes; saved as 0, a damaged value harmless | b4-stockrest (2026-12-26) | 0 (`test_settings` `test_job_block`) |
 | 1032..1035 | SET > Function > TX Delay (`tx_delay`, 1032..1034; job 16 of docs/cloud/RC1_JOBS.md): one nibble a band group, HF the low one of 1032, 50 its high one, 70 and 144 in 1033, 430 the low one of 1034; 1..5 are 10, 15, 20, 25, 30 ms, anything else OFF; the high nibble of 1034 and 1035 (`pad_j16`) saved as 0. With one on, beta.0 to beta.4 refuse the file ("Going back") | b4-stockrest (2026-12-26) | 0: OFF |
+| 1036..1051 | Fusion local position (`place`), signed latitude and longitude in millionths of a degree, height in decimeters, origin, mode, signature. A missing or invalid extension keeps live GPS selected. Does not change UTC, the station locator or transmitted coordinates. | Fusion P2.1 | 0, no site |
 
 Jobs 17 to 22 of docs/cloud/RC1_JOBS.md keep their state in a card file,
 not in these bytes: **job 17 (JS8 inbox and relay)** keeps its notes in

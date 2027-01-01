@@ -25,7 +25,7 @@ const (
 
 var errPrivate = errors.New("电台未提供画面。请确认 LCD 已开启，已退出密码界面且当前程序支持截图")
 var errUnavailable = errors.New("电台未提供 LANG.TXT，请检查卡片和当前版本的只读接口")
-var errSequence = errors.New("P2 传输长度、提示符或完整性检查不通过")
+var errSequence = errors.New("P2.1 传输长度、提示符或完整性检查不通过")
 
 func (c *p2Console) transfer(which product) ([]byte, error) {
 	var request string
@@ -131,11 +131,11 @@ func (c *p2Console) transfer(which product) ([]byte, error) {
 		}
 		return data, nil
 	}
-	return nil, errors.New("P2 数据传输超时或被中断")
+	return nil, errors.New("P2.1 数据传输超时或被中断")
 }
 func (r *Radio) readyForProduct(session string) error {
 	if !r.Connected || session == "" || r.Session != session || r.line == nil || r.console == nil || r.P2 == nil || r.Reading.TX {
-		return errors.New("请在接收状态连接已确认的 Fusion P2 诊断口")
+		return errors.New("请在接收状态连接已确认的 Fusion P2.1 诊断口")
 	}
 	v := r.Reading
 	if chk := r.line.readOne(3, &v); !chk.OK || v.TX {
@@ -159,7 +159,7 @@ func (r *Radio) readLabel(session string) error {
 	p.LabelAt = nowUTC()
 	p.Label, p.LabelSHA, p.LabelNote = "", "", ""
 	if r.console.mock {
-		p.Label, p.LabelSHA, p.LabelNote = "P2", base.Files[langFile], "模拟 P2 基准文件"
+		p.Label, p.LabelSHA, p.LabelNote = "P2.1", base.Files[langFile], "模拟 P2.1 基准文件"
 		return nil
 	}
 	raw, e := r.obtain(releaseText)
@@ -172,7 +172,7 @@ func (r *Radio) readLabel(session string) error {
 	}
 	p.LabelSHA = sum(raw)
 	if verifyP2(langFile, raw) != nil {
-		p.LabelNote = "LANG.TXT 未通过 P2 内容校验，未采用文件中的版本标题"
+		p.LabelNote = "LANG.TXT 未通过 P2.1 内容校验，未采用文件中的版本标题"
 		return nil
 	}
 	p.Label = getTitle(raw)
@@ -192,7 +192,7 @@ func (x *Run) checkLabel(p P2Status) {
 	switch {
 	case p.Label == "":
 		status = "warn"
-		x.issue("warn", "P2-LABEL", "版本核对", "未能确认卡内发布标题", msg, "核对 SD 卡文件与 P2 基线，检查对应软件版本", nil)
+		x.issue("warn", "P2-LABEL", "版本核对", "未能确认卡内发布标题", msg, "核对 SD 卡文件与 P2.1 基线，检查对应软件版本", nil)
 	case x.ExpectedLabelSHA != "" && x.ExpectedLabelSHA != p.LabelSHA:
 		status = "warn"
 		msg += " · 与关联包中的 LANG.TXT 不一致"

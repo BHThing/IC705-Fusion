@@ -64,7 +64,7 @@ struct sat_row {
 
 struct sat_status {
     int state;                          /* SAT_ST_* */
-    int from_grid;                      /* our place from the grid, not a fix */
+    int from_grid;                      /* 0 live, 1 grid estimate, 2 saved coordinates */
     int64_t now_ms;                     /* UTC */
     int n_rows, searched, loaded;       /* rows; satellites searched of those loaded */
     struct sat_row rows[SAT_ROWS];

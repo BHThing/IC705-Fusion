@@ -64,7 +64,7 @@ func TestWinePTY(t *testing.T) {
 	if _, e = l.transact([]byte{0x19, 0}); e == nil {
 		t.Fatal("expected timeout")
 	}
-	// A second PTY acts as MI_00 with a synthetic P2 greeting.
+	// A second PTY acts as MI_00 with a synthetic P2.1 greeting.
 	radio := newRadio(true)
 	must(t, radio.connect(Connection{Safe: true, Address: "A4", Baud: 19200}))
 	defer radio.stop()
@@ -73,6 +73,9 @@ func TestWinePTY(t *testing.T) {
 		return []Port{radio.Device, {Name: "COM74", Console: true, Blocked: true, Key: "info"}}, nil
 	}
 	must(t, radio.startConsole(OpenP2{Key: "info", Session: radio.Session, Confirm: true}, false))
+	if radio.P2.Live == nil || radio.P2.Live.PackMV != 7552 || radio.P2.Live.Position != "FIXED" {
+		t.Fatal("missing live sample", radio.P2)
+	}
 	if radio.P2.DSP != "有应答" || radio.P2.Frames != 1234 || radio.P2.Free != 822500 || radio.P2.LogWarnings != 0 {
 		t.Fatal(radio.P2)
 	}
@@ -81,7 +84,7 @@ func TestWinePTY(t *testing.T) {
 		t.Fatal(radio.P2)
 	}
 	must(t, radio.readLabel(radio.Session))
-	if radio.P2.Label != "P2" || radio.P2.LabelSHA != base.Files[langFile] {
+	if radio.P2.Label != "P2.1" || radio.P2.LabelSHA != base.Files[langFile] {
 		t.Fatal(radio.P2)
 	}
 	err := radio.readyForProduct(radio.Session)
@@ -93,7 +96,7 @@ func TestWinePTY(t *testing.T) {
 	if m.RGBAAt(0, 0).R != 255 || m.RGBAAt(0, 0).G != 0 || m.RGBAAt(479, 271).R != 0 {
 		t.Fatal("RGB565 pixels")
 	}
-	t.Log("Independent P2 console passed: greeting, info/rxcheck cycles, live warnings, DSP failure, real P2 LANG.TXT integrity and split 261120-byte shot")
+	t.Log("Independent P2.1 console passed: greeting, info/rxcheck cycles, live warnings, DSP failure, real P2.1 LANG.TXT integrity and split 261120-byte shot")
 }
 func TestWindowsSingleWriter(t *testing.T) {
 	k := "sim-" + nonce()

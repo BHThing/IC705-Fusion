@@ -14,7 +14,8 @@
  *   it is, nothing watches it).
  * - Charging on: ChargeOption0 0x060E (inhibit off, low-power mode off so
  *   the ADC works, watchdog off), MaxChargeVoltage 8.384 V (2 cells).
- *   Off: 0x060F. The chip ends the charge itself when full.
+ *   Off: 0x060F. The host must terminate charging (TI SLUSD83C 9.4.1.2).
+ *   Fusion's separately confirmed DC test runs after this task stops.
  *
  * BQ25713 registers (TI SLUSD83C): 0x00 ChargeOption0, 0x02 ChargeCurrent
  * (bits 12:6, 64 mA), 0x04 MaxChargeVoltage (bits 14:3, 8 mV), 0x0E
@@ -112,6 +113,10 @@ void charger_poll(void)
     uint8_t code;
     static int unread;                  /* polls in a row that did not read VBUS */
     int want;
+    static int adc_requested;
+    int fresh=adc_requested;
+    adc_requested=0;
+    charger.sample_valid=0;
 
     if (charger_dump_wanted) {
         dump();
@@ -152,11 +157,13 @@ void charger_poll(void)
     if (!charger_reg(0x28, &v)) {
         charger.ichg_ma = (v >> 8 & 0x7F) * 64;
         charger.idchg_ma = (v & 0x7F) * 256;
-    }
+    } else
+        fresh=0;
     if (!charger_reg(0x2C, &v)) {
         charger.vbat_mv = (v & 0xFF) * 64 + 2880;
         charger.vsys_mv = (v >> 8) * 64 + 2880;
-    }
+    } else
+        fresh=0;
     /* not read: this poll says nothing of the source and is not counted, so
        the transmitter's 10 W go when none came for 3 s (tx_guard.h
        tx_guard_supply_feed). Not read again and again: 0, so an old one
@@ -169,7 +176,9 @@ void charger_poll(void)
     }
     if (!charger_reg(0x2A, &v))
         charger.iin_ma = (v >> 8) * 50;
-    charger_write(0x3A, ADC_ONE_SHOT);
+    adc_requested=!charger_write(0x3A, ADC_ONE_SHOT);
+    charger.sample_valid=fresh && !unread && adc_requested &&
+                         (!charger.source || charger.vbus_mv!=0);
 
     charger.charging = want && (st & ST_CHARGING);
     led(charger.charging);

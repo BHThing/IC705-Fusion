@@ -19,7 +19,11 @@ REQUIRED = {
     "APP": """hf_card_load hf_period hf_colour vu_get vu_grade vu_best vu_upgrade others_ui_build
         p2_start_open p2_start_input p2_start_off p2_bank_init p2_bank_flush p2_bands_open
         p2_show p2_sheet_input p2_meters_update p2_meters_set ft8_ui_build pic_ui_build
-        pic_ysf_enable air_feed p2_font p2_button p2_icon""",
+        pic_ysf_enable air_feed p2_font p2_button p2_icon
+        p2_charge_open p2_charge_armed dc_request_once dc_watch_begin dc_watch_step dc_watch_run
+        p2_place_open p2_place_input p2_place_card p2_coord_parse p2_coord_grid p2_place_effective
+        p2_return_begin p2_return_ready p2_return_poll p2_tools_open p2_tools_rx_only p2_tools_card
+        p2_map_open map_render_visible wx_ui_build wx_panel_make sat_ui_build sat_trk_open""",
     "WEATHER": """wx_panel_make wx_panel_draw wx_scene_new wx_scene_show
         hf_card_load hf_card_poll hf_fetch_step hf_xml vu_request vu_decode vu_refractivity vu_psk_begin vu_psk_feed vu_psk_finish vu_best
         sbx_wx_work_init sbx_wx_cache_load_in sbx_wx_cache_save_in sbx_wx_request_in

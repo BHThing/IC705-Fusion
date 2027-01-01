@@ -34,6 +34,7 @@ void sim_choose_lang(void);             /* ... into the settings, once they are 
 extern int sim_verbose;                 /* say(), fail(), the log onto stderr */
 void sim_card_present(int in);
 void sim_set_utc(int64_t unix_s);       /* the UTC time now, seconds since 1970 */
+void sim_usb_cable(int plugged);
 void sim_set_position(int32_t lat_e6, int32_t lon_e6);
 void sim_clock_chip(int state, int32_t off);    /* 0 well, UTC + @off seconds; 1 lost its time; 2 no answer */
 void sim_hw_poll(void);                 /* every 100 ms: the GPS's second */

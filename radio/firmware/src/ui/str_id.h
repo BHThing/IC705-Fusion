@@ -1691,6 +1691,38 @@ enum str_id {
     STR_DIG_RTTY_THE_RADIO_IN,
     STR_DIG_CW_THE_RADIO_IN,
     STR_DIG_THE_SQUELCH_IS_CLOSED,
+    STR_SAT_SAT,
+    STR_SAT_AOS,
+    STR_SAT_MAX,
+    STR_SAT_IN,
+    STR_SAT_TRACK,
+    STR_SAT_NOW,
+    STR_SAT_NO_SD_CARD,
+    STR_SAT_NOT_ENOUGH_MEMORY_CLOSE,
+    STR_SAT_NO_UTC_YET_PASSES,
+    STR_SAT_NO_GPS_FIX_AND,
+    STR_SAT_UP,
+    STR_SAT_AOS_LOS,
+    STR_SAT_NO_PASS_IN_THE,
+    STR_SAT_AZ_EL,
+    STR_SAT_KM_KM_S,
+    STR_SAT_RX,
+    STR_SAT_DOWN_DOPPLER_HZ,
+    STR_SAT_TRACK_RECEIVER_SET_TO,
+    STR_SAT_PLACE_FROM_THE_GRID,
+    STR_SAT_SEARCHING_OF,
+    STR_SAT_READING,
+    STR_SAT_NO_FILE,
+    STR_SAT_TOO_LONG,
+    STR_SAT_NO_USABLE_SETS,
+    STR_SAT_NO_DOWNLINK_LISTED,
+    STR_SAT_ELEMENTS_A_WEEK_OLD,
+    STR_SAT_ELEMENTS_30_DAYS_OLD,
+    STR_SAT_ELEMENTS_AHEAD,
+    STR_SAT_NO_POSITION,
+    STR_SAT_TRACK_NO_DOWNLINK,
+    STR_SAT_TRACK_WAITING,
+    STR_SAT_TRACK_OUT_OF_BAND,
     STR_POTA_NO_SPOT_FILE,
     STR_POTA_SPOT_GONE,
     STR_POTA_NO_UTC_NOT_LOGGED,
@@ -2216,6 +2248,144 @@ enum str_id {
     STR_PRESET_BAD,
     STR_PRESET_ADDED_NEAR,
     STR_PRESET_NO_NEAR,
+    STR_WX_OVERVIEW,
+    STR_WX_HF_TAB,
+    STR_WX_VU_TAB,
+    STR_WX_SWITCH,
+    STR_WX_DETAIL,
+    STR_WX_UPDATE_VU,
+    STR_WX_HF_TIME,
+    STR_WX_HF_WAIT,
+    STR_WX_HF_CREDIT,
+    STR_WX_HF_HINT,
+    STR_WX_HF_HOURLY,
+    STR_WX_VU_POSITION,
+    STR_WX_VU_LINK,
+    STR_WX_VU_BUSY,
+    STR_WX_VU_PACE,
+    STR_WX_VU_WAIT,
+    STR_WX_VU_CACHE,
+    STR_WX_VU_CONSENT,
+    STR_WX_VU_LEGEND,
+    STR_WX_DUCT,
+    STR_WX_SPOTS,
+    STR_WX_DX,
+    STR_WX_LONGEST,
+    STR_WX_GRADE,
+    STR_WX_SOURCE,
+    STR_WX_INVALID,
+    STR_WX_UNREACHABLE,
+    STR_WX_TLS_ERROR,
+    STR_WX_UPDATED,
+    STR_WX_WORKING,
+    STR_WX_EXPIRED,
+    STR_WX_WRITING,
+    STR_WX_STORE_FAIL,
+    STR_WX_OK,
+    STR_WX_OFF,
+    STR_WX_JOIN,
+    STR_WX_PENDING,
+    STR_WX_R_POINT,
+    STR_WX_R_ALERT,
+    STR_WX_R_FC,
+    STR_WX_R_STATION,
+    STR_WX_R_CURRENT,
+    STR_WX_R_SCALE,
+    STR_WX_R_A,
+    STR_WX_RH,
+    STR_WX_LOCAL,
+    STR_WX_RAIN,
+    STR_WX_DETAILS_HINT,
+    STR_WX_ALERT_HINT,
+    STR_WX_PLACE_WORLD,
+    STR_WX_WMO_0,
+    STR_WX_WMO_1,
+    STR_WX_WMO_2,
+    STR_WX_WMO_3,
+    STR_WX_WMO_45,
+    STR_WX_WMO_48,
+    STR_WX_WMO_51,
+    STR_WX_WMO_53,
+    STR_WX_WMO_55,
+    STR_WX_WMO_56,
+    STR_WX_WMO_57,
+    STR_WX_WMO_61,
+    STR_WX_WMO_63,
+    STR_WX_WMO_65,
+    STR_WX_WMO_66,
+    STR_WX_WMO_67,
+    STR_WX_WMO_71,
+    STR_WX_WMO_73,
+    STR_WX_WMO_75,
+    STR_WX_WMO_77,
+    STR_WX_WMO_80,
+    STR_WX_WMO_81,
+    STR_WX_WMO_82,
+    STR_WX_WMO_85,
+    STR_WX_WMO_86,
+    STR_WX_WMO_95,
+    STR_WX_WMO_96,
+    STR_WX_WMO_97,
+    STR_WX_WMO_99,
+    STR_WX_NOW,
+    STR_WX_FEELS,
+    STR_WX_GUST,
+    STR_WX_SUN,
+    STR_WX_MON,
+    STR_WX_TUE,
+    STR_WX_WED,
+    STR_WX_THU,
+    STR_WX_FRI,
+    STR_WX_SAT,
+    STR_WX_TIME_LABEL,
+    STR_WX_FORE_TEMP,
+    STR_WX_WIND_LABEL,
+    STR_WX_PRESS_LABEL,
+    STR_WX_ANGLE,
+    STR_WX_SOLAR_FLUX,
+    STR_WX_SOLAR_SSN,
+    STR_WX_SOLAR_A,
+    STR_WX_SOLAR_K,
+    STR_WX_SOLAR_GLOBAL,
+    STR_WX_CACHE_TAG,
+    STR_WX_UNCHECKED,
+    STR_WX_NO_MEMORY,
+    STR_WX_AREA,
+    STR_WX_TROP_LABEL,
+    STR_WX_SUNRISE,
+    STR_WX_LANGUAGE,
+    STR_WX_FOOTER,
+    STR_WX_CHECKING,
+    STR_WX_WITHIN_RATE,
+    STR_WX_ALERT_TITLE,
+    STR_WX_TEMP,
+    STR_WX_WIND,
+    STR_WX_PRESS,
+    STR_WX_DIST,
+    STR_WX_CREDIT,
+    STR_WX_CREDIT_WORLD,
+    STR_WX_PLACE,
+    STR_WX_PLACE_AGE,
+    STR_WX_NO_PLACE,
+    STR_WX_FROM_GRID,
+    STR_WX_READING,
+    STR_WX_NO_FILE,
+    STR_WX_NO_CARD,
+    STR_WX_BAD_FILE,
+    STR_WX_NO_CLOCK,
+    STR_WX_WOULD_FETCH,
+    STR_WX_NOTHING_DUE,
+    STR_WX_FETCHED,
+    STR_WX_FETCHED_UNCHECKED,
+    STR_WX_FETCH_NET,
+    STR_WX_FETCH_FAILED,
+    STR_WX_DONE_PARSE,
+    STR_WX_DONE_REFUSED,
+    STR_WX_DONE_RATE,
+    STR_WX_DONE_OUTSIDE,
+    STR_WX_DONE_NO_ANSWER,
+    STR_WX_NEED_WIFI,
+    STR_WX_ALERT_MORE,
     STR_STN_TITLE_ID,
     STR_STN_NAME,
     STR_STN_PLACE,
@@ -2572,6 +2742,17 @@ enum str_id {
     STR_OTHERS_FUSION_STOCK,
     STR_OTHERS_FUSION_SD,
     STR_OTHERS_FUSION_DONE,
+    STR_WX_LEGEND,
+    STR_WX_BACK,
+    STR_WX_HF_SCOPE,
+    STR_WX_HF_SUN,
+    STR_WX_HF_AGE,
+    STR_WX_HF_SPOTS,
+    STR_WX_HF_PATH,
+    STR_WX_VU_SCOPE,
+    STR_WX_VU_PAIRS,
+    STR_WX_VU_METEO,
+    STR_WX_VU_LIMIT,
     STR_RTTY_SHIFT,
     STR_RTTY_BAUD,
     STR_RTTY_REV,
@@ -2706,38 +2887,6 @@ enum str_id {
     STR_NAVTEX_RECEIVING_A_MESSAGE,
     STR_NAVTEX_IN_STEP_WAITING_FOR,
     STR_NAVTEX_HUNTING_FOR_PHASING_STATIO,
-    STR_SAT_SAT,
-    STR_SAT_AOS,
-    STR_SAT_MAX,
-    STR_SAT_IN,
-    STR_SAT_TRACK,
-    STR_SAT_NOW,
-    STR_SAT_NO_SD_CARD,
-    STR_SAT_NOT_ENOUGH_MEMORY_CLOSE,
-    STR_SAT_NO_UTC_YET_PASSES,
-    STR_SAT_NO_GPS_FIX_AND,
-    STR_SAT_UP,
-    STR_SAT_AOS_LOS,
-    STR_SAT_NO_PASS_IN_THE,
-    STR_SAT_AZ_EL,
-    STR_SAT_KM_KM_S,
-    STR_SAT_RX,
-    STR_SAT_DOWN_DOPPLER_HZ,
-    STR_SAT_TRACK_RECEIVER_SET_TO,
-    STR_SAT_PLACE_FROM_THE_GRID,
-    STR_SAT_SEARCHING_OF,
-    STR_SAT_READING,
-    STR_SAT_NO_FILE,
-    STR_SAT_TOO_LONG,
-    STR_SAT_NO_USABLE_SETS,
-    STR_SAT_NO_DOWNLINK_LISTED,
-    STR_SAT_ELEMENTS_A_WEEK_OLD,
-    STR_SAT_ELEMENTS_30_DAYS_OLD,
-    STR_SAT_ELEMENTS_AHEAD,
-    STR_SAT_NO_POSITION,
-    STR_SAT_TRACK_NO_DOWNLINK,
-    STR_SAT_TRACK_WAITING,
-    STR_SAT_TRACK_OUT_OF_BAND,
     STR_FOX_TRACK_LINES,
     STR_FOX_RUN_HINT,
     STR_FOX_STILL_WRITING,
@@ -3125,146 +3274,8 @@ enum str_id {
     STR_MORSE_ON,
     STR_MORSE_OFF,
     STR_MORSE_UNTIL_RIGHT,
-    STR_WX_OVERVIEW,
-    STR_WX_HF_TAB,
-    STR_WX_VU_TAB,
-    STR_WX_SWITCH,
-    STR_WX_DETAIL,
-    STR_WX_UPDATE_VU,
-    STR_WX_HF_TIME,
-    STR_WX_HF_WAIT,
-    STR_WX_HF_CREDIT,
-    STR_WX_HF_HINT,
-    STR_WX_HF_HOURLY,
-    STR_WX_VU_POSITION,
-    STR_WX_VU_LINK,
-    STR_WX_VU_BUSY,
-    STR_WX_VU_PACE,
-    STR_WX_VU_WAIT,
-    STR_WX_VU_CACHE,
-    STR_WX_VU_CONSENT,
-    STR_WX_VU_LEGEND,
-    STR_WX_DUCT,
-    STR_WX_SPOTS,
-    STR_WX_DX,
-    STR_WX_LONGEST,
-    STR_WX_GRADE,
-    STR_WX_SOURCE,
-    STR_WX_INVALID,
-    STR_WX_UNREACHABLE,
-    STR_WX_TLS_ERROR,
-    STR_WX_UPDATED,
-    STR_WX_WORKING,
-    STR_WX_EXPIRED,
-    STR_WX_WRITING,
-    STR_WX_STORE_FAIL,
-    STR_WX_OK,
-    STR_WX_OFF,
-    STR_WX_JOIN,
-    STR_WX_PENDING,
-    STR_WX_R_POINT,
-    STR_WX_R_ALERT,
-    STR_WX_R_FC,
-    STR_WX_R_STATION,
-    STR_WX_R_CURRENT,
-    STR_WX_R_SCALE,
-    STR_WX_R_A,
-    STR_WX_RH,
-    STR_WX_LOCAL,
-    STR_WX_RAIN,
-    STR_WX_DETAILS_HINT,
-    STR_WX_ALERT_HINT,
-    STR_WX_PLACE_WORLD,
     STR_PROP_SFI_AUTO,
     STR_PROP_SFI_EXPIRED,
-    STR_WX_WMO_0,
-    STR_WX_WMO_1,
-    STR_WX_WMO_2,
-    STR_WX_WMO_3,
-    STR_WX_WMO_45,
-    STR_WX_WMO_48,
-    STR_WX_WMO_51,
-    STR_WX_WMO_53,
-    STR_WX_WMO_55,
-    STR_WX_WMO_56,
-    STR_WX_WMO_57,
-    STR_WX_WMO_61,
-    STR_WX_WMO_63,
-    STR_WX_WMO_65,
-    STR_WX_WMO_66,
-    STR_WX_WMO_67,
-    STR_WX_WMO_71,
-    STR_WX_WMO_73,
-    STR_WX_WMO_75,
-    STR_WX_WMO_77,
-    STR_WX_WMO_80,
-    STR_WX_WMO_81,
-    STR_WX_WMO_82,
-    STR_WX_WMO_85,
-    STR_WX_WMO_86,
-    STR_WX_WMO_95,
-    STR_WX_WMO_96,
-    STR_WX_WMO_97,
-    STR_WX_WMO_99,
-    STR_WX_NOW,
-    STR_WX_FEELS,
-    STR_WX_GUST,
-    STR_WX_SUN,
-    STR_WX_MON,
-    STR_WX_TUE,
-    STR_WX_WED,
-    STR_WX_THU,
-    STR_WX_FRI,
-    STR_WX_SAT,
-    STR_WX_TIME_LABEL,
-    STR_WX_FORE_TEMP,
-    STR_WX_WIND_LABEL,
-    STR_WX_PRESS_LABEL,
-    STR_WX_ANGLE,
-    STR_WX_SOLAR_FLUX,
-    STR_WX_SOLAR_SSN,
-    STR_WX_SOLAR_A,
-    STR_WX_SOLAR_K,
-    STR_WX_SOLAR_GLOBAL,
-    STR_WX_CACHE_TAG,
-    STR_WX_UNCHECKED,
-    STR_WX_NO_MEMORY,
-    STR_WX_AREA,
-    STR_WX_TROP_LABEL,
-    STR_WX_SUNRISE,
-    STR_WX_LANGUAGE,
-    STR_WX_FOOTER,
-    STR_WX_CHECKING,
-    STR_WX_WITHIN_RATE,
-    STR_WX_ALERT_TITLE,
-    STR_WX_TEMP,
-    STR_WX_WIND,
-    STR_WX_PRESS,
-    STR_WX_DIST,
-    STR_WX_CREDIT,
-    STR_WX_CREDIT_WORLD,
-    STR_WX_PLACE,
-    STR_WX_PLACE_AGE,
-    STR_WX_NO_PLACE,
-    STR_WX_FROM_GRID,
-    STR_WX_READING,
-    STR_WX_NO_FILE,
-    STR_WX_NO_CARD,
-    STR_WX_BAD_FILE,
-    STR_WX_NO_CLOCK,
-    STR_WX_WOULD_FETCH,
-    STR_WX_NOTHING_DUE,
-    STR_WX_FETCHED,
-    STR_WX_FETCHED_UNCHECKED,
-    STR_WX_FETCH_NET,
-    STR_WX_FETCH_FAILED,
-    STR_WX_DONE_PARSE,
-    STR_WX_DONE_REFUSED,
-    STR_WX_DONE_RATE,
-    STR_WX_DONE_OUTSIDE,
-    STR_WX_DONE_NO_ANSWER,
-    STR_WX_NEED_WIFI,
-    STR_WX_ALERT_MORE,
     STR_MORSE_TAB_BOOK,
     STR_MORSE_PLAY,
     STR_MORSE_PAUSE,
@@ -3949,17 +3960,6 @@ enum str_id {
     STR_SSTV_RX_AUTO,
     STR_SSTV_TX_DONE_CARD,
     STR_SSTV_TX_CARD_FAIL,
-    STR_WX_LEGEND,
-    STR_WX_BACK,
-    STR_WX_HF_SCOPE,
-    STR_WX_HF_SUN,
-    STR_WX_HF_AGE,
-    STR_WX_HF_SPOTS,
-    STR_WX_HF_PATH,
-    STR_WX_VU_SCOPE,
-    STR_WX_VU_PAIRS,
-    STR_WX_VU_METEO,
-    STR_WX_VU_LIMIT,
     STR_SSTV_GAL_OPEN,
     STR_SSTV_GAL_PHONE,
     STR_SSTV_GAL_RX,
@@ -3994,7 +3994,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2567
+#define STR_N_BASE 2748
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -5683,6 +5683,38 @@ enum str_id {
 #define STR_DIG_RTTY_THE_RADIO_IN_EN "RTTY: the radio in RTTY, USB or LSB"
 #define STR_DIG_CW_THE_RADIO_IN_EN "CW: the radio in CW or SSB"
 #define STR_DIG_THE_SQUELCH_IS_CLOSED_EN "The squelch is closed: no audio to decode (SQL to 0)"
+#define STR_SAT_SAT_EN "SAT"
+#define STR_SAT_AOS_EN "AOS"
+#define STR_SAT_MAX_EN "MAX"
+#define STR_SAT_IN_EN "IN"
+#define STR_SAT_TRACK_EN "TRACK"
+#define STR_SAT_NOW_EN "now"
+#define STR_SAT_NO_SD_CARD_EN "No SD card"
+#define STR_SAT_NOT_ENOUGH_MEMORY_CLOSE_EN "Not enough memory: close the page, try again"
+#define STR_SAT_NO_UTC_YET_PASSES_EN "No UTC yet: passes need the GPS's time"
+#define STR_SAT_NO_GPS_FIX_AND_EN "No GPS fix and no grid in SET > My Station"
+#define STR_SAT_UP_EN "UP"
+#define STR_SAT_AOS_LOS_EN "AOS %s %d°  LOS %s %d°"
+#define STR_SAT_NO_PASS_IN_THE_EN "No pass in the next 24 hours"
+#define STR_SAT_AZ_EL_EN "Az %d.%d°  El %s%d.%d°"
+#define STR_SAT_KM_KM_S_EN "%d km   %s%d.%02d km/s"
+#define STR_SAT_RX_EN "RX %s %s"
+#define STR_SAT_DOWN_DOPPLER_HZ_EN "down %s  Doppler %+d Hz"
+#define STR_SAT_TRACK_RECEIVER_SET_TO_EN "TRACK: receiver set to %s"
+#define STR_SAT_PLACE_FROM_THE_GRID_EN "Place from the grid (no GPS fix): times approximate"
+#define STR_SAT_SEARCHING_OF_EN "Searching %d of %d"
+#define STR_SAT_READING_EN "Reading %s"
+#define STR_SAT_NO_FILE_EN "No %s on the card"
+#define STR_SAT_TOO_LONG_EN "%s or %s too long (48 kB / 8 kB) or not read"
+#define STR_SAT_NO_USABLE_SETS_EN "No usable element sets in %s (or none listed in %s)"
+#define STR_SAT_NO_DOWNLINK_LISTED_EN "No downlink listed in %s"
+#define STR_SAT_ELEMENTS_A_WEEK_OLD_EN "Elements over a week old: get a fresh %s"
+#define STR_SAT_ELEMENTS_30_DAYS_OLD_EN "Elements over 30 days old: passes unreliable"
+#define STR_SAT_ELEMENTS_AHEAD_EN "Elements dated ahead of the clock: check the time"
+#define STR_SAT_NO_POSITION_EN "This satellite's elements give no position (decayed?)"
+#define STR_SAT_TRACK_NO_DOWNLINK_EN "TRACK: no downlink for it in %s"
+#define STR_SAT_TRACK_WAITING_EN "TRACK: waiting for the pass"
+#define STR_SAT_TRACK_OUT_OF_BAND_EN "TRACK: the downlink is outside the receiver's bands"
 #define STR_POTA_NO_SPOT_FILE_EN "No %s\\%s on the card"
 #define STR_POTA_SPOT_GONE_EN "The spot is gone from the list: touch it again"
 #define STR_POTA_NO_UTC_NOT_LOGGED_EN "No UTC time from the GPS yet: not logged"
@@ -6208,6 +6240,144 @@ enum str_id {
 #define STR_PRESET_BAD_EN "Not saved: %s"
 #define STR_PRESET_ADDED_NEAR_EN "Added %d nearest repeaters"
 #define STR_PRESET_NO_NEAR_EN "No repeaters found: open RPT DIR and search first"
+#define STR_WX_OVERVIEW_EN "Weather"
+#define STR_WX_HF_TAB_EN "HF"
+#define STR_WX_VU_TAB_EN "V/U"
+#define STR_WX_SWITCH_EN "WX"
+#define STR_WX_DETAIL_EN "Details"
+#define STR_WX_UPDATE_VU_EN "Update"
+#define STR_WX_HF_TIME_EN "Waiting for UTC"
+#define STR_WX_HF_WAIT_EN "No HF report yet"
+#define STR_WX_HF_CREDIT_EN "N0NBH  Global"
+#define STR_WX_HF_HINT_EN "The highlighted row follows local sunrise and sunset."
+#define STR_WX_HF_HOURLY_EN "One request per hour. Reports expire after 3 hours."
+#define STR_WX_VU_POSITION_EN "Need GPS position or a valid grid locator."
+#define STR_WX_VU_LINK_EN "Waiting for Wi-Fi and UTC. Showing available cache."
+#define STR_WX_VU_BUSY_EN "Fetching data. Stay on this page."
+#define STR_WX_VU_PACE_EN "Cached. WSPR every 15 min, profile every hour."
+#define STR_WX_VU_WAIT_EN "Tap Update to get nearby reports."
+#define STR_WX_VU_CACHE_EN "Cached. No reports does not mean poor conditions."
+#define STR_WX_VU_CONSENT_EN "Update sends location to WSPR (1 deg) and WX (0.1 deg)."
+#define STR_WX_VU_LEGEND_EN "DX 500/300/200 km. 160/60 m use 1500 km."
+#define STR_WX_DUCT_EN "  duct possible"
+#define STR_WX_SPOTS_EN "Reports"
+#define STR_WX_DX_EN "DX / pairs"
+#define STR_WX_LONGEST_EN "Max km"
+#define STR_WX_GRADE_EN "Outlook"
+#define STR_WX_SOURCE_EN "Basis"
+#define STR_WX_INVALID_EN "Bad data"
+#define STR_WX_UNREACHABLE_EN "Unreachable"
+#define STR_WX_TLS_ERROR_EN "TLS unverified"
+#define STR_WX_UPDATED_EN "Updated"
+#define STR_WX_WORKING_EN "Fetching"
+#define STR_WX_EXPIRED_EN "Expired"
+#define STR_WX_WRITING_EN "Saving to SD"
+#define STR_WX_STORE_FAIL_EN "SD write failed. This session only."
+#define STR_WX_OK_EN "Forecast available"
+#define STR_WX_OFF_EN "Wi-Fi off"
+#define STR_WX_JOIN_EN "Wi-Fi not joined"
+#define STR_WX_PENDING_EN "Waiting for weather data"
+#define STR_WX_R_POINT_EN "forecast area"
+#define STR_WX_R_ALERT_EN "alerts"
+#define STR_WX_R_FC_EN "forecast"
+#define STR_WX_R_STATION_EN "stations"
+#define STR_WX_R_CURRENT_EN "conditions"
+#define STR_WX_R_SCALE_EN "NOAA scales"
+#define STR_WX_R_A_EN "A index"
+#define STR_WX_RH_EN "RH"
+#define STR_WX_LOCAL_EN "Local"
+#define STR_WX_RAIN_EN "Rain"
+#define STR_WX_DETAILS_HINT_EN "See Details for the full forecast and units."
+#define STR_WX_ALERT_HINT_EN "Weather alert. Open Details for the full text."
+#define STR_WX_PLACE_WORLD_EN "Open-Meteo  %s"
+#define STR_WX_WMO_0_EN "Clear"
+#define STR_WX_WMO_1_EN "Mainly clear"
+#define STR_WX_WMO_2_EN "Partly cloudy"
+#define STR_WX_WMO_3_EN "Overcast"
+#define STR_WX_WMO_45_EN "Fog"
+#define STR_WX_WMO_48_EN "Rime fog"
+#define STR_WX_WMO_51_EN "Light drizzle"
+#define STR_WX_WMO_53_EN "Drizzle"
+#define STR_WX_WMO_55_EN "Heavy drizzle"
+#define STR_WX_WMO_56_EN "Light freezing drizzle"
+#define STR_WX_WMO_57_EN "Freezing drizzle"
+#define STR_WX_WMO_61_EN "Light rain"
+#define STR_WX_WMO_63_EN "Rain"
+#define STR_WX_WMO_65_EN "Heavy rain"
+#define STR_WX_WMO_66_EN "Light freezing rain"
+#define STR_WX_WMO_67_EN "Freezing rain"
+#define STR_WX_WMO_71_EN "Light snow"
+#define STR_WX_WMO_73_EN "Snow"
+#define STR_WX_WMO_75_EN "Heavy snow"
+#define STR_WX_WMO_77_EN "Snow grains"
+#define STR_WX_WMO_80_EN "Light showers"
+#define STR_WX_WMO_81_EN "Showers"
+#define STR_WX_WMO_82_EN "Heavy showers"
+#define STR_WX_WMO_85_EN "Light snow showers"
+#define STR_WX_WMO_86_EN "Snow showers"
+#define STR_WX_WMO_95_EN "Thunderstorm"
+#define STR_WX_WMO_96_EN "Thunderstorm, hail"
+#define STR_WX_WMO_97_EN "Severe thunderstorm"
+#define STR_WX_WMO_99_EN "Thunderstorm, heavy hail"
+#define STR_WX_NOW_EN "Now"
+#define STR_WX_FEELS_EN "feels"
+#define STR_WX_GUST_EN "gusts"
+#define STR_WX_SUN_EN "Sun"
+#define STR_WX_MON_EN "Mon"
+#define STR_WX_TUE_EN "Tue"
+#define STR_WX_WED_EN "Wed"
+#define STR_WX_THU_EN "Thu"
+#define STR_WX_FRI_EN "Fri"
+#define STR_WX_SAT_EN "Sat"
+#define STR_WX_TIME_LABEL_EN "Time"
+#define STR_WX_FORE_TEMP_EN "Temp"
+#define STR_WX_WIND_LABEL_EN "Wind"
+#define STR_WX_PRESS_LABEL_EN "Press."
+#define STR_WX_ANGLE_EN "Grid"
+#define STR_WX_SOLAR_FLUX_EN "Solar flux"
+#define STR_WX_SOLAR_SSN_EN "Sunspots SSN"
+#define STR_WX_SOLAR_A_EN "A index"
+#define STR_WX_SOLAR_K_EN "K index"
+#define STR_WX_SOLAR_GLOBAL_EN "Global"
+#define STR_WX_CACHE_TAG_EN "Cache"
+#define STR_WX_UNCHECKED_EN "Unchecked"
+#define STR_WX_NO_MEMORY_EN "No free memory"
+#define STR_WX_AREA_EN "Near"
+#define STR_WX_TROP_LABEL_EN "Tropo"
+#define STR_WX_SUNRISE_EN "Sunrise"
+#define STR_WX_LANGUAGE_EN "EN"
+#define STR_WX_FOOTER_EN "Forecast"
+#define STR_WX_CHECKING_EN "Checking for updates"
+#define STR_WX_WITHIN_RATE_EN "Next request when due"
+#define STR_WX_ALERT_TITLE_EN "Alert"
+#define STR_WX_TEMP_EN "TEMP"
+#define STR_WX_WIND_EN "WIND"
+#define STR_WX_PRESS_EN "PRESS"
+#define STR_WX_DIST_EN "DIST"
+#define STR_WX_CREDIT_EN "Weather: NWS (US). Space weather: NOAA SWPC. Over Wi-Fi"
+#define STR_WX_CREDIT_WORLD_EN "Open-Meteo.com (CC BY 4.0)   NOAA SWPC"
+#define STR_WX_PLACE_EN "%s, %s"
+#define STR_WX_PLACE_AGE_EN "%s, %s  (%s old)"
+#define STR_WX_NO_PLACE_EN "No forecast on the card"
+#define STR_WX_FROM_GRID_EN "  (grid square)"
+#define STR_WX_READING_EN "Reading %s ..."
+#define STR_WX_NO_FILE_EN "No %s. %s"
+#define STR_WX_NO_CARD_EN "No card. %s"
+#define STR_WX_BAD_FILE_EN "%s not readable (refused). %s"
+#define STR_WX_NO_CLOCK_EN "No GPS time yet: ages and alerts wait for it"
+#define STR_WX_WOULD_FETCH_EN "Fetching %s from %s ..."
+#define STR_WX_NOTHING_DUE_EN "Nothing to fetch now"
+#define STR_WX_FETCHED_EN "Fetched %s"
+#define STR_WX_FETCHED_UNCHECKED_EN "Fetched %s (server not verified: no certificate yet)"
+#define STR_WX_FETCH_NET_EN "%s: Wi-Fi: %s"
+#define STR_WX_FETCH_FAILED_EN "%s: %s"
+#define STR_WX_DONE_PARSE_EN "the answer was not readable"
+#define STR_WX_DONE_REFUSED_EN "refused"
+#define STR_WX_DONE_RATE_EN "too many asks: later"
+#define STR_WX_DONE_OUTSIDE_EN "not an NWS place (US only)"
+#define STR_WX_DONE_NO_ANSWER_EN "no answer"
+#define STR_WX_NEED_WIFI_EN "Fetching waits for Wi-Fi joined and the GPS time"
+#define STR_WX_ALERT_MORE_EN "%s (+%d more): %s"
 #define STR_STN_TITLE_ID_EN "ID %lu"
 #define STR_STN_NAME_EN "NAME"
 #define STR_STN_PLACE_EN "PLACE"
@@ -6559,11 +6729,22 @@ enum str_id {
 #define STR_QSO_NOTLOGGED_EN "Not logged"
 #define STR_QSO_BUSY_EN "Stop sending first"
 #define STR_OTHERS_FUSION_HELP_EN "Boot options"
-#define STR_OTHERS_FUSION_TITLE_EN "IC-705 Fusion P2   /   SD development build"
+#define STR_OTHERS_FUSION_TITLE_EN "IC-705 Fusion P2.1   /   SD development build"
 #define STR_OTHERS_FUSION_OFF_EN "With the standard ShackBox hook, turn the radio off.\nUnplug USB and DC. Start on the battery."
 #define STR_OTHERS_FUSION_STOCK_EN "Icom    Hold POWER for at least 0.5 s at startup.\nOr remove the card while the power is off."
 #define STR_OTHERS_FUSION_SD_EN "Fusion    Insert the card while off. Tap POWER."
 #define STR_OTHERS_FUSION_DONE_EN "Tap to close. No files or settings are changed."
+#define STR_WX_LEGEND_EN "Band colours"
+#define STR_WX_BACK_EN "Back"
+#define STR_WX_HF_SCOPE_EN "N0NBH rates bands globally. Your path may differ."
+#define STR_WX_HF_SUN_EN "Solar elevation at your station selects day or night."
+#define STR_WX_HF_AGE_EN "One request an hour. Data expires after 3 hours."
+#define STR_WX_HF_SPOTS_EN "For 160 and 60 m, tap Update on the V/U tab."
+#define STR_WX_HF_PATH_EN "Use PROP in Digital for a specific path."
+#define STR_WX_VU_SCOPE_EN "One end within 300 km in 2 h. WSPR and PSK counted separately."
+#define STR_WX_VU_PAIRS_EN "2+ DX receivers give green, 1 amber. None is inconclusive."
+#define STR_WX_VU_METEO_EN "2 m and 70 cm can also use local refractivity estimates."
+#define STR_WX_VU_LIMIT_EN "Weather can suggest ducting. It does not confirm a path."
 #define STR_RTTY_SHIFT_EN "SHIFT"
 #define STR_RTTY_BAUD_EN "BAUD"
 #define STR_RTTY_REV_EN "REV"
@@ -6698,38 +6879,6 @@ enum str_id {
 #define STR_NAVTEX_RECEIVING_A_MESSAGE_EN "Receiving a message"
 #define STR_NAVTEX_IN_STEP_WAITING_FOR_EN "In step: waiting for ZCZC"
 #define STR_NAVTEX_HUNTING_FOR_PHASING_STATIO_EN "Hunting for phasing: stations send on a schedule"
-#define STR_SAT_SAT_EN "SAT"
-#define STR_SAT_AOS_EN "AOS"
-#define STR_SAT_MAX_EN "MAX"
-#define STR_SAT_IN_EN "IN"
-#define STR_SAT_TRACK_EN "TRACK"
-#define STR_SAT_NOW_EN "now"
-#define STR_SAT_NO_SD_CARD_EN "No SD card"
-#define STR_SAT_NOT_ENOUGH_MEMORY_CLOSE_EN "Not enough memory: close the page, try again"
-#define STR_SAT_NO_UTC_YET_PASSES_EN "No UTC yet: passes need the GPS's time"
-#define STR_SAT_NO_GPS_FIX_AND_EN "No GPS fix and no grid in SET > My Station"
-#define STR_SAT_UP_EN "UP"
-#define STR_SAT_AOS_LOS_EN "AOS %s %d°  LOS %s %d°"
-#define STR_SAT_NO_PASS_IN_THE_EN "No pass in the next 24 hours"
-#define STR_SAT_AZ_EL_EN "Az %d.%d°  El %s%d.%d°"
-#define STR_SAT_KM_KM_S_EN "%d km   %s%d.%02d km/s"
-#define STR_SAT_RX_EN "RX %s %s"
-#define STR_SAT_DOWN_DOPPLER_HZ_EN "down %s  Doppler %+d Hz"
-#define STR_SAT_TRACK_RECEIVER_SET_TO_EN "TRACK: receiver set to %s"
-#define STR_SAT_PLACE_FROM_THE_GRID_EN "Place from the grid (no GPS fix): times approximate"
-#define STR_SAT_SEARCHING_OF_EN "Searching %d of %d"
-#define STR_SAT_READING_EN "Reading %s"
-#define STR_SAT_NO_FILE_EN "No %s on the card"
-#define STR_SAT_TOO_LONG_EN "%s or %s too long (48 kB / 8 kB) or not read"
-#define STR_SAT_NO_USABLE_SETS_EN "No usable element sets in %s (or none listed in %s)"
-#define STR_SAT_NO_DOWNLINK_LISTED_EN "No downlink listed in %s"
-#define STR_SAT_ELEMENTS_A_WEEK_OLD_EN "Elements over a week old: get a fresh %s"
-#define STR_SAT_ELEMENTS_30_DAYS_OLD_EN "Elements over 30 days old: passes unreliable"
-#define STR_SAT_ELEMENTS_AHEAD_EN "Elements dated ahead of the clock: check the time"
-#define STR_SAT_NO_POSITION_EN "This satellite's elements give no position (decayed?)"
-#define STR_SAT_TRACK_NO_DOWNLINK_EN "TRACK: no downlink for it in %s"
-#define STR_SAT_TRACK_WAITING_EN "TRACK: waiting for the pass"
-#define STR_SAT_TRACK_OUT_OF_BAND_EN "TRACK: the downlink is outside the receiver's bands"
 #define STR_FOX_TRACK_LINES_EN "%s\\%s: %u lines%s"
 #define STR_FOX_RUN_HINT_EN "RUN: a reading a second to the map and %s. Receive only."
 #define STR_FOX_STILL_WRITING_EN "FOX: still writing the\nlast track to the card"
@@ -7117,146 +7266,8 @@ enum str_id {
 #define STR_MORSE_ON_EN "ON"
 #define STR_MORSE_OFF_EN "OFF"
 #define STR_MORSE_UNTIL_RIGHT_EN "until right"
-#define STR_WX_OVERVIEW_EN "Weather"
-#define STR_WX_HF_TAB_EN "HF"
-#define STR_WX_VU_TAB_EN "V/U"
-#define STR_WX_SWITCH_EN "WX"
-#define STR_WX_DETAIL_EN "Details"
-#define STR_WX_UPDATE_VU_EN "Update"
-#define STR_WX_HF_TIME_EN "Waiting for UTC"
-#define STR_WX_HF_WAIT_EN "No HF report yet"
-#define STR_WX_HF_CREDIT_EN "N0NBH  Global"
-#define STR_WX_HF_HINT_EN "The highlighted row follows local sunrise and sunset."
-#define STR_WX_HF_HOURLY_EN "One request per hour. Reports expire after 3 hours."
-#define STR_WX_VU_POSITION_EN "Need GPS position or a valid grid locator."
-#define STR_WX_VU_LINK_EN "Waiting for Wi-Fi and UTC. Showing available cache."
-#define STR_WX_VU_BUSY_EN "Fetching data. Stay on this page."
-#define STR_WX_VU_PACE_EN "Cached. WSPR every 15 min, profile every hour."
-#define STR_WX_VU_WAIT_EN "Tap Update to get nearby reports."
-#define STR_WX_VU_CACHE_EN "Cached. No reports does not mean poor conditions."
-#define STR_WX_VU_CONSENT_EN "Update sends location to WSPR (1 deg) and WX (0.1 deg)."
-#define STR_WX_VU_LEGEND_EN "DX 500/300/200 km. 160/60 m use 1500 km."
-#define STR_WX_DUCT_EN "  duct possible"
-#define STR_WX_SPOTS_EN "Reports"
-#define STR_WX_DX_EN "DX / pairs"
-#define STR_WX_LONGEST_EN "Max km"
-#define STR_WX_GRADE_EN "Outlook"
-#define STR_WX_SOURCE_EN "Basis"
-#define STR_WX_INVALID_EN "Bad data"
-#define STR_WX_UNREACHABLE_EN "Unreachable"
-#define STR_WX_TLS_ERROR_EN "TLS unverified"
-#define STR_WX_UPDATED_EN "Updated"
-#define STR_WX_WORKING_EN "Fetching"
-#define STR_WX_EXPIRED_EN "Expired"
-#define STR_WX_WRITING_EN "Saving to SD"
-#define STR_WX_STORE_FAIL_EN "SD write failed. This session only."
-#define STR_WX_OK_EN "Forecast available"
-#define STR_WX_OFF_EN "Wi-Fi off"
-#define STR_WX_JOIN_EN "Wi-Fi not joined"
-#define STR_WX_PENDING_EN "Waiting for weather data"
-#define STR_WX_R_POINT_EN "forecast area"
-#define STR_WX_R_ALERT_EN "alerts"
-#define STR_WX_R_FC_EN "forecast"
-#define STR_WX_R_STATION_EN "stations"
-#define STR_WX_R_CURRENT_EN "conditions"
-#define STR_WX_R_SCALE_EN "NOAA scales"
-#define STR_WX_R_A_EN "A index"
-#define STR_WX_RH_EN "RH"
-#define STR_WX_LOCAL_EN "Local"
-#define STR_WX_RAIN_EN "Rain"
-#define STR_WX_DETAILS_HINT_EN "See Details for the full forecast and units."
-#define STR_WX_ALERT_HINT_EN "Weather alert. Open Details for the full text."
-#define STR_WX_PLACE_WORLD_EN "Open-Meteo  %s"
 #define STR_PROP_SFI_AUTO_EN "SFI N0NBH"
 #define STR_PROP_SFI_EXPIRED_EN "old SFI"
-#define STR_WX_WMO_0_EN "Clear"
-#define STR_WX_WMO_1_EN "Mainly clear"
-#define STR_WX_WMO_2_EN "Partly cloudy"
-#define STR_WX_WMO_3_EN "Overcast"
-#define STR_WX_WMO_45_EN "Fog"
-#define STR_WX_WMO_48_EN "Rime fog"
-#define STR_WX_WMO_51_EN "Light drizzle"
-#define STR_WX_WMO_53_EN "Drizzle"
-#define STR_WX_WMO_55_EN "Heavy drizzle"
-#define STR_WX_WMO_56_EN "Light freezing drizzle"
-#define STR_WX_WMO_57_EN "Freezing drizzle"
-#define STR_WX_WMO_61_EN "Light rain"
-#define STR_WX_WMO_63_EN "Rain"
-#define STR_WX_WMO_65_EN "Heavy rain"
-#define STR_WX_WMO_66_EN "Light freezing rain"
-#define STR_WX_WMO_67_EN "Freezing rain"
-#define STR_WX_WMO_71_EN "Light snow"
-#define STR_WX_WMO_73_EN "Snow"
-#define STR_WX_WMO_75_EN "Heavy snow"
-#define STR_WX_WMO_77_EN "Snow grains"
-#define STR_WX_WMO_80_EN "Light showers"
-#define STR_WX_WMO_81_EN "Showers"
-#define STR_WX_WMO_82_EN "Heavy showers"
-#define STR_WX_WMO_85_EN "Light snow showers"
-#define STR_WX_WMO_86_EN "Snow showers"
-#define STR_WX_WMO_95_EN "Thunderstorm"
-#define STR_WX_WMO_96_EN "Thunderstorm, hail"
-#define STR_WX_WMO_97_EN "Severe thunderstorm"
-#define STR_WX_WMO_99_EN "Thunderstorm, heavy hail"
-#define STR_WX_NOW_EN "Now"
-#define STR_WX_FEELS_EN "feels"
-#define STR_WX_GUST_EN "gusts"
-#define STR_WX_SUN_EN "Sun"
-#define STR_WX_MON_EN "Mon"
-#define STR_WX_TUE_EN "Tue"
-#define STR_WX_WED_EN "Wed"
-#define STR_WX_THU_EN "Thu"
-#define STR_WX_FRI_EN "Fri"
-#define STR_WX_SAT_EN "Sat"
-#define STR_WX_TIME_LABEL_EN "Time"
-#define STR_WX_FORE_TEMP_EN "Temp"
-#define STR_WX_WIND_LABEL_EN "Wind"
-#define STR_WX_PRESS_LABEL_EN "Press."
-#define STR_WX_ANGLE_EN "Grid"
-#define STR_WX_SOLAR_FLUX_EN "Solar flux"
-#define STR_WX_SOLAR_SSN_EN "Sunspots SSN"
-#define STR_WX_SOLAR_A_EN "A index"
-#define STR_WX_SOLAR_K_EN "K index"
-#define STR_WX_SOLAR_GLOBAL_EN "Global"
-#define STR_WX_CACHE_TAG_EN "Cache"
-#define STR_WX_UNCHECKED_EN "Unchecked"
-#define STR_WX_NO_MEMORY_EN "No free memory"
-#define STR_WX_AREA_EN "Near"
-#define STR_WX_TROP_LABEL_EN "Tropo"
-#define STR_WX_SUNRISE_EN "Sunrise"
-#define STR_WX_LANGUAGE_EN "EN"
-#define STR_WX_FOOTER_EN "Forecast"
-#define STR_WX_CHECKING_EN "Checking for updates"
-#define STR_WX_WITHIN_RATE_EN "Next request when due"
-#define STR_WX_ALERT_TITLE_EN "Alert"
-#define STR_WX_TEMP_EN "TEMP"
-#define STR_WX_WIND_EN "WIND"
-#define STR_WX_PRESS_EN "PRESS"
-#define STR_WX_DIST_EN "DIST"
-#define STR_WX_CREDIT_EN "Weather: NWS (US). Space weather: NOAA SWPC. Over Wi-Fi"
-#define STR_WX_CREDIT_WORLD_EN "Open-Meteo.com (CC BY 4.0)   NOAA SWPC"
-#define STR_WX_PLACE_EN "%s, %s"
-#define STR_WX_PLACE_AGE_EN "%s, %s  (%s old)"
-#define STR_WX_NO_PLACE_EN "No forecast on the card"
-#define STR_WX_FROM_GRID_EN "  (grid square)"
-#define STR_WX_READING_EN "Reading %s ..."
-#define STR_WX_NO_FILE_EN "No %s. %s"
-#define STR_WX_NO_CARD_EN "No card. %s"
-#define STR_WX_BAD_FILE_EN "%s not readable (refused). %s"
-#define STR_WX_NO_CLOCK_EN "No GPS time yet: ages and alerts wait for it"
-#define STR_WX_WOULD_FETCH_EN "Fetching %s from %s ..."
-#define STR_WX_NOTHING_DUE_EN "Nothing to fetch now"
-#define STR_WX_FETCHED_EN "Fetched %s"
-#define STR_WX_FETCHED_UNCHECKED_EN "Fetched %s (server not verified: no certificate yet)"
-#define STR_WX_FETCH_NET_EN "%s: Wi-Fi: %s"
-#define STR_WX_FETCH_FAILED_EN "%s: %s"
-#define STR_WX_DONE_PARSE_EN "the answer was not readable"
-#define STR_WX_DONE_REFUSED_EN "refused"
-#define STR_WX_DONE_RATE_EN "too many asks: later"
-#define STR_WX_DONE_OUTSIDE_EN "not an NWS place (US only)"
-#define STR_WX_DONE_NO_ANSWER_EN "no answer"
-#define STR_WX_NEED_WIFI_EN "Fetching waits for Wi-Fi joined and the GPS time"
-#define STR_WX_ALERT_MORE_EN "%s (+%d more): %s"
 #define STR_MORSE_TAB_BOOK_EN "BOOK"
 #define STR_MORSE_PLAY_EN "PLAY"
 #define STR_MORSE_PAUSE_EN "PAUSE"
@@ -7941,17 +7952,6 @@ enum str_id {
 #define STR_SSTV_RX_AUTO_EN "Auto VIS  28"
 #define STR_SSTV_TX_DONE_CARD_EN "Saved to SD"
 #define STR_SSTV_TX_CARD_FAIL_EN "Card error"
-#define STR_WX_LEGEND_EN "Band colours"
-#define STR_WX_BACK_EN "Back"
-#define STR_WX_HF_SCOPE_EN "N0NBH rates bands globally. Your path may differ."
-#define STR_WX_HF_SUN_EN "Solar elevation at your station selects day or night."
-#define STR_WX_HF_AGE_EN "One request an hour. Data expires after 3 hours."
-#define STR_WX_HF_SPOTS_EN "For 160 and 60 m, tap Update on the V/U tab."
-#define STR_WX_HF_PATH_EN "Use PROP in Digital for a specific path."
-#define STR_WX_VU_SCOPE_EN "One end within 300 km in 2 h. WSPR and PSK counted separately."
-#define STR_WX_VU_PAIRS_EN "2+ DX receivers give green, 1 amber. None is inconclusive."
-#define STR_WX_VU_METEO_EN "2 m and 70 cm can also use local refractivity estimates."
-#define STR_WX_VU_LIMIT_EN "Weather can suggest ducting. It does not confirm a path."
 #define STR_SSTV_GAL_OPEN_EN "Gallery"
 #define STR_SSTV_GAL_PHONE_EN "Photos %d"
 #define STR_SSTV_GAL_RX_EN "RX %d"
@@ -9669,6 +9669,38 @@ static const char *const lang_key_names[STR_N] = {
     "DIG_RTTY_THE_RADIO_IN",
     "DIG_CW_THE_RADIO_IN",
     "DIG_THE_SQUELCH_IS_CLOSED",
+    "SAT_SAT",
+    "SAT_AOS",
+    "SAT_MAX",
+    "SAT_IN",
+    "SAT_TRACK",
+    "SAT_NOW",
+    "SAT_NO_SD_CARD",
+    "SAT_NOT_ENOUGH_MEMORY_CLOSE",
+    "SAT_NO_UTC_YET_PASSES",
+    "SAT_NO_GPS_FIX_AND",
+    "SAT_UP",
+    "SAT_AOS_LOS",
+    "SAT_NO_PASS_IN_THE",
+    "SAT_AZ_EL",
+    "SAT_KM_KM_S",
+    "SAT_RX",
+    "SAT_DOWN_DOPPLER_HZ",
+    "SAT_TRACK_RECEIVER_SET_TO",
+    "SAT_PLACE_FROM_THE_GRID",
+    "SAT_SEARCHING_OF",
+    "SAT_READING",
+    "SAT_NO_FILE",
+    "SAT_TOO_LONG",
+    "SAT_NO_USABLE_SETS",
+    "SAT_NO_DOWNLINK_LISTED",
+    "SAT_ELEMENTS_A_WEEK_OLD",
+    "SAT_ELEMENTS_30_DAYS_OLD",
+    "SAT_ELEMENTS_AHEAD",
+    "SAT_NO_POSITION",
+    "SAT_TRACK_NO_DOWNLINK",
+    "SAT_TRACK_WAITING",
+    "SAT_TRACK_OUT_OF_BAND",
     "POTA_NO_SPOT_FILE",
     "POTA_SPOT_GONE",
     "POTA_NO_UTC_NOT_LOGGED",
@@ -10194,6 +10226,144 @@ static const char *const lang_key_names[STR_N] = {
     "PRESET_BAD",
     "PRESET_ADDED_NEAR",
     "PRESET_NO_NEAR",
+    "WX_OVERVIEW",
+    "WX_HF_TAB",
+    "WX_VU_TAB",
+    "WX_SWITCH",
+    "WX_DETAIL",
+    "WX_UPDATE_VU",
+    "WX_HF_TIME",
+    "WX_HF_WAIT",
+    "WX_HF_CREDIT",
+    "WX_HF_HINT",
+    "WX_HF_HOURLY",
+    "WX_VU_POSITION",
+    "WX_VU_LINK",
+    "WX_VU_BUSY",
+    "WX_VU_PACE",
+    "WX_VU_WAIT",
+    "WX_VU_CACHE",
+    "WX_VU_CONSENT",
+    "WX_VU_LEGEND",
+    "WX_DUCT",
+    "WX_SPOTS",
+    "WX_DX",
+    "WX_LONGEST",
+    "WX_GRADE",
+    "WX_SOURCE",
+    "WX_INVALID",
+    "WX_UNREACHABLE",
+    "WX_TLS_ERROR",
+    "WX_UPDATED",
+    "WX_WORKING",
+    "WX_EXPIRED",
+    "WX_WRITING",
+    "WX_STORE_FAIL",
+    "WX_OK",
+    "WX_OFF",
+    "WX_JOIN",
+    "WX_PENDING",
+    "WX_R_POINT",
+    "WX_R_ALERT",
+    "WX_R_FC",
+    "WX_R_STATION",
+    "WX_R_CURRENT",
+    "WX_R_SCALE",
+    "WX_R_A",
+    "WX_RH",
+    "WX_LOCAL",
+    "WX_RAIN",
+    "WX_DETAILS_HINT",
+    "WX_ALERT_HINT",
+    "WX_PLACE_WORLD",
+    "WX_WMO_0",
+    "WX_WMO_1",
+    "WX_WMO_2",
+    "WX_WMO_3",
+    "WX_WMO_45",
+    "WX_WMO_48",
+    "WX_WMO_51",
+    "WX_WMO_53",
+    "WX_WMO_55",
+    "WX_WMO_56",
+    "WX_WMO_57",
+    "WX_WMO_61",
+    "WX_WMO_63",
+    "WX_WMO_65",
+    "WX_WMO_66",
+    "WX_WMO_67",
+    "WX_WMO_71",
+    "WX_WMO_73",
+    "WX_WMO_75",
+    "WX_WMO_77",
+    "WX_WMO_80",
+    "WX_WMO_81",
+    "WX_WMO_82",
+    "WX_WMO_85",
+    "WX_WMO_86",
+    "WX_WMO_95",
+    "WX_WMO_96",
+    "WX_WMO_97",
+    "WX_WMO_99",
+    "WX_NOW",
+    "WX_FEELS",
+    "WX_GUST",
+    "WX_SUN",
+    "WX_MON",
+    "WX_TUE",
+    "WX_WED",
+    "WX_THU",
+    "WX_FRI",
+    "WX_SAT",
+    "WX_TIME_LABEL",
+    "WX_FORE_TEMP",
+    "WX_WIND_LABEL",
+    "WX_PRESS_LABEL",
+    "WX_ANGLE",
+    "WX_SOLAR_FLUX",
+    "WX_SOLAR_SSN",
+    "WX_SOLAR_A",
+    "WX_SOLAR_K",
+    "WX_SOLAR_GLOBAL",
+    "WX_CACHE_TAG",
+    "WX_UNCHECKED",
+    "WX_NO_MEMORY",
+    "WX_AREA",
+    "WX_TROP_LABEL",
+    "WX_SUNRISE",
+    "WX_LANGUAGE",
+    "WX_FOOTER",
+    "WX_CHECKING",
+    "WX_WITHIN_RATE",
+    "WX_ALERT_TITLE",
+    "WX_TEMP",
+    "WX_WIND",
+    "WX_PRESS",
+    "WX_DIST",
+    "WX_CREDIT",
+    "WX_CREDIT_WORLD",
+    "WX_PLACE",
+    "WX_PLACE_AGE",
+    "WX_NO_PLACE",
+    "WX_FROM_GRID",
+    "WX_READING",
+    "WX_NO_FILE",
+    "WX_NO_CARD",
+    "WX_BAD_FILE",
+    "WX_NO_CLOCK",
+    "WX_WOULD_FETCH",
+    "WX_NOTHING_DUE",
+    "WX_FETCHED",
+    "WX_FETCHED_UNCHECKED",
+    "WX_FETCH_NET",
+    "WX_FETCH_FAILED",
+    "WX_DONE_PARSE",
+    "WX_DONE_REFUSED",
+    "WX_DONE_RATE",
+    "WX_DONE_OUTSIDE",
+    "WX_DONE_NO_ANSWER",
+    "WX_NEED_WIFI",
+    "WX_ALERT_MORE",
     "STN_TITLE_ID",
     "STN_NAME",
     "STN_PLACE",
@@ -10550,6 +10720,17 @@ static const char *const lang_key_names[STR_N] = {
     "OTHERS_FUSION_STOCK",
     "OTHERS_FUSION_SD",
     "OTHERS_FUSION_DONE",
+    "WX_LEGEND",
+    "WX_BACK",
+    "WX_HF_SCOPE",
+    "WX_HF_SUN",
+    "WX_HF_AGE",
+    "WX_HF_SPOTS",
+    "WX_HF_PATH",
+    "WX_VU_SCOPE",
+    "WX_VU_PAIRS",
+    "WX_VU_METEO",
+    "WX_VU_LIMIT",
     "RTTY_SHIFT",
     "RTTY_BAUD",
     "RTTY_REV",
@@ -10684,38 +10865,6 @@ static const char *const lang_key_names[STR_N] = {
     "NAVTEX_RECEIVING_A_MESSAGE",
     "NAVTEX_IN_STEP_WAITING_FOR",
     "NAVTEX_HUNTING_FOR_PHASING_STATIO",
-    "SAT_SAT",
-    "SAT_AOS",
-    "SAT_MAX",
-    "SAT_IN",
-    "SAT_TRACK",
-    "SAT_NOW",
-    "SAT_NO_SD_CARD",
-    "SAT_NOT_ENOUGH_MEMORY_CLOSE",
-    "SAT_NO_UTC_YET_PASSES",
-    "SAT_NO_GPS_FIX_AND",
-    "SAT_UP",
-    "SAT_AOS_LOS",
-    "SAT_NO_PASS_IN_THE",
-    "SAT_AZ_EL",
-    "SAT_KM_KM_S",
-    "SAT_RX",
-    "SAT_DOWN_DOPPLER_HZ",
-    "SAT_TRACK_RECEIVER_SET_TO",
-    "SAT_PLACE_FROM_THE_GRID",
-    "SAT_SEARCHING_OF",
-    "SAT_READING",
-    "SAT_NO_FILE",
-    "SAT_TOO_LONG",
-    "SAT_NO_USABLE_SETS",
-    "SAT_NO_DOWNLINK_LISTED",
-    "SAT_ELEMENTS_A_WEEK_OLD",
-    "SAT_ELEMENTS_30_DAYS_OLD",
-    "SAT_ELEMENTS_AHEAD",
-    "SAT_NO_POSITION",
-    "SAT_TRACK_NO_DOWNLINK",
-    "SAT_TRACK_WAITING",
-    "SAT_TRACK_OUT_OF_BAND",
     "FOX_TRACK_LINES",
     "FOX_RUN_HINT",
     "FOX_STILL_WRITING",
@@ -11103,146 +11252,8 @@ static const char *const lang_key_names[STR_N] = {
     "MORSE_ON",
     "MORSE_OFF",
     "MORSE_UNTIL_RIGHT",
-    "WX_OVERVIEW",
-    "WX_HF_TAB",
-    "WX_VU_TAB",
-    "WX_SWITCH",
-    "WX_DETAIL",
-    "WX_UPDATE_VU",
-    "WX_HF_TIME",
-    "WX_HF_WAIT",
-    "WX_HF_CREDIT",
-    "WX_HF_HINT",
-    "WX_HF_HOURLY",
-    "WX_VU_POSITION",
-    "WX_VU_LINK",
-    "WX_VU_BUSY",
-    "WX_VU_PACE",
-    "WX_VU_WAIT",
-    "WX_VU_CACHE",
-    "WX_VU_CONSENT",
-    "WX_VU_LEGEND",
-    "WX_DUCT",
-    "WX_SPOTS",
-    "WX_DX",
-    "WX_LONGEST",
-    "WX_GRADE",
-    "WX_SOURCE",
-    "WX_INVALID",
-    "WX_UNREACHABLE",
-    "WX_TLS_ERROR",
-    "WX_UPDATED",
-    "WX_WORKING",
-    "WX_EXPIRED",
-    "WX_WRITING",
-    "WX_STORE_FAIL",
-    "WX_OK",
-    "WX_OFF",
-    "WX_JOIN",
-    "WX_PENDING",
-    "WX_R_POINT",
-    "WX_R_ALERT",
-    "WX_R_FC",
-    "WX_R_STATION",
-    "WX_R_CURRENT",
-    "WX_R_SCALE",
-    "WX_R_A",
-    "WX_RH",
-    "WX_LOCAL",
-    "WX_RAIN",
-    "WX_DETAILS_HINT",
-    "WX_ALERT_HINT",
-    "WX_PLACE_WORLD",
     "PROP_SFI_AUTO",
     "PROP_SFI_EXPIRED",
-    "WX_WMO_0",
-    "WX_WMO_1",
-    "WX_WMO_2",
-    "WX_WMO_3",
-    "WX_WMO_45",
-    "WX_WMO_48",
-    "WX_WMO_51",
-    "WX_WMO_53",
-    "WX_WMO_55",
-    "WX_WMO_56",
-    "WX_WMO_57",
-    "WX_WMO_61",
-    "WX_WMO_63",
-    "WX_WMO_65",
-    "WX_WMO_66",
-    "WX_WMO_67",
-    "WX_WMO_71",
-    "WX_WMO_73",
-    "WX_WMO_75",
-    "WX_WMO_77",
-    "WX_WMO_80",
-    "WX_WMO_81",
-    "WX_WMO_82",
-    "WX_WMO_85",
-    "WX_WMO_86",
-    "WX_WMO_95",
-    "WX_WMO_96",
-    "WX_WMO_97",
-    "WX_WMO_99",
-    "WX_NOW",
-    "WX_FEELS",
-    "WX_GUST",
-    "WX_SUN",
-    "WX_MON",
-    "WX_TUE",
-    "WX_WED",
-    "WX_THU",
-    "WX_FRI",
-    "WX_SAT",
-    "WX_TIME_LABEL",
-    "WX_FORE_TEMP",
-    "WX_WIND_LABEL",
-    "WX_PRESS_LABEL",
-    "WX_ANGLE",
-    "WX_SOLAR_FLUX",
-    "WX_SOLAR_SSN",
-    "WX_SOLAR_A",
-    "WX_SOLAR_K",
-    "WX_SOLAR_GLOBAL",
-    "WX_CACHE_TAG",
-    "WX_UNCHECKED",
-    "WX_NO_MEMORY",
-    "WX_AREA",
-    "WX_TROP_LABEL",
-    "WX_SUNRISE",
-    "WX_LANGUAGE",
-    "WX_FOOTER",
-    "WX_CHECKING",
-    "WX_WITHIN_RATE",
-    "WX_ALERT_TITLE",
-    "WX_TEMP",
-    "WX_WIND",
-    "WX_PRESS",
-    "WX_DIST",
-    "WX_CREDIT",
-    "WX_CREDIT_WORLD",
-    "WX_PLACE",
-    "WX_PLACE_AGE",
-    "WX_NO_PLACE",
-    "WX_FROM_GRID",
-    "WX_READING",
-    "WX_NO_FILE",
-    "WX_NO_CARD",
-    "WX_BAD_FILE",
-    "WX_NO_CLOCK",
-    "WX_WOULD_FETCH",
-    "WX_NOTHING_DUE",
-    "WX_FETCHED",
-    "WX_FETCHED_UNCHECKED",
-    "WX_FETCH_NET",
-    "WX_FETCH_FAILED",
-    "WX_DONE_PARSE",
-    "WX_DONE_REFUSED",
-    "WX_DONE_RATE",
-    "WX_DONE_OUTSIDE",
-    "WX_DONE_NO_ANSWER",
-    "WX_NEED_WIFI",
-    "WX_ALERT_MORE",
     "MORSE_TAB_BOOK",
     "MORSE_PLAY",
     "MORSE_PAUSE",
@@ -11927,17 +11938,6 @@ static const char *const lang_key_names[STR_N] = {
     "SSTV_RX_AUTO",
     "SSTV_TX_DONE_CARD",
     "SSTV_TX_CARD_FAIL",
-    "WX_LEGEND",
-    "WX_BACK",
-    "WX_HF_SCOPE",
-    "WX_HF_SUN",
-    "WX_HF_AGE",
-    "WX_HF_SPOTS",
-    "WX_HF_PATH",
-    "WX_VU_SCOPE",
-    "WX_VU_PAIRS",
-    "WX_VU_METEO",
-    "WX_VU_LIMIT",
     "SSTV_GAL_OPEN",
     "SSTV_GAL_PHONE",
     "SSTV_GAL_RX",

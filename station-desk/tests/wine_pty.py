@@ -1,5 +1,5 @@
 """Optional CI regression test. Run only on Linux, using a fresh disposable
-Wine prefix controlled by the developer. COM73 and COM74 must both be unused. Set SDZIP to the original P2 SD package. No RF hardware.
+Wine prefix controlled by the developer. COM73 and COM74 must both be unused. Set SDZIP to the original P2.1 SD package. No RF hardware.
 Usage: WINEPREFIX=... python3 tests/wine_pty.py /absolute/path/desk.test.exe
 """
 import os
@@ -50,7 +50,7 @@ try:
     console_data = b""
     log_cmds=[]
     greet_at = None
-    banner = b"\r\nFusion P2 / ShackBox (FreeRTOS V11.1.0, LVGL 9.2.2)\r\n"
+    banner = b"\r\nFusion P2.1 / ShackBox (FreeRTOS V11.1.0, LVGL 9.2.2)\r\n"
     while proc.poll() is None:
         assert time.monotonic() < deadline, "test deadline exceeded"
         if greet_at and time.monotonic() > greet_at:
@@ -68,6 +68,7 @@ try:
                     txt=incoming+banner+b'USB address 1, 25 requests, 1 bus resets, 15 bytes in, 1 out\r\n'
                     txt+=b'Heap: 1600000 bytes (10 of them after BOOT.BIN), 822500 free, at least 788800 free since the start\r\n'
                     txt+=b'LVGL: the whole screen in 450 us; %d rounds, the slowest 20 ms, 9 ms copying to the LCD\r\n' % (2234 if incoming else 1234)
+                    txt+=b'Fusion live: ready=1 src=DC input=13760 pack=7552 ichg=64 on=1 charging=1 lang=ZH page=WEATHER site=FIXED\r\n'
                     txt+=b'CI-V USB: ON, address A4; 17 frames, 0 NG\r\n'
                     txt+=b'USB Audio: OFF; 0 packets, 0 samples to the PC, 0 stream starts; dropped 0 (full) 0 (stall), 0 underruns\r\n'
                 elif q==b'shot':
@@ -128,7 +129,7 @@ try:
     print("CI-V", len(frames), "frames", ", ".join(frames))
     assert proc.returncode == 0 and id_count == 4 and len(frames) == 48 and not settings
     assert log_cmds==[b'info',b'rxcheck']*2+[b'get LANG.TXT',b'shot'],log_cmds
-    print('P2',', '.join(c.decode() for c in log_cmds))
+    print('P2.1',', '.join(c.decode() for c in log_cmds))
 finally:
     if proc is not None and proc.poll() is None:
         proc.kill()

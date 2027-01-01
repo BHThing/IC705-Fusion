@@ -33,6 +33,7 @@
 #include "task.h"
 #include "board.h"
 #include "gps.h"
+#include "gps_angle.h"
 #include "irq.h"
 #include "lib.h"
 #include "log.h"
@@ -70,6 +71,8 @@
  * of theirs ever shows [radio, 2026-12-12]. */
 #define GNS_SYSTEMS "0x0B"
 
+uint32_t gps_pos_ms;
+int gps_pos_valid;
 struct gps_state gps = { .fix_type = 1, .hdop_x10 = -1 };
 
 static uint32_t now_ms(void)
@@ -216,26 +219,24 @@ static int two(const char *s)
     return (s[0] - '0') * 10 + (s[1] - '0');
 }
 
-/* "ddmm.mmmmm" (or "dddmm..."), "N"/"S": degrees x 10^6 */
-static int32_t angle(const char *s, const char *side)
-{
-    int32_t v = fixed(s, 5);                /* ddmm x 10^5 */
-    int32_t deg = v / 10000000, min_e5 = v % 10000000;
-    int32_t d = deg * 1000000 + min_e5 / 6;  /* minutes / 60 */
-
-    return *side == 'S' || *side == 'W' ? -d : d;
-}
-
 static void rmc(char **f, int n)
 {
-    int fix;
-
-    if (n < 10)
-        return;
-    fix = f[2][0] == 'A';
+    int32_t lat = 0, lon = 0;
+    int fix = n >= 10 && f[2][0] == 'A' && !f[2][1] &&
+              gps_angle_e6(f[3], f[4], 0, &lat) && gps_angle_e6(f[5], f[6], 1, &lon);
     if (fix != gps.fix)
         LOGI("%s", fix ? "position fix" : "no position fix");
-    gps.fix = fix;
+    uint32_t stamp = now_ms();
+    taskENTER_CRITICAL();
+    if (fix) {
+        gps.lat_e6 = lat;
+        gps.lon_e6 = lon;
+        gps_pos_ms = stamp;
+    }
+    gps_pos_valid = gps.fix = fix;
+    taskEXIT_CRITICAL();
+    if (n < 10)
+        return;
     if (strlen(f[1]) >= 6 && strlen(f[9]) == 6) {
         gps.hh = two(f[1]), gps.mm = two(f[1] + 2), gps.ss = two(f[1] + 4);
         gps.day = two(f[9]), gps.month = two(f[9] + 2), gps.year = 2000 + two(f[9] + 4);
@@ -244,10 +245,6 @@ static void rmc(char **f, int n)
          * a position fix */
         gps.time_ok = gps.year < 2080;
         gps.rmc_ms = now_ms();
-    }
-    if (fix && f[3][0] && f[5][0]) {
-        gps.lat_e6 = angle(f[3], f[4]);
-        gps.lon_e6 = angle(f[5], f[6]);
     }
     /* speed over ground in knots (1 kn = 1852 m / 3600 s = 0.05144 cm/s a
      * thousandth of a knot: x 1286 / 25000), course over ground in degrees
@@ -476,7 +473,7 @@ static void stop(void)
     pins_output(11, GPS_RST, 0);
     pins_output(11, GPSPWS, 0);
     taskENTER_CRITICAL();
-    gps.on = gps.answering = 0;
+    gps.on = gps.answering = gps_pos_valid = 0;
     gps.fix = gps.time_ok = gps.quality = gps.sats = gps.n_sat = 0;
     gps.fix_type = 1;
     gps.hdop_x10 = -1;

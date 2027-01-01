@@ -102,7 +102,7 @@
         <div id="eventRows"></div>
       </article>
       <article class="panel">
-        <div class="panelhead"><h2><i data-icon="terminal"></i>P2 卡日志</h2></div>
+        <div class="panelhead"><h2><i data-icon="terminal"></i>P2.1 卡日志</h2></div>
         <p>从读卡器或电脑选择 <b>LOG.TXT</b>、<b>LOG1–3.TXT</b>。仅摘录错误和警告。</p>
         <button class="full gap-top" data-act="log-file"><i data-icon="folder"></i>打开日志文件</button>
         <button class="full gap-top" data-act="log-card"><i data-icon="sd"></i>扫描卡内日志</button>
@@ -131,7 +131,7 @@
       <article class="panel supported">
         <h2>可识别的固件</h2>
         <div><strong>原厂 IC-705</strong><p>支持 705E140、705J140 和 705E141 的本地参考值。其他版本仅供登记。</p><span class="tag">DAT 只读</span> <span class="tag">项目记录 JSON</span></div>
-        <div><strong>Fusion P2 开发版</strong><p>导入 P2 完整包或 SD 包，可编辑 42 个应用的版本号与中文版本标题。</p><span class="tag good">编辑并另存 SD ZIP</span></div>
+        <div><strong>Fusion P2.1 开发版</strong><p>导入 P2.1 完整包或 SD 包，可编辑 42 个应用的版本号与中文版本标题。</p><span class="tag good">编辑并另存 SD ZIP</span></div>
         <button data-nav="help" class="link">查看版本与兼容说明<i data-icon="chevron"></i></button>
       </article>
     </div>
@@ -202,9 +202,9 @@
     </article>
     <article class="panel guide">
       <h2>安装与恢复</h2>
-      <p>原厂 1.40 没有直接启动 P2 的入口。本程序不提供改写受保护的原厂装载器。首次检查可核对组件、备份设置并建立原厂恢复库。无须为此重新刷入 1.40。</p>
+      <p>原厂 1.40 没有直接启动 P2.1 的入口。本程序不提供改写受保护的原厂装载器。首次检查可核对组件、备份设置并建立原厂恢复库。无须为此重新刷入 1.40。</p>
       <p>保存设置用 MENU → SET → SD Card → Save Setting。关机取卡，插入电脑读卡器，打开「安装与恢复」导出 ICF 副本。该副本不含相册、录音和其他整卡内容。</p>
-      <p>一键准备恢复卡会按需停用已识别的 P2，再从恢复库复制已核验的原厂 DAT。重装必须由电台接受并在机身确认。单独停用 SD 或撤销文件不能证明机内引导已恢复。</p>
+      <p>一键准备恢复卡会按需停用已识别的 P2.1，再从恢复库复制已核验的原厂 DAT。重装必须由电台接受并在机身确认。单独停用 SD 或撤销文件不能证明机内引导已恢复。</p>
       <div class="actions"><button class="primary" data-nav="setup">打开安装与恢复<i data-icon="arrow"></i></button></div>
     </article>
     <article class="panel guide">
@@ -216,9 +216,9 @@
       <div class="actions"><a href="https://www.icomjapan.com/support/firmware_driver/4422/" target="_blank" rel="noopener noreferrer">官方 1.40 与升级说明</a><a href="https://www.icomjapan.com/support/firmware_driver/4801/" target="_blank" rel="noopener noreferrer">官方 1.41 与升级说明</a></div>
     </article>
     <article class="panel guide">
-      <h2>Fusion P2 与迭代验证</h2>
-      <p>仅限已验证能从兼容 ShackBox 卡冷启动的电台，可新增 P2 备用卡或更新可用的旧卡。停用 SD 启动只切换启动文件名，依赖原厂启动路径仍然可用。原厂 1.40 电台不能直接把 P2 SD 包当作原厂 DAT 安装。</p>
-      <p>在 P2 启用 SET → Function → CI-V USB。重新连接后使用 MI_02 作为 CI-V 口。独立诊断仅用于确认配对的 MI_00 控制台，连接时需启用该控制台的 DTR。定时只读查询 info 和 rxcheck。可选择读取 get LANG.TXT 核对卡内发布标题。点击抓取时才会发送一次 shot。</p>
+      <h2>Fusion P2.1 与迭代验证</h2>
+      <p>仅限已验证能从兼容 ShackBox 卡冷启动的电台，可新增 P2.1 备用卡或更新可用的旧卡。停用 SD 启动只切换启动文件名，依赖原厂启动路径仍然可用。原厂 1.40 电台不能直接把 P2.1 SD 包当作原厂 DAT 安装。</p>
+      <p>在 P2.1 启用 SET → Function → CI-V USB。重新连接后使用 MI_02 作为 CI-V 口。独立诊断仅用于确认配对的 MI_00 控制台，连接时需启用该控制台的 DTR。定时只读查询 info 和 rxcheck。可选择读取 get LANG.TXT 核对卡内发布标题。点击抓取时才会发送一次 shot。</p>
       <p>屏幕比对支持 480 × 272 的原始 PNG 或未压缩 BMP。原厂可在 SET → Function → Screen Capture [POWER] Switch 开启截图，短按电源键后从 IC-705 / Capture 导入。选择静态区域再比较，报告中只记录比对结果和校验值。</p>
       <p>检测到明确的原厂 A 口时，连接、只读自检及每约 60 秒在接收状态读取 22 项设置。若发现 USB 键控开启，将暂停设置操作并停止自动重连。实际键控配置要在首次接线前自行确认。设备管理器仅显示通用串口时，这组自动查询停用。</p>
       <p>比较相同接收条件、模式、连接和时长下的结果。定时测试时让电脑保持唤醒并保留窗口。自动项目覆盖协议、状态与运行计数，实物按键、界面、图像解码和射频性能需要人工或外部仪器验证。</p>

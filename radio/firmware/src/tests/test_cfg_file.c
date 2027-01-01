@@ -8,7 +8,25 @@
 #include "rtos.h"
 #include "../fs/fat.c"
 #include "../fs/sd_paths.c"
+/* Let the GUI replace a request precisely between the sector read and
+ * the hand-back, even reusing the old address with a smaller capacity. */
+#include "../app/cfg_file.h"
+static int replace_after_read;
+static char replacement[2048];
+static int interrupted_load(uint32_t c,uint32_t n,uint8_t *dst,uint32_t cap)
+{
+    int r = fat_load(c,n,dst,cap);
+    if (replace_after_read) {
+        replace_after_read = 0;
+        cfg_file_cancel();
+        memset(replacement,0x55,sizeof replacement);
+        cfg_file_read(SDF_PRESETS,replacement,8);
+    }
+    return r;
+}
+#define fat_load interrupted_load
 #include "../app/cfg_file.c"
+#undef fat_load
 
 static uint8_t image[16 << 20];
 static uint8_t zeros[64 * 512] __attribute__((aligned(4)));
@@ -174,6 +192,20 @@ int main(void)
 {
     test_card();
     test_cancel();
+    {
+        uint32_t dir;
+        CHECK_EQ(sdp_file_dir(SDF_PRESETS,&dir),0);
+        CHECK_EQ(fat_done(fat_write(dir,sdp_file_name(SDF_PRESETS),text,1024,0x5B87,0)),0);
+        cfg_file_read(SDF_PRESETS,replacement,sizeof replacement);
+        replace_after_read = 1;
+        cfg_file_poll();
+        CHECK_EQ(replace_after_read,0);
+        CHECK_EQ(cfg_file_state(),CFG_F_BUSY);
+        CHECK_EQ(cfg_file_len(),0);
+        for (int i=0;i<2048;i++) CHECK_EQ(replacement[i],0x55);
+        cfg_file_poll();
+        CHECK_EQ(cfg_file_state(),CFG_F_BIG);
+    }
     test_write();
     return check_done("cfg_file");
 }
