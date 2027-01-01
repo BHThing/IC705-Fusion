@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7f5">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' file:; style-src 'self' 'unsafe-inline' file:; img-src 'self' file: data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>IC-705 Fusion · 固件转换与界面预览</title>
+  <meta name="description" content="IC-705 Fusion 开发版，离线验证与转换 SD 固件包，试用中英文电台界面、地图和 Windows 工具。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 42 42'%3E%3Crect width='42' height='42' rx='11' fill='%23094d46'/%3E%3Cpath d='M7 21h5l4-10 6 21 5-17 3 6h5' stroke='%237ff0c6' stroke-width='3' fill='none'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="fusion.css">
+</head>
+<body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+ <symbol id="wave" viewBox="0 0 32 32"><path d="M2 16h5l4-10 6 21 5-18 3 7h5"/></symbol>
+ <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+ <symbol id="out" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></symbol>
+ <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+ <symbol id="chip" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3M9 9h6v6H9z"/></symbol>
+ <symbol id="zip" viewBox="0 0 24 24"><path d="M14 2H5v20h14V7l-5-5Zm0 0v5h5M9 3h1m1 3h1m-3 3h1m1 3h1M9 15h3v3H9z"/></symbol>
+ <symbol id="shield" viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 6 8 11 8 11s8-5 8-11V5l-8-3Z"/><path d="m8 12 3 3 5-6"/></symbol>
+ <symbol id="play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4z"/></symbol>
+ <symbol id="power" viewBox="0 0 24 24"><path d="M12 2v10m5-7a9 9 0 1 1-10 0"/></symbol>
+ <symbol id="folder" viewBox="0 0 24 24"><path d="M3 19V5h7l2 3h9v11H3Z"/><path d="M8 13h8m-4-3v6"/></symbol>
+ <symbol id="book" viewBox="0 0 24 24"><path d="M3 5q5-2 9 1 4-3 9-1v15q-5-2-9 1-4-3-9-1ZM12 6v15"/></symbol>
+ <symbol id="map" viewBox="0 0 24 24"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15M15 6v15"/></symbol>
+ <symbol id="monitor" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></symbol>
+ <symbol id="check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+ <symbol id="github" viewBox="0 0 24 24"><path d="M9 21v-3c-3.5 1-4-2-5-2.5M15 21v-3.5a3 3 0 0 0-.8-2.1C17 15 20 14 20 9c0-1.6-.6-2.8-1.5-3.6a5.6 5.6 0 0 0-.2-3.3S17 1.7 14.7 3a11 11 0 0 0-5.4 0C7 1.7 5.7 2.1 5.7 2.1a5.6 5.6 0 0 0-.2 3.3A5 5 0 0 0 4 9c0 5 3 6 5.8 6.4a3 3 0 0 0-.8 2.1"/></symbol>
+</svg>
+<header>
+ <div class="wrap bar">
+  <a class="brand" href="#top"><span class="mark"><svg><use href="#wave"/></svg></span>IC-705 <b>Fusion</b></a>
+  <nav aria-label="导航">
+   <a href="#convert"><span lang="zh">固件转换</span><span lang="en">Converter</span></a>
+   <a href="#tools"><span lang="zh">预览与工具</span><span lang="en">Demos &amp; tools</span></a>
+   <a href="#download"><span lang="zh">下载</span><span lang="en">Downloads</span></a>
+  </nav>
+  <div class="actions">
+   <button id="lang" type="button" lang="und">English</button>
+   <a class="github" href="https://github.com/BHThing/IC705-Fusion" aria-label="GitHub"><svg><use href="#github"/></svg><span>GitHub</span><svg><use href="#out"/></svg></a>
+  </div>
+ </div>
+</header>
+<main id="top">
+ <section class="hero wrap" id="download" aria-labelledby="heading">
+  <div class="intro">
+   <div class="kicker"><i></i><span lang="zh">非官方 SD 开发版</span><span lang="en">Unofficial SD development build</span><span class="v">P2.6</span></div>
+   <h1 id="heading">IC-705 <em>Fusion</em></h1>
+   <p class="lead" lang="zh">在中英文界面上体验 APRS 短消息与双向 iGate、离线地图、28 种 SSTV 制式、FT8/FT4 和卫星下行跟踪。</p>
+   <p class="lead" lang="en">Explore APRS messaging, two-way iGate, offline maps, 28 SSTV formats, FT8/FT4 and satellite downlink tracking in Chinese or English.</p>
+   <div class="download">
+    <a class="btn primary" href="https://raw.githubusercontent.com/BHThing/IC705-Fusion/refs/heads/downloads/P2.6/IC705-Station-Desk-Win64-v1.2.7.zip"><svg><use href="#down"/></svg><span lang="zh">Windows 完整包</span><span lang="en">Windows kit</span></a>
+    <a class="btn" href="https://raw.githubusercontent.com/BHThing/IC705-Fusion/refs/heads/downloads/P2.6/IC705-Fusion-P2.6-SD.zip"><svg><use href="#chip"/></svg><span lang="zh">单独下载 SD 包</span><span lang="en">SD only</span></a>
+   </div>
+   <p class="meta"><span lang="zh">Station Desk 1.2.7 包含固件 · Win 10/11 x64</span><span lang="en">Station Desk 1.2.7 includes SD · Win 10/11 x64</span><a href="https://github.com/BHThing/IC705-Fusion/tree/downloads/P2.6">SHA-256<svg><use href="#out"/></svg></a></p>
+  </div>
+  <div class="demo">
+   <div class="rig">
+    <div class="screenbox">
+     <button id="screen" type="button" aria-label="切换预览画面"><img id="shot" width="480" height="272" alt="主页预览" src="screens/IC705-Fusion-P2.6-Home.png"></button>
+    </div>
+    <div class="controls">
+     <div class="leds"><i></i><span>RX</span></div>
+     <button class="dial" type="button" id="nextScreen" aria-label="下一张预览"><i></i></button>
+     <b>MULTI</b>
+     <button class="reset" type="button" id="resetScreen" aria-label="恢复主页"><svg><use href="#power"/></svg></button>
+    </div>
+   </div>
+   <div class="switcher" role="group" aria-label="预览画面">
+    <button data-screen="Home" aria-pressed="true"><span lang="zh">主页</span><span lang="en">Home</span></button>
+    <button data-screen="Incoming" aria-pressed="false"><span lang="zh">来信</span><span lang="en">Inbox</span></button>
+    <button data-screen="Map" aria-pressed="false"><span lang="zh">地图</span><span lang="en">Map</span></button>
+    <a class="tour" href="IC705-Fusion-P2.6-APRS.html"><svg><use href="#play"/></svg><span lang="zh">交互预览</span><span lang="en">Try demo</span></a>
+   </div>
+  </div>
+ </section>
+ <div class="wrap">
+  <aside class="notice"><b aria-hidden="true">!</b>
+   <span lang="zh"><strong>写卡前先确认启动环境。</strong>仅适用于已能从兼容 ShackBox SD 卡启动的 IC-705。原厂 1.40 不能直接使用，勿在原厂更新菜单选择 ZIP。</span>
+   <span lang="en"><strong>Check before installing.</strong> Requires compatible ShackBox SD boot. Stock 1.40 alone cannot use these ZIPs. Never select one in Icom Firmware Update.</span>
+  </aside>
+  <section class="converter panel" id="convert" aria-labelledby="convertTitle">
+   <div class="sectionline">
+    <h2 id="convertTitle"><span lang="zh">固件包转换</span><span lang="en">Package converter</span></h2>
+    <div class="privacy"><svg><use href="#shield"/></svg><span lang="zh">仅在本机处理，不上传文件</span><span lang="en">Local only · no upload</span></div>
+   </div>
+   <div class="flow">
+    <div class="drop" id="drop">
+     <input type="file" id="file" accept=".zip,application/zip" hidden>
+     <div class="fileicon"><svg><use href="#zip"/></svg></div>
+     <div class="choose">
+      <strong id="filename"><span lang="zh">拖入或选择 ZIP 文件</span><span lang="en">Drop a ZIP or choose a file</span></strong>
+      <p id="filehint"><span lang="zh">Windows 完整包、SD 包或本工具生成的卡根目录包</span><span lang="en">Windows kit, SD package or a card-root ZIP from this tool</span></p>
+     </div>
+     <button class="btn small" id="pick" type="button"><span lang="zh">选择文件</span><span lang="en">Choose file</span></button>
+    </div>
+    <div class="results" aria-live="polite">
+     <div class="readout"><span id="status"><span lang="zh">等待选择文件</span><span lang="en">Ready for a file</span></span><b id="percent">0 / 48</b></div>
+     <progress max="48" value="0" id="progress"></progress>
+     <p id="detail"><span lang="zh">识别版本后，自动核对发行包指纹和 48 个卡上文件。</span><span lang="en">Checks the release fingerprint and all 48 card files.</span></p>
+     <div id="outputs" hidden>
+      <a class="btn primary small" id="sdLink" download><svg><use href="#down"/></svg><span lang="zh">原版 SD 包</span><span lang="en">Original SD</span></a>
+      <a class="btn small" id="rootLink" download><svg><use href="#down"/></svg><span lang="zh">卡根目录包</span><span lang="en">Card root</span></a>
+      <button class="plain" id="clear" type="button"><span lang="zh">清除</span><span lang="en">Clear</span></button>
+     </div>
+    </div>
+   </div>
+   <details id="fingerprints" hidden><summary>SHA-256</summary><div id="hashes"></div></details>
+   <details class="help"><summary><span lang="zh">支持哪些版本？两种输出怎么用？</span><span lang="en">Which versions and output formats are supported?</span></summary>
+    <div lang="zh">
+     <p>支持 P1、P2、P2.1 至 P2.6 的原始 SD ZIP，以及 Station Desk 1.1.0 公开版、1.2.0 至 1.2.7 完整包。1.0.0 没有内置固件。仅接受与公开指纹一致的包，支持改文件名。自行重新压缩或修改过的 ZIP、原厂 DAT、单独 BIN、源码与网页工具包无法转换。</p>
+     <p><b>原版 SD 包</b>适合交给匹配版本的 Station Desk。<b>卡根目录包</b>去掉一层包装目录，保留许可和说明。先解压到电脑，再把其中的 <code>IC-705</code> 文件夹复制到备用 FAT32 卡根目录。可把卡根目录包重新放入这里还原 SD ZIP。转换不会改变版本、程序字节或机内闪存。</p>
+     <p>先保留原卡。卡显示 RAW 时停用。写卡完成后安全弹出、重插，使用下方校验页检查 48/48。请使用新版 Edge 或 Chrome。<a href="https://github.com/BHThing/IC705-Fusion/blob/main/manuals/HISTORY.zh.md">历史版本与校验值 ↗</a></p>
+    </div>
+    <div lang="en">
+     <p>Use an original P1, P2 or P2.1–P2.6 SD ZIP, a public Station Desk 1.1.0 kit or any 1.2.0–1.2.7 kit. Version 1.0.0 has no firmware. Renaming is fine. Modified, repacked or unknown ZIPs, Icom DAT, bare BIN, source and web packages are not supported.</p>
+     <p><b>Original SD</b> keeps the exact release ZIP for its matching Station Desk. <b>Card root</b> removes the outer folder, retaining all notices. Extract on your computer. Copy only <code>IC-705</code> to a spare FAT32 card. You can also restore the original ZIP from a root ZIP. This tool cannot change versions, rewrite programs or flash a device.</p>
+     <p>Keep a working backup. Stop on RAW cards. Eject and reinsert, then verify 48/48 files with the card checker. Use current Chrome or Edge. <a href="https://github.com/BHThing/IC705-Fusion/blob/main/manuals/HISTORY.zh.md">Release history ↗</a></p>
+    </div>
+   </details>
+  </section>
+  <section id="tools" aria-labelledby="toolsTitle">
+   <h2 id="toolsTitle"><span lang="zh">预览与工具</span><span lang="en">Demos &amp; tools</span></h2>
+   <div class="tiles">
+    <a href="IC705-Fusion-P2.6-APRS.html"><svg><use href="#wave"/></svg><strong lang="zh">电台交互预览</strong><strong lang="en">Radio simulator</strong><span lang="zh">体验 QUICK、地图、来信与回执</span><span lang="en">QUICK, maps, messages and ACKs</span></a>
+    <a href="IC705-Fusion-P2.6-Map.html"><svg><use href="#map"/></svg><strong lang="zh">离线地图制作</strong><strong lang="en">Map builder</strong><span lang="zh">把 OSM 或 PBF 转为 O7M 底图</span><span lang="en">Convert OSM or PBF to O7M</span></a>
+    <a href="IC705-P2-Check.html"><svg><use href="#shield"/></svg><strong lang="zh">P2.6 写卡校验</strong><strong lang="en">P2.6 card checker</strong><span lang="zh">检查卡上的 48 个文件</span><span lang="en">Check all 48 installed files</span></a>
+    <a href="IC705-Station-Desk-v1.2.7-Preview.html"><svg><use href="#monitor"/></svg><strong>Station Desk</strong><span lang="zh">模拟安装、检测与应用补齐</span><span lang="en">Try installation, tests and repair</span></a>
+    <a href="IC705-Fusion-P2.6-Guide.html"><svg><use href="#book"/></svg><strong lang="zh">电台操作图解</strong><strong lang="en">Radio guide</strong><span lang="zh">32 组中英对照界面</span><span lang="en">32 bilingual screen examples</span></a>
+    <a href="IC705-Fusion-P2.6-Checklist.html"><svg><use href="#check"/></svg><strong lang="zh">实机验收清单</strong><strong lang="en">Bench checklist</strong><span lang="zh">记录测试结果和操作路径</span><span lang="en">Document results and steps</span></a>
+   </div>
+   <a class="deskGuide" href="Guide.zh-CN.html"><span lang="zh">查看 Windows 版图解</span><span lang="en">Windows guide (Chinese)</span><svg><use href="#arrow"/></svg></a>
+  </section>
+ </div>
+</main>
+<footer><div class="wrap">
+ <p lang="zh">非商业用途 · 预览使用模拟数据，射频、充电与官方 App 互通仍待实机验证。初测保持发射关闭。</p>
+ <p lang="en">Non-commercial use · Simulated previews. RF, charging and phone interoperability still need hardware tests. Start receive-only.</p>
+ <a href="https://github.com/BHThing/IC705-Fusion/blob/main/LICENSE.md"><span lang="zh">许可与声明</span><span lang="en">Licenses</span></a>
+ <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
+</div></footer>
+<script src="releases.js"></script>
+<script src="fusion.js"></script>
+</body>
+</html>
