@@ -118,8 +118,14 @@ func checkP24Upgrade(t *testing.T, env, version, digest string) {
 	if snapshot.State != "shackbox" || !strings.Contains(snapshot.Message, "上一版 Fusion "+version+" ") {
 		t.Fatal(snapshot)
 	}
+	if card := probeAppCard(v, noProgress); card.Ticket != "" || card.State == "missing" || card.State == "complete" {
+		t.Fatal("old card mistaken for P2.4 app media", version, card)
+	}
 	r := perform(t, s, v, pkg, "install", "")
 	check(true)
+	if card := probeAppCard(v, noProgress); card.Ticket != "" || card.State != "complete" || card.Apps != 42 || card.Core != 6 {
+		t.Fatal("P2.4 card not detected after upgrade", version, card)
+	}
 	if inspectVolume(v, pkg).Matched != 48 {
 		t.Fatal("not 48")
 	}

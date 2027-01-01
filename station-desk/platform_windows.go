@@ -330,3 +330,29 @@ func claimCard(key string) (func(), error) {
 	}
 	return release, nil
 }
+
+// MoveFileEx without MOVEFILE_REPLACE_EXISTING fails atomically if another
+// program has created the destination after our last check. Both names are
+// generated locally in the same APPS folder, on the same removable volume.
+func (d disk) moveNew(src, dst string) error {
+	base := filepath.Join(d.Name(), cardDir, "APPS")
+	folder, e := os.Open(base)
+	if e != nil {
+		return e
+	}
+	defer folder.Close()
+	f, e := folder.Stat()
+	if e != nil {
+		return e
+	}
+	check, e := d.info(cardDir + "/APPS")
+	if e != nil || check == nil || !check.IsDir() || !os.SameFile(f, check) {
+		return errors.New("目标目录发生变化")
+	}
+	a, b := u16(filepath.Join(d.Name(), src)), u16(filepath.Join(d.Name(), dst))
+	ok, _, code := kernel.NewProc("MoveFileExW").Call(uintptr(unsafe.Pointer(a)), uintptr(unsafe.Pointer(b)), 8)
+	if ok == 0 {
+		return code
+	}
+	return nil
+}

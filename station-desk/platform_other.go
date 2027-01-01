@@ -43,3 +43,12 @@ func openConsolePort(Port) (io.ReadWriteCloser, error) {
 }
 func platformBuild() string            { return "开发测试环境" }
 func claimCard(string) (func(), error) { return func() {}, nil }
+
+// The non-Windows backend uses temporary test directories only. Link creates a
+// new name atomically without replacing a concurrently created file.
+func (d disk) moveNew(src, dst string) error {
+	if err := d.Link(src, dst); err != nil {
+		return err
+	}
+	return d.Remove(src)
+}

@@ -17,12 +17,13 @@ import (
 	"time"
 )
 
-const version = "1.2.4"
+const version = "1.2.5"
 
 //go:embed web/*
 var assets embed.FS
 
 type summary struct {
+	AppCatalog                       map[string]appDescriptor
 	Build, OS, Workspace, BackupHome string
 	Demo                             bool
 	Radio                            RadioView
@@ -34,6 +35,7 @@ type progressInfo struct {
 	Done, Total int
 }
 type station struct {
+	apps                   appWatch
 	bench                  *Bench
 	mutex                  sync.Mutex
 	host, token, workspace string
@@ -89,6 +91,8 @@ func newStation(host string, demo bool) (*station, error) {
 	return a, nil
 }
 func (a *station) dispose() {
+	a.takeScan(true)
+	a.apps = appWatch{}
 	if a.bench != nil {
 		a.bench.finish("会话已结束")
 	}
@@ -100,7 +104,7 @@ func (a *station) dispose() {
 	}
 }
 func (a *station) status() summary {
-	s := summary{Build: version, OS: runtime.GOOS, Demo: a.data.demo, Radio: a.radio.RadioView, Last: a.last, Workspace: a.workspace, BackupHome: a.data.backups}
+	s := summary{AppCatalog: appCatalog, Build: version, OS: runtime.GOOS, Demo: a.data.demo, Radio: a.radio.RadioView, Last: a.last, Workspace: a.workspace, BackupHome: a.data.backups}
 	if s.Demo {
 		s.BackupHome = "临时模拟目录（退出演示后清理）"
 	}
@@ -161,6 +165,8 @@ func (a *station) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method == "GET" {
 		found, ok := map[string]struct{ File, MIME string }{
 			"/":            {"index.html", "text/html; charset=utf-8"},
+			"/apps.js":     {"apps.js", "text/javascript; charset=utf-8"},
+			"/apps.css":    {"apps.css", "text/css; charset=utf-8"},
 			"/app.js":      {"app.js", "text/javascript; charset=utf-8"},
 			"/setup.js":    {"setup.js", "text/javascript; charset=utf-8"},
 			"/setup.css":   {"setup.css", "text/css; charset=utf-8"},
@@ -227,6 +233,9 @@ func (a *station) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 func (a *station) route(action string, w http.ResponseWriter, r *http.Request) (any, error) {
+	if strings.HasPrefix(action, "apps/") {
+		return a.appRoute(action, w, r)
+	}
 	if strings.HasPrefix(action, "setup/") {
 		return a.setupRoute(action, w, r)
 	}
@@ -437,6 +446,8 @@ func (a *station) route(action string, w http.ResponseWriter, r *http.Request) (
 		if e != nil {
 			return nil, e
 		}
+		a.invalidateApps()
+		a.apps.last = nil
 		res, e := a.data.execute(plan, c, source, a.note)
 		if e != nil {
 			return nil, e

@@ -1,0 +1,170 @@
+{
+  "ACARS.BIN": {
+    "Bytes": 717048,
+    "Title": "ACARS"
+  },
+  "AIS.BIN": {
+    "Bytes": 710728,
+    "Title": "AIS"
+  },
+  "ALE.BIN": {
+    "Bytes": 614360,
+    "Title": "ALE"
+  },
+  "ARDOP.BIN": {
+    "Bytes": 746760,
+    "Title": "ARDOP"
+  },
+  "AWARDS.BIN": {
+    "Bytes": 767064,
+    "Title": "奖状"
+  },
+  "BEACONS.BIN": {
+    "Bytes": 694240,
+    "Title": "信标"
+  },
+  "CUBESAT.BIN": {
+    "Bytes": 726256,
+    "Title": "立方星"
+  },
+  "CWSKIM.BIN": {
+    "Bytes": 824112,
+    "Title": "CW 多路"
+  },
+  "DPMR.BIN": {
+    "Bytes": 739752,
+    "Title": "dPMR"
+  },
+  "DSC.BIN": {
+    "Bytes": 733536,
+    "Title": "DSC"
+  },
+  "DXC.BIN": {
+    "Bytes": 755024,
+    "Title": "DX 集群"
+  },
+  "FOX.BIN": {
+    "Bytes": 694856,
+    "Title": "测向"
+  },
+  "FREEDV.BIN": {
+    "Bytes": 1104636,
+    "Title": "FREEDV"
+  },
+  "HAMCLOCK.BIN": {
+    "Bytes": 708816,
+    "Title": "HAMCLOCK"
+  },
+  "HELL.BIN": {
+    "Bytes": 733592,
+    "Title": "HELL"
+  },
+  "JS8.BIN": {
+    "Bytes": 820288,
+    "Title": "JS8"
+  },
+  "JT9.BIN": {
+    "Bytes": 724264,
+    "Title": "JT9"
+  },
+  "LOG.BIN": {
+    "Bytes": 740040,
+    "Title": "日志"
+  },
+  "LOGSEND.BIN": {
+    "Bytes": 914768,
+    "Title": "发日志"
+  },
+  "MAP.BIN": {
+    "Bytes": 618840,
+    "Title": "地图"
+  },
+  "MESSAGES.BIN": {
+    "Bytes": 739624,
+    "Title": "消息"
+  },
+  "MORSE.BIN": {
+    "Bytes": 782280,
+    "Title": "莫尔斯"
+  },
+  "NAVTEX.BIN": {
+    "Bytes": 746776,
+    "Title": "NAVTEX"
+  },
+  "NETS.BIN": {
+    "Bytes": 707560,
+    "Title": "网络"
+  },
+  "NWRSAME.BIN": {
+    "Bytes": 625360,
+    "Title": "NWR SAME"
+  },
+  "OLIVIA.BIN": {
+    "Bytes": 785512,
+    "Title": "OLIVIA"
+  },
+  "P25TRUNK.BIN": {
+    "Bytes": 703704,
+    "Title": "P25 集群"
+  },
+  "PACKET.BIN": {
+    "Bytes": 728400,
+    "Title": "分组"
+  },
+  "POCSAG.BIN": {
+    "Bytes": 704048,
+    "Title": "POCSAG"
+  },
+  "PROP.BIN": {
+    "Bytes": 708088,
+    "Title": "传播"
+  },
+  "PSK.BIN": {
+    "Bytes": 793420,
+    "Title": "PSK"
+  },
+  "ROUTE.BIN": {
+    "Bytes": 715704,
+    "Title": "路由"
+  },
+  "RTTY.BIN": {
+    "Bytes": 813008,
+    "Title": "RTTY"
+  },
+  "SAT.BIN": {
+    "Bytes": 986168,
+    "Title": "卫星"
+  },
+  "SELCAL.BIN": {
+    "Bytes": 695684,
+    "Title": "SELCAL"
+  },
+  "SSTV.BIN": {
+    "Bytes": 1087456,
+    "Title": "SSTV"
+  },
+  "WEATHER.BIN": {
+    "Bytes": 1164560,
+    "Title": "天气/传播"
+  },
+  "WEFAX.BIN": {
+    "Bytes": 626616,
+    "Title": "WEFAX"
+  },
+  "WINLINK.BIN": {
+    "Bytes": 961312,
+    "Title": "WINLINK"
+  },
+  "WLGW.BIN": {
+    "Bytes": 847040,
+    "Title": "WL 网关"
+  },
+  "WWV.BIN": {
+    "Bytes": 685432,
+    "Title": "WWV"
+  },
+  "XARA.BIN": {
+    "Bytes": 1148276,
+    "Title": "XARA"
+  }
+}

@@ -45,6 +45,7 @@ func run() error {
 	defer func() { station.mutex.Lock(); defer station.mutex.Unlock(); station.dispose() }()
 	srv := http.Server{Handler: station, ReadHeaderTimeout: 4 * time.Second, ReadTimeout: 120 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 << 10}
 	done := make(chan error, 1)
+	station.appPulse()
 	go func() { done <- srv.Serve(ln) }()
 	target := "http://" + station.host + "/#" + station.token
 	if *headless {
@@ -65,6 +66,7 @@ func run() error {
 				station.shutdown()
 			} else {
 				station.tick()
+				station.appPulse()
 			}
 		case <-sig:
 			station.shutdown()

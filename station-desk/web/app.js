@@ -41,6 +41,7 @@ const pages={
  events:['异常与日志','查看问题发生时的电台状态，核对 P2.4 日志线索。'],
  reports:['测试报告','按轮次比较功能结果与通信表现，导出离线报告。'],
  package:['固件包编辑','验证固件内容，在独立的工作副本中修改版本与说明。'],
+ apps:['数字模式补件','自动检测插入的 SD 卡，核对 Fusion P2.4 的 42 个应用和 6 个系统文件。'],
  setup:['安装与恢复','检查电台条件，制作 Fusion SD 卡或准备原厂恢复文件。'],
  sd:['写卡与备份','预检目标卡和文件差异，确认后才会写入。'],
  help:['使用指南','IC-705 · Windows 10 / 11 x64']
@@ -97,7 +98,7 @@ function accept(){
  const fn=confirmTask.onAccept;confirmTask=null;$('modal').close();fn?.();
 }
 function reset(s){
- resetSetup();
+ resetSetup();resetAppWatch();
  screenPair=[null,null];versionEntered=false;applyBench.lastCount=0;
  $('mode').selectedIndex=-1;$('filter').selectedIndex=-1;
  show('logContents',false);$('address').value='A4';$('baud').value='19200';$('freq').value='';$('port').value='';filters={cases:'全部',events:'本次连接'};
@@ -108,7 +109,7 @@ function reset(s){
  txt('switch',env.Demo?'切换到实机':'进入演练');
  $('modePill').classList.toggle('demo',env.Demo);
  set('modePill',icon(env.Demo?'lab':'shield')+(env.Demo?'演练模式':'实机模式'));
- renderPorts();initPackage();drawRadio(true);
+ renderPorts();initPackage();drawRadio(true);void refreshAppWatch();
 }
 function applyBench(data){
  const before=bench?.Run,live=bench?.Recording,lastIssues=before?.Issues?.length||0;
@@ -131,7 +132,7 @@ async function poll(){
  reading=true;const id=env.Workspace;
  try{
   const fresh=await api('bench/status');missed=0;
-  if(!working&&id===env.Workspace)applyBench(fresh);
+  if(!working&&id===env.Workspace){applyBench(fresh);await refreshAppWatch()}
  }catch(e){if(++missed>=4)fatal('与本机服务失去连接','请重新启动 Station Desk，确认软件仍在运行。已保存的实机报告和备份保留在电脑上。')}
  finally{reading=false}
 }
@@ -146,6 +147,7 @@ function pageActions(){
  if(view==='monitor'||view==='validation')a=btn('versions','版本核对','chip')+btn('screen-dialog','屏幕比对','monitor')+a;
  if(view==='setup')a=btn('setup-checklist','导出检查记录','report')+btn('setup-refresh','重新扫描','refresh');
  if(view==='package')a=pkg?btn('open-package','更换文件','folder')+btn('inspect','导出清单','report')+btn('goto-card','前往写卡','arrow','primary',!pkg.StageAllowed||dirty):'';
+ if(view==='apps')a=btn('apps-rescan','重新检测','refresh');
  if(view==='events')a=btn('save-events','导出异常','download','',!events().length);
  if(view==='reports')a=btn('list','刷新','refresh')+btn('export-report','导出报告包','download','primary',!activeReport);
  set('actions',a);
@@ -159,6 +161,7 @@ function go(name){
  const [t,s]=pages[name];txt('pageTitle',t);
  txt('subtitle',name==='monitor'&&env.Demo?'当前数据来自模拟电台，不会连接或修改实际设备。':s);
  show('alert',false);pageActions();window.scrollTo(0,0);
+ drawAppWatch();
  if(name==='monitor'){drawRadio(true);renderPorts()}
  if(name==='validation')renderValidation();
  if(name==='events'){filters.events=bench?.Run?'本轮测试':'本次连接';renderEvents();renderLogs()}
@@ -178,6 +181,7 @@ function drawRadio(force=false){
  show('livePill',rec);show('recordDot',rec);if(rec)set('livePill',`<span class="dot"></span>记录 ${elapsed(bench.Run.Elapsed)}`);
  const count=Math.max(bench?.Run?.Issues?.length||0,bench?.Watch?.length||0);
  txt('issueBadge',count);show('issueBadge',count>0);pageActions();
+ if(appLockChanged())drawAppWatch();
  if(view==='setup'&&wizard.lock!==sdLocked()){setupLock();wizard.region='';drawSetup()}
  if(view!=='monitor'&&!force)return;
  if(connected&&r.Session!==lastSession){
@@ -674,6 +678,7 @@ function endDialog(){
 async function action(k,b){
  const id=b.dataset.id;
  if(k.startsWith('goto-')){go(k.slice(5));return}
+ if(k.startsWith('apps-')){await appAction(k,b);return}
  if(k.startsWith('setup-')){setupAction(k,b);return}
  switch(k){
  case 'accept':accept();break;

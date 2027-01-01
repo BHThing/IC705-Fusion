@@ -159,6 +159,22 @@ func (d disk) removeExact(rel, old string) error {
 	return d.expect(rel, "")
 }
 func (d disk) publish(rel string, b []byte, old string) error {
+	return d.publishChecked(rel, b, old, nil)
+}
+
+// Only the missing-app workflow has an exclusive commit. Regular installations
+// keep their existing replace-with-backup semantics.
+func (d disk) publishNewApp(rel string, b []byte, guard func() error) error {
+	meta, ok := appCatalog[path.Base(rel)]
+	if !ok || rel != appDir+path.Base(rel) || uint64(len(b)) != meta.Bytes || base.Files[rel] != sum(b) || guard == nil {
+		return errors.New("只允许补齐发行清单中的应用")
+	}
+	if e := guard(); e != nil {
+		return e
+	}
+	return d.publishChecked(rel, b, "", guard)
+}
+func (d disk) publishChecked(rel string, b []byte, old string, guard func() error) error {
 	if b == nil || len(b) > maxFile {
 		return fmt.Errorf("无效写入 · %s", rel)
 	}
@@ -206,7 +222,17 @@ func (d disk) publish(rel string, b []byte, old string) error {
 	if e = d.expect(rel, old); e != nil {
 		return e
 	}
-	if e = d.Rename(tmp, rel); e != nil {
+	if guard != nil {
+		if e = guard(); e != nil {
+			return e
+		}
+		if e = d.expect(tmp, h); e != nil {
+			return e
+		}
+		if e = d.moveNew(tmp, rel); e != nil {
+			return e
+		}
+	} else if e = d.Rename(tmp, rel); e != nil {
 		return e
 	}
 	moved = true
@@ -369,6 +395,8 @@ type Storage struct {
 	volumes   func() ([]Volume, error)
 	// In-memory fault injection is used exclusively by Go tests.
 	beforeWrite func(string) error
+	appSource   func() (*Package, error)
+	demoApps    *Volume
 }
 
 func realStorage() (*Storage, error) {
@@ -452,7 +480,12 @@ func mockStorage() (*Storage, error) {
 		}
 		vols = append(vols, v)
 	}
-	s.volumes = func() ([]Volume, error) { return vols, nil }
+	s.volumes = func() ([]Volume, error) {
+		if s.demoApps != nil {
+			return append(slices.Clone(vols), *s.demoApps), nil
+		}
+		return vols, nil
+	}
 	success = true
 	return s, nil
 }

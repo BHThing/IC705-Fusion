@@ -15,7 +15,7 @@ def data(path):
 body=subprocess.check_output(['pandoc','-f','gfm','-t','html5','--wrap=none',str(root/'README.zh-CN.md')]).decode('utf-8')
 body=body[body.index('<h2'):]
 parts=re.split(r'<h2 id="[^"]+">',body)
-titles=['安装与恢复','连接与首测','自动检查范围','异常与报告','工作副本','官方资料']
+titles=['数字模式补件','安装与恢复','连接与首测','自动检查范围','异常与报告','工作副本','官方资料']
 assert len(parts)==len(titles)+1
 toc=''.join(f'<a href="#p{i}"><span>0{i}</span>{name}</a>' for i,name in enumerate(titles,1))
 article=''
@@ -25,6 +25,9 @@ for i,p in enumerate(parts[1:],1):
 article=article.replace('<table>', '<div class="scroll"><table>').replace('</table>', '</table></div>')
 article=article.replace('href="https://','rel="noreferrer noopener" target="_blank" href="https://')
 shots=[
+ ('apps-home','首页提示','首页会显示缺件数量和目标盘符，可直接补齐，也可查看详情。图为隔离的模拟卡。'),
+ ('apps-two','数字模式补件','插入演练卡后，已核对 6 个系统文件和 40 个应用。查看缺失清单并点击「一键补齐 2 个应用」。'),
+ ('apps-ok','补件结果','新增 ACARS 和 RTTY 后，48 项文件全部通过回读。可导出本次补件记录。'),
  ('prepare','首次检查','演练中选择一张备用卡。真实环境先在电台保存设置，并单独备份整张卡。'),
  ('provision','安装 Fusion','只在同一台电台已验证兼容 SD 冷启动时选择制卡。原厂 1.40 不能直接启动 P2.4。'),
  ('restore','恢复原厂','图中为模拟恢复文件。实际原厂 DAT 需自行从对应地区的 Icom 官网取得，最终在机身确认。'),
@@ -67,7 +70,7 @@ header a{display:inline-block;margin-top:18px;color:#0c3535;background:#9de8d3;b
 section,.preview{background:white;border:1px solid #d5e0e7;border-radius:16px;margin-top:25px;padding:30px 38px;overflow-wrap:anywhere}
 h2,h3{line-height:1.4;margin:8px 0 18px;font-size:24px;color:#122c40}h3{font-size:18px;margin:30px 0 14px}li{margin:11px 0}ol,ul{padding-left:24px}li::marker{font-weight:bold;color:#07746c}
 pre,code{font:0.92em/1.6 Consolas,"Microsoft YaHei",monospace;background:#eff4f7;color:#164763;padding:.15em .24em;border-radius:4px}strong{color:#03675d}
-#p2>p:first-of-type,#p2>p:first-of-type{background:#edf8f6;padding:14px 18px;border-left:3px solid #1b8678;border-radius:6px}
+#p1>p:first-of-type,#p2>p:first-of-type{background:#edf8f6;padding:14px 18px;border-left:3px solid #1b8678;border-radius:6px}
 table{width:100%;border-collapse:collapse;font-size:14px;min-width:555px}th,td{border-bottom:1px solid #dfe7ed;text-align:left;vertical-align:top;padding:10px 12px}th{background:#edf3f7}td:first-child{width:23%;font-weight:650}td:nth-child(2){width:34%}.scroll{overflow:auto}
 .preview{padding:18px 22px 10px}.preview input{width:1px;height:1px;opacity:0;position:absolute}.tabs{display:flex;gap:3px;align-items:center;flex-wrap:wrap;margin:0 0 14px}.tabs b{font-size:13px;margin:3px 12px 3px 2px;color:#627280}.tabs label{cursor:pointer;padding:5px 13px;border-radius:7px;font-size:14px;font-weight:600}.tabs label:hover{background:#e9f2f4}
 figure{margin:0;display:none}figure img{display:block;width:100%;height:auto;border-radius:8px;border:1px solid #dae4ed}figcaption{font-size:13px;color:#415f75;padding:10px 1px}
@@ -81,11 +84,11 @@ ACTIVE_RULES
 <body id="top">
 <div class="frame"><aside><div class="brand"><img width="42" src="ICON_DATA" alt=""><div>Station Desk<small>IC-705　/　使用指南</small></div></div>
 <nav><a href="#top"><span>00</span>界面预览</a>TABLE_OF_CONTENTS</nav>
-<p>Windows 10 / 11 x64<br>桌面软件 1.2.4<br>中文离线指南</p></aside>
-<main><header><div class="over">IC-705　/　STATION DESK　1.2.4</div>
-<h1>IC-705 安装、恢复与验证</h1>
-<p>已能启动 P2 至 P2.3 的电台可备份后更新至 P2.4。可查看校时和位置来源、FT8 / FT4 通联状态与卫星跟踪状态，也可复测主页、频差、MULTI 和双 PBT。关机后接入 DC 与 DC 保持连接分两次人工验收。</p>
-<a href="#p2">查看安装与恢复步骤　↓</a></header>
+<p>Windows 10 / 11 x64<br>桌面软件 1.2.5<br>中文离线指南</p></aside>
+<main><header><div class="over">IC-705　/　STATION DESK　1.2.5</div>
+<h1>IC-705 数字模式补件与实机验证</h1>
+<p>已有 Fusion P2.4 卡，插入读卡器后即可核对 42 个应用和 6 个系统文件。点击补齐缺少的应用，查看回读结果并导出记录。旧版卡的完整升级、原厂恢复和电台测试请查看下方对应章节。</p>
+<a href="#p1">查看数字模式补件步骤　↓</a></header>
 <div class="preview">RADIOS<div class="tabs"><b>演练界面</b>BUTTONS</div>PANES</div>
 ARTICLE<footer>IC-705 Station Desk　·　独立开发的验证工具　·　实际升级请遵循 Icom 说明</footer>
 </main></div></body></html>"""
