@@ -4,7 +4,7 @@
 #include "ft8_rx.h"
 #include "ft8_tx.h"
 #include "gen_tx.h"
-#include "gps.h"
+#include "p2_sync.h"
 #include "lib.h"
 #include "log.h"
 #include "modes.h"
@@ -42,6 +42,8 @@ static struct {
     int offset_hz;
     /* the gui's request, for the ft8 task */
     enum req req;
+    struct p2_tick req_clock, clock;     /* operator's time base, then the active contact's */
+    char req_grid[5], req_me[16];        /* freeze the displayed locator through one QSO */
     char req_call[FT8_CALL_MAX + 1];
     int req_snr;
     uint32_t req_slot_s;
@@ -262,35 +264,30 @@ static void unlock(void)
     taskEXIT_CRITICAL();
 }
 
-/* our call and grid: the settings', the grid the GPS's when it has a fix */
-static int me(char *call, char *grid)
+/* Our station call and the operating site's four-character locator. */
+static int me(int mode,char *call,char *grid)
 {
     struct settings s;
-    char g[8];
-
+    char g[7]={0};
     settings_get(&s);
-    memcpy(call, s.ft8_call, sizeof s.ft8_call);
-    call[sizeof s.ft8_call - 1] = 0;
-    gps_grid(g);
-    if (g[0]) {
-        memcpy(grid, g, 4);
-        grid[4] = 0;
-    } else {
-        memcpy(grid, s.ft8_grid, 4);
-        grid[4] = 0;
-    }
-    return call[0] && strlen(grid) == 4 ? 0 : -1;
+    memcpy(call,s.ft8_call,sizeof s.ft8_call);
+    call[sizeof s.ft8_call-1]=0;
+    p2_ft_grid(mode,s.ft8_grid,g);
+    memcpy(grid,g,4);
+    grid[4]=0;
+    return call[0] && strlen(grid)==4 ? 0 : -1;
 }
 
 /* the gui task, the operator's touch: a request may go. FT8 is armed
    (gen_tx_arm: Transmit ON, unlocked, a touch on the panel just now) for
    this contact; it is disarmed when the contact ends */
-static int can_ask(int mode)
+struct ft8_request { struct p2_tick clock; char call[16],grid[5]; };
+static int can_ask(int mode,struct ft8_request *req)
 {
-    char call[16], grid[8], n[48];
+    char n[48];
     int why;
 
-    if (me(call, grid)) {
+    if (me(mode,req->call,req->grid)) {
         format(n, sizeof n, "%s: no call or grid (console: ft8 call)", name_of(mode));
         menu_ui_note(n);
         return -1;
@@ -303,15 +300,12 @@ static int can_ask(int mode)
     /* what would refuse it, before arming: arming disarms every other
        mode (the BBS's AUTO, the APRS timer; #109 A4) */
     why = gen_tx_check(mode_of(mode), radio.hz, radio.mode);
-    if (why == TXG_OK && ft8_rx_utc_ms() < 0) {
-        /* no UTC time (no GPS fix): no slot could ever be keyed
-           (next_slot), so say so now, on the page too, and arm nothing
-           (#109 A5, as WSPR does) */
-        format(n, sizeof n, "%s: no UTC time: the GPS on", name_of(mode));
+    if (why == TXG_OK && p2_ft_time(mode,&req->clock)<0) {
+        format(n,sizeof n,"%s: no UTC time (%s)",name_of(mode),mode==FT8_M_JT65?"GPS":"GPS/NTP");
         menu_ui_note(n);
         lock();
         if (!t.active)
-            format(t.note, sizeof t.note, "no UTC time: the GPS on");
+            format(t.note,sizeof t.note,"no UTC time (%s)",mode==FT8_M_JT65?"GPS":"GPS/NTP");
         unlock();
         return -1;
     }
@@ -331,13 +325,22 @@ static int can_ask(int mode)
     return 0;
 }
 
+static void request_basis(const struct ft8_request *r)
+{
+    t.req_clock=r->clock;
+    strcpy(t.req_grid,r->grid);
+    strcpy(t.req_me,r->call);
+}
+
 int ft8_tx_cq(void)
 {
     int mode = ft8_rx_mode();           /* the page's mode */
 
-    if (can_ask(mode))
+    struct ft8_request req;
+    if (can_ask(mode,&req))
         return -1;
     lock();
+    request_basis(&req);
     t.req = REQ_CQ;
     t.req_mode = mode;
     unlock();
@@ -359,9 +362,11 @@ int ft8_tx_answer(const struct ft8_line *l)
         menu_ui_note(n);
         return -1;
     }
-    if (can_ask(l->mode))
+    struct ft8_request req;
+    if (can_ask(l->mode,&req))
         return -1;
     lock();
+    request_basis(&req);
     t.req_mode = l->mode;
     strcpy(t.req_call, call);
     t.req_snr = l->snr_db;
@@ -380,6 +385,15 @@ void ft8_tx_stop(void)
     gen_tx_disarm(GEN_TX_FT8);          /* a transmission: gen_tx lets go at its next poll */
     gen_tx_disarm(GEN_TX_FT4);
     gen_tx_disarm(GEN_TX_JT65);
+}
+
+int ft8_contact_grid(char grid[5])
+{
+    lock();
+    int busy=t.active || t.req==REQ_CQ || t.req==REQ_ANSWER;
+    if (busy) memcpy(grid,t.req_grid,5);
+    unlock();
+    return busy;
 }
 
 int ft8_tx_locked(void)
@@ -409,9 +423,9 @@ int ft8_tx_on_air(void)
 
 /* the slot after now (or this one, if it is still early enough) with
  * @parity, as a number in the day */
-static int32_t next_slot(unsigned parity)
+static int32_t next_slot(unsigned parity,int32_t utc)
 {
-    int32_t utc = ft8_rx_utc_ms(), ms = cycle_ms(t.mode);
+    int32_t ms=cycle_ms(t.mode);
     int32_t n;
 
     if (utc < 0)
@@ -465,17 +479,26 @@ static void schedule(int32_t n)
 /* the ft8 task: start the contact asked for */
 static void begin(enum req r)
 {
-    char call[16], grid[8];
-
-    t.mode = t.req_mode;
-    if (me(call, grid) || sbx_ft8q_init(call, grid)) {
-        format(t.note, sizeof t.note, "bad call or grid: %s %s", call, grid);
+    struct p2_tick stamp;
+    t.mode=t.req_mode;
+    int32_t utc=p2_ft_time(t.mode,&stamp), ms=cycle_ms(t.mode);
+    if (utc<0 || (t.mode!=FT8_M_JT65 && !p2_continuous(&t.req_clock,&stamp)) ||
+        !gen_tx_armed(kind_of(t.mode))) {
+        format(t.note,sizeof t.note,"time or TX changed: stopped");
+        t.active=0;
+        t.slot=-1;
         gen_tx_disarm(kind_of(t.mode));
         return;
     }
-    if (r == REQ_CQ) {
-        int32_t utc = ft8_rx_utc_ms(), ms = cycle_ms(t.mode);
-
+    t.clock=stamp;
+    if (sbx_ft8q_init(t.req_me,t.req_grid)) {
+        format(t.note,sizeof t.note,"bad call or grid: %s %s",t.req_me,t.req_grid);
+        t.active=0;
+        t.slot=-1;
+        gen_tx_disarm(kind_of(t.mode));
+        return;
+    }
+    if (r==REQ_CQ) {
         sbx_ft8q_call_cq();
         /* the next slot to come, whichever its turn */
         t.parity = (unsigned)(utc / ms + (utc % ms > key_at_ms(t.mode) - 100)) & 1u;
@@ -487,7 +510,7 @@ static void begin(enum req r)
     }
     t.active = 1;
     t.note[0] = 0;
-    schedule(next_slot(t.parity));
+    schedule(next_slot(t.parity,utc));
 }
 
 void ft8_tx_work(void)
@@ -501,6 +524,7 @@ void ft8_tx_work(void)
     if (r == REQ_STOP) {
         sbx_ft8q_abort();
         t.active = 0;
+        t.slot = -1;
         gen_tx_disarm(GEN_TX_FT8);
         gen_tx_disarm(GEN_TX_FT4);
         gen_tx_disarm(GEN_TX_JT65);
@@ -556,8 +580,17 @@ static void give_up(const char *why)
 
 void ft8_tx_poll(void)
 {
-    int32_t utc = ft8_rx_utc_ms(), cur, into, ms = cycle_ms(t.mode);
+    struct p2_tick stamp;
+    int32_t utc=p2_ft_time(t.mode,&stamp),cur,into,ms=cycle_ms(t.mode);
     int why;
+
+    /* Never leave a request waiting for tomorrow's same-numbered slot.
+     * Disarming also stops gen_tx during an in-flight transmission. */
+    if (t.active && t.req!=REQ_STOP && t.mode!=FT8_M_JT65 &&
+        !p2_continuous(&t.clock,&stamp)) {
+        give_up("UTC changed: stopped");
+        return;
+    }
 
     if (t.keyed) {                      /* gen_tx lets go once the symbols are out (the mode's ask at most) */
         if (gen_tx_now() == mode_of(t.mode))
@@ -569,7 +602,7 @@ void ft8_tx_poll(void)
             give_up("transmit cut: contact stopped");
         return;
     }
-    if (utc < 0 || t.slot < 0)
+    if (!t.active || utc < 0 || t.slot < 0 || t.req==REQ_STOP)
         return;
     cur = utc / ms;
     into = utc % ms;
@@ -670,7 +703,7 @@ int ft8_cmd(int argc, char **argv)
     {
         char call[16], grid[8], st[64];
 
-        me(call, grid);
+        me(ft8_rx_mode(),call,grid);
         ft8_tx_status(st, sizeof st);
         say("FT8 TX %s; call %s, grid %s, offset %d Hz, power %d %%\n%s\n",
             ft8_tx_locked() ? "locked" : "UNLOCKED", call[0] ? call : "(none)", grid[0] ? grid : "(none)",

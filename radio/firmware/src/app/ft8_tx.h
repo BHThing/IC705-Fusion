@@ -3,9 +3,8 @@
  * and its transmitter (shackbox_ft8.h), on the shared transmit path
  * (gen_tx.h: its FREQ carrier, run by the voc task).
  *
- * NOT BENCH-TESTED. Locked by GEN_TX_BENCH_FT8 (gen_tx.h) until the bench
- * check in docs/TX_STATUS.md; the USB console's "ft8 unlock" (or "gen_tx
- * unlock ft8") unlocks it for that check, not saved. Check power, the
+ * Not RF bench-tested here. The per-mode switches are in gen_tx.h.
+ * Keep Transmit off until the station has been verified. Check power, the
  * tones and the spectrum at low power into a dummy load before it goes
  * on an antenna.
  *
@@ -48,6 +47,7 @@ int ft8_tx_mode(void);                  /* the contact's mode (the last's): FT8_
 
 /* the ft8 task */
 void ft8_tx_work(void);                 /* the gui's requests to the sequencer */
+int ft8_contact_grid(char grid[5]);    /* pending or active QSO, frozen on-air grid */
 int ft8_tx_hurry(void);                 /* a contact on: decode early (FT8 13.2 s, FT4 5.8 s) */
 int ft8_tx_ours(uint32_t slot_s);       /* the slot is one we send in: no decode */
 /* the decodes of slot @slot_s (not ours), each in turn, then done */

@@ -17,7 +17,7 @@
  * While the OLIVIA page is open the task runs Olivia's receiver instead
  * (olivia_rx.h): FT8 of every kind gives way until it closes.
  *
- * The time is the GPS's: without it nothing is decoded. The audio is what
+ * FT8/4 accept fresh GPS or NTP. JT65 and Scout require GPS. The audio is what
  * the speaker gets before its volume, so the squelch must be open (SQL 0
  * in SSB). Receive only. */
 #ifndef FT8_RX_H

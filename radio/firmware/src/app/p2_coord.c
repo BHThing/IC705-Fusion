@@ -101,3 +101,12 @@ int p2_place_choose(const struct saved_place *p,const struct saved_place *live,
     *out=(struct saved_place){0};
     return SITE_NONE;
 }
+
+int p2_operating_choose(const struct saved_place *saved,const struct saved_place *live,
+                        struct saved_place *out)
+{
+    int source=p2_place_choose(saved,live,out);
+    if (source!=SITE_NONE || !p2_place_valid(saved)) return source;
+    *out=*saved;
+    return SITE_SAVED;
+}

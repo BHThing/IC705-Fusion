@@ -78,7 +78,7 @@ func TestInstallLockedByDefault(t *testing.T) {
 func TestNewApplicationCardAndUndo(t *testing.T) {
 	s, c, _ := fixtures(t)
 	p := packageFixture(t, "SDZIP")
-	p, e := p.edit(EditRequest{p.View.ID, Metadata{Version: "P2.3-test"}, map[string]string{appDir + "SSTV.BIN": "1.0x"}})
+	p, e := p.edit(EditRequest{p.View.ID, Metadata{Version: "P2.4-test"}, map[string]string{appDir + "SSTV.BIN": "1.0x"}})
 	must(t, e)
 	order := []string{}
 	d, e := openDisk(c.dir)
@@ -291,7 +291,7 @@ func TestFactoryFailAfterSwitch(t *testing.T) {
 func TestBundledApplication(t *testing.T) {
 	file := os.Getenv("SDZIP")
 	if file == "" {
-		t.Skip("Set SDZIP to the original P2.3 SD package")
+		t.Skip("Set SDZIP to the original P2.4 SD package")
 	}
 	root := t.TempDir()
 	if _, e := openP2Beside(root); e == nil {
@@ -310,7 +310,7 @@ func TestBundledApplication(t *testing.T) {
 	raw[len(raw)/2] ^= 1
 	must(t, os.WriteFile(dest, raw, 0600))
 	if _, e = openP2Beside(root); e == nil {
-		t.Fatal("tampered P2.3 accepted")
+		t.Fatal("tampered P2.4 accepted")
 	}
 }
 func TestSetupAPI(t *testing.T) {
@@ -441,7 +441,7 @@ func TestAuditAndDisabledProvisionUndo(t *testing.T) {
 	read, e = s.audit(req, noProgress)
 	must(t, e)
 	if read.Matched+read.Edited != 48 || read.State != "off" || len(read.Stock) != 1 || !read.Stock[0].Valid {
-		t.Fatal("inactive P2.3 not recognized")
+		t.Fatal("inactive P2.4 not recognized")
 	}
 	d, e := openDisk(c.dir)
 	must(t, e)

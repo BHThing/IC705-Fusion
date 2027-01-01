@@ -75,7 +75,12 @@ def exercise(package, out, root, loops):
             actual["code"]=groups[0][i]["code"]
             for k in ("fix","lo","hi","span","preview","passes","tracking","tuning"): actual[k]=groups[0][i][k]
             actual["ifpage"]=groups[4][i]["page"]
-            if label=="preview": assert int(actual["passes"])>0,(name,i,actual)
+            if label=="preview":
+                assert int(actual["passes"])>0,(name,i,actual)
+                if i==1:
+                    tuned=int(actual["hz"])
+                    assert 436785000<=tuned<=436805000,(name,i,tuned)
+                elif i>1: assert int(actual["hz"])==tuned,(name,i,tuned,actual)
             for k,v in expected.items(): assert actual[k]==str(v),(name,i,k,v,actual)
             totals[3]+=len(expected)
         totals[0]+=1
@@ -208,7 +213,8 @@ def exercise(package, out, root, loops):
             checks=[dict(fix=1,hz=163000000,lo=144000000,hi=144500000)])
         # Pass estimation on a fixed site using the station clock. The
         # fixture is injected explicitly, not represented as a live server.
-        # Neither an estimated time nor regaining GPS may arm TRACK.
+        # Fresh NTP and a saved GPS point permit an explicit track.
+        # The subsequent artificial GPS jump must drop that authorization.
         run("preview","utc 2026-12-16 14:46:50","pos 51.4779 -0.0015","wait 1200",
             "!MENU",(263,245),(153,175),(358,248),(100,203),(341,242),"wait 400",EXIT,EXIT,
             "gps off","wait 6000","p23sample ntp 1797432420",
@@ -216,11 +222,11 @@ def exercise(package, out, root, loops):
             "gps on","utc 2026-12-16 14:47:12","wait 1800","_sat-gps",SNAP,
             "gps off","wait 6000","p23sample manual 1797432440",W,"_sat-manual",SNAP,
             (438,21),"wait 1500",SNAP,EXIT,EXIT,radio="145520000 FM",
-            checks=[dict(preview=1,source=5,tracking=0,hz=145520000),
-                    dict(preview=1,source=5,tracking=0,tuning=0,hz=145520000),
-                    dict(preview=0,source=4,tracking=0,tuning=0,hz=145520000),
-                    dict(preview=2,source=7,tracking=0,tuning=0,hz=145520000),
-                    dict(preview=2,source=7,tracking=0,tuning=0,hz=145520000)])
+            checks=[dict(preview=0,source=5,tracking=0,hz=145520000),
+                    dict(preview=0,source=5,tracking=1,tuning=1),
+                    dict(preview=0,source=4,tracking=0,tuning=0),
+                    dict(preview=2,source=7,tracking=0,tuning=0),
+                    dict(preview=2,source=7,tracking=0,tuning=0)])
         repeated=[]
         for _ in range(loops):
             repeated.extend((CLOCK,HOST,EXIT,(81,237),EXIT,EXIT,"!M.SCOPE","!M.SCOPE","@M.SCOPE",SNAP))
@@ -238,4 +244,4 @@ if __name__=="__main__":
     opt.out.mkdir(exist_ok=True,parents=True)
     with tempfile.TemporaryDirectory() as temp:
         counts=exercise(opt.package.resolve(),opt.out.resolve(),Path(temp),opt.loops)
-    print("Fusion P2.3: %d scenarios, %d frames, %d samples, %d value checks; no RF"%tuple(counts))
+    print("Fusion P2.4: %d scenarios, %d frames, %d samples, %d value checks; no RF"%tuple(counts))

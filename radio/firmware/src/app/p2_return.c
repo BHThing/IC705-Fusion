@@ -57,7 +57,7 @@ void p2_return_begin(uint32_t now, int saved_page, const char *notice)
     lv_obj_t *v = back.cover = p2_box(lv_layer_top(),0,0,480,272,F_BG,0);
     lv_obj_add_flag(v,LV_OBJ_FLAG_CLICKABLE);
     p2_icon(v,&p2_ic_grid,0,-38,F_ACC);
-    p2_label(v,"IC-705   /   Fusion P2.3",22,F_TXT,0,4);
+    p2_label(v,"IC-705   /   Fusion P2.4",22,F_TXT,0,4);
     p2_label(v,"MENU",16,F_SUB,0,39);
     p2_box(v,180,200,120,3,F_DEEP,1);
     p2_box(v,216,200,48,3,F_ACC,1);

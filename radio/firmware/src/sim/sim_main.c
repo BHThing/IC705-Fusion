@@ -92,6 +92,7 @@
 extern const char *wx_panel_tab(void);
 #include "p2_place_ui.h"
 #include "p2_coord.h"
+#include "p2_sync.h"
 #include "p2_charge.h"
 #include "p2_clock.h"
 #include "sat_trk.h"
@@ -570,6 +571,30 @@ int sim_command(char *line)
     }
     /* Read-only simulator diagnostics. Not in the radio or its USB
      * console. No network or register emulation in the GUI tests. */
+    if (same_text(argv[0],"p24ntp") && argc==5) {
+        /* No packets, sockets or RF. Backdate a verified sample to
+         * exercise lease expiry without waiting half an hour in LVGL. */
+        uint32_t then=(uint32_t)xTaskGetTickCount()*portTICK_PERIOD_MS-(uint32_t)strtoul(argv[4],0,10);
+        struct p2_query q;
+        if (!p2_clock_begin(1,then,&q)) return -1;
+        p2_clock_finish(&q,then,CT_OK,(uint32_t)strtoul(argv[1],0,10),
+                        (uint32_t)strtoul(argv[2],0,10),(uint32_t)strtoul(argv[3],0,10));
+        return 0;
+    }
+    if (same_text(argv[0],"p24ref") && argc==1) {
+        struct p2_tick tick;
+        struct sat_status orbit;
+        sat_trk_get(&orbit);
+        char grid[7]={0},saved[6];
+        SETTINGS_FIELD(ft8_grid,&saved);
+        int m=ft8_rx_mode(),site=p2_ft_grid(m,saved,grid);
+        int32_t utc=p2_ft_time(m,&tick);
+        printf("P24 precision=%d ms=%d ft=%d loc=%d grid=%.4s preview=%d satclock=%d site=%d "
+               "track=%d tuning=%d down=%u heard=%u hz=%u\n",tick.kind,utc,m,site,
+               grid[0]?grid:"----",orbit.preview,orbit.time_kind,orbit.from_grid,
+               orbit.track,orbit.tuning,orbit.sel_down_hz,orbit.heard_hz,radio.hz);
+        return 0;
+    }
     if (same_text(argv[0],"p23sample") && argc==3) {
         /* Simulator fixture for switching clocks during pass estimation.
          * The ARM integration test covers actual UDP data and validation. */

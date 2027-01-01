@@ -1,5 +1,5 @@
 /* Locations for maps, satellite predictions and propagation/forecast
- * queries. Keep navigation, track logs, time and radio data on their
+ * queries. Keep navigation, track logs, beacons and GPS time on their
  * original sources. No apparent GPS fix is created by a manual choice. */
 #include "FreeRTOS.h"
 #include "task.h"
@@ -46,4 +46,12 @@ int p2_place_effective(struct saved_place *out)
     if (!p2_place_saved(&saved) || !saved.use_fixed)
         p2_place_live(&live);
     return p2_place_choose(&saved,&live,out);
+}
+
+int p2_place_operating(struct saved_place *out)
+{
+    struct saved_place saved,live={0};
+    if (!p2_place_saved(&saved) || !saved.use_fixed)
+        p2_place_live(&live);
+    return p2_operating_choose(&saved,&live,out);
 }

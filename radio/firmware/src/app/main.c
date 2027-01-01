@@ -165,7 +165,7 @@
 #include "apps.h"
 #include "utc_clock.h"
 
-#define APP_NAME "Fusion P2.3 / ShackBox (FreeRTOS " tskKERNEL_VERSION_NUMBER ", LVGL 9.2.2)"
+#define APP_NAME "Fusion P2.4 / ShackBox (FreeRTOS " tskKERNEL_VERSION_NUMBER ", LVGL 9.2.2)"
 const char app_name[] = APP_NAME;      /* SET > Others (others_ui.h) */
 
 #define C_BG     0x10141C

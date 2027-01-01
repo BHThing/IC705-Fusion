@@ -301,6 +301,18 @@ static const char *note_text(int note, char *t, int size)
     }
 }
 
+static const char *place_name(int source)
+{
+    switch (source) {
+    case SAT_POS_FIXED: return P2("固定位置","Fixed");
+    case SAT_POS_MANUAL: return P2("手动坐标","Manual");
+    case SAT_POS_SAVED: return P2("已存定位","Saved GPS");
+    case SAT_POS_INPUT: return P2("已存坐标","Saved site");
+    case SAT_POS_GRID: return P2("网格估算","Grid");
+    default: return "GPS";
+    }
+}
+
 static void show_details(const char *warning)
 {
     char t[288],a[12],b[12],f[16];
@@ -331,7 +343,7 @@ static void show_details(const char *warning)
     else lv_snprintf(f,sizeof f,"--");
     lv_snprintf(t,sizeof t,"%s\n%s\n%s %s %s\n%s %s\n%s  %s",
                 pass,range,P2("下行","Down"),f,s.sel_down_hz?sat_list_mode_name(s.sel_mode):"",
-                P2("位置","Position"),s.from_grid==2?P2("固定位置","Fixed"):s.from_grid?P2("网格估算","Grid estimate"):"GPS",
+                P2("位置","Position"),place_name(s.from_grid),
                 "TLE",P2("仅跟踪接收频率","Receive only"));
     lv_label_set_text(u.body,t);
 }
@@ -347,10 +359,12 @@ void sat_ui_update(void)
     /* Remains visible even when the status line shows a stale TLE
      * or when the receiver has a saved site but no valid UTC yet. */
     struct saved_place site;
-    int fixed=ok ? s.from_grid==2 : p2_place_saved(&site) && site.use_fixed;
-    lv_label_set_text(u.source,fixed ? P2("固定位置","Fixed") : !ok ? "--" :
-                      s.from_grid ? P2("网格估算","Grid") : "GPS");
-    lv_obj_set_style_text_color(u.source,ui_c(fixed?F_WARM:F_MINT),0);
+    int pos=ok?s.from_grid:p2_place_operating(&site);
+    if (!ok) pos=pos==SITE_NONE?-1:pos==SITE_GPS?SAT_POS_LIVE:
+        pos==SITE_SAVED?(site.origin==PLACE_MANUAL?SAT_POS_INPUT:SAT_POS_SAVED):
+        site.origin==PLACE_MANUAL?SAT_POS_MANUAL:SAT_POS_FIXED;
+    lv_label_set_text(u.source,pos<0?"--":place_name(pos));
+    lv_obj_set_style_text_color(u.source,ui_c(pos==SAT_POS_LIVE?F_MINT:F_WARM),0);
     if(!ok||s.n_rows<=DISPLAY_ROWS)u.second=0;
     if(!ok)u.detail=0;
     const char *why=ok?note_text(s.note,w,sizeof w):state_text(s.state,w,sizeof w);
@@ -363,7 +377,7 @@ void sat_ui_update(void)
     lv_label_set_text(u.details,details?P2("列表","Passes"):P2("详情","Details"));
     if(s.now_ms>0){
         hhmm(f,sizeof f,s.now_ms);
-        lv_snprintf(t,sizeof t,"%s %s",f,s.preview==SAT_TIME_NTP?"NTP":s.preview==SAT_TIME_MANUAL?"MAN":"UTC");
+        lv_snprintf(t,sizeof t,"%s %s",f,s.time_kind==SYNC_GPS?"GPS":s.time_kind==SYNC_MANUAL?"MAN":"NTP");
         lv_label_set_text(u.utc,t);
     }else lv_label_set_text(u.utc,"--:-- UTC");
     p2_fill(u.track,s.track?(s.tuning?0x103f38:F_DEEP):F_BTN,8);
@@ -414,7 +428,13 @@ void sat_ui_update(void)
     if(!ok){
         lv_label_set_text(u.note,P2("仅接收  ·  轨道目录 " SDP_OLD_HOME "/" SDP_SAT_DIR,"Receive only  ·  Orbit files in " SDP_OLD_HOME "/" SDP_SAT_DIR));
     }else if(s.preview){
-        lv_label_set_text(u.note,P2("UTC 过境预览  ·  跟踪需 GPS 时间","UTC preview  ·  TRACK needs GPS time"));
+        lv_label_set_text(u.note,s.preview==SAT_TIME_GRID?
+            P2("预览  ·  请在 GPS 位置页保存坐标后再跟踪","Preview  ·  Save a site in GPS before tracking"):
+            s.preview==SAT_TIME_MANUAL?
+            P2("手动时间仅供预览  ·  跟踪需 GPS 或网络校时","Preview  ·  Sync via GPS or NTP to track"):
+            s.preview==SAT_TIME_AGED?
+            P2("网络时间已过期  ·  请重新校时","Preview  ·  NTP expired. Sync again"):
+            P2("网络延迟高  ·  重新校时后可跟踪","Preview  ·  High delay. Sync again"));
     }else if(*why){
         lv_label_set_text(u.note,why);
     }else if(s.searched<s.loaded){
@@ -425,7 +445,7 @@ void sat_ui_update(void)
         lv_label_set_text(u.note,t);
     }else{
         lv_snprintf(t,sizeof t,"%s  %s    ·    %s    ·    %s",s.sel_name,s.sel_down_hz?sat_list_mode_name(s.sel_mode):"",
-                    s.from_grid==2?P2("固定位置","Fixed"):s.from_grid?P2("网格估算","Grid estimate"):"GPS",
+                    place_name(s.from_grid),
                     s.track&&s.tuning?P2("下行多普勒跟踪","Doppler tracking"):P2("仅接收","Receive only"));
         lv_label_set_text(u.note,t);
     }

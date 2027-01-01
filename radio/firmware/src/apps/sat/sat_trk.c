@@ -59,8 +59,9 @@ struct ctx {
     int sel_ok, sel_for;                /* sel_orb is set up for satellite sel_for */
     int64_t path_aos;                   /* the path drawn is the pass from this AOS */
     struct sat_obs obs;
+    struct p2_tick stamp;
     int have_obs;
-    int32_t obs_lat, obs_lon;
+    int32_t obs_lat, obs_lon, obs_h;
     struct settings set_copy;
     struct sat_tune tune;
     int tracking, mode_sent, track_for;
@@ -168,11 +169,11 @@ void sat_file_poll(void)
 
 /* ------------------------------------------------- satellite task */
 
-extern uint32_t sat_preview_utc(int *source) __attribute__((weak));
+extern void sat_host_clock(struct p2_tick *) __attribute__((weak));
 
-static int64_t utc_now(void)
+static int64_t utc_now(uint32_t now)
 {
-    uint32_t now = (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS, at;
+    uint32_t at;
     int y, mo, d, hh, mm, ss;
 
     if (!timeset_ok(&gps, now))
@@ -183,6 +184,28 @@ static int64_t utc_now(void)
         hh = gps.hh, mm = gps.mm, ss = gps.ss;
     } while (at != gps.rmc_ms);
     return (sat_days_from_civil(y, mo, d) * 86400LL + hh * 3600 + mm * 60 + ss) * 1000LL + (int32_t)(now - at);
+}
+
+static void read_clock(struct p2_tick *t)
+{
+    if (sat_host_clock) {
+        sat_host_clock(t);
+        return;
+    }
+    uint32_t now=(uint32_t)xTaskGetTickCount()*portTICK_PERIOD_MS;
+    int64_t gps_ms=utc_now(now);
+    *t=(struct p2_tick){.at=now,.utc_ms=gps_ms,.kind=gps_ms<0?SYNC_NONE:SYNC_GPS};
+}
+
+/* A time discontinuity invalidates the track request too. Correcting
+ * the clock later cannot issue a delayed tune on behalf of an old tap. */
+static void untrack(struct ctx *c)
+{
+    taskENTER_CRITICAL();
+    if (c->session==session) want.track=0;
+    taskEXIT_CRITICAL();
+    c->out.track=c->out.tuning=c->tracking=c->mode_sent=0;
+    c->out.tuned_hz=0;
 }
 
 static int kit_mode_of(int m)
@@ -202,16 +225,18 @@ static int16_t deg(double x)
     return (int16_t)(x < 0 ? x - 0.5 : x + 0.5);
 }
 
-/* our place: the fix, else the grid; 0 none */
+/* Our operating site, otherwise the station grid centre for an estimate. */
 static int place(struct ctx *c, int32_t *lat, int32_t *lon, int32_t *h, int *from_grid)
 {
     struct saved_place site;
-    int source = p2_place_effective(&site);
+    int source = p2_place_operating(&site);
     if (source != SITE_NONE) {
         *lat = site.lat_e6;
         *lon = site.lon_e6;
         *h = site.alt_dm / 10;
-        *from_grid = source == SITE_FIXED ? 2 : 0;
+        *from_grid=source==SITE_GPS ? SAT_POS_LIVE :
+            source==SITE_SAVED ? (site.origin==PLACE_MANUAL?SAT_POS_INPUT:SAT_POS_SAVED) :
+            site.origin==PLACE_MANUAL ? SAT_POS_MANUAL : SAT_POS_FIXED;
         return 1;
     }
     settings_get(&c->set_copy);
@@ -220,7 +245,7 @@ static int place(struct ctx *c, int32_t *lat, int32_t *lon, int32_t *h, int *fro
                       c->set_copy.ft8_grid[3], 0 };
 
         *h = 0;
-        *from_grid = 1;
+        *from_grid = SAT_POS_GRID;
         return !maiden_pos(g, lat, lon);
     }
 }
@@ -410,6 +435,13 @@ static void chosen(struct ctx *c, int64_t now)
             /* A page can close while the orbital calculation is running.
              * Check again with the GUI excluded before posting any tune. */
             taskENTER_CRITICAL();
+            struct p2_tick final;
+            read_clock(&final);
+            if (!p2_continuous(&c->stamp,&final)) {
+                untrack(c);
+                taskEXIT_CRITICAL();
+                return;
+            }
             if (c->session == session && want.open && want.track && want.sel == s &&
                 !kit_rx_tune(KIT_RX_MAIN,hz,c->mode_sent ? KIT_MODE_KEEP : kit_mode_of(e->mode)))
                 c->mode_sent = 1;
@@ -430,6 +462,7 @@ static void step(struct ctx *c)
     o->have_now = 0;
     o->tuning = 0;
     o->track = want.track;
+    o->tuned_hz=0;
     if (!c->loaded) {
         int r;
         char *t, *s;
@@ -465,34 +498,43 @@ static void step(struct ctx *c)
         o->state = SAT_ST_NOSATS;
         return;
     }
-    now = utc_now();
-    int preview=SAT_TIME_LIVE;
+    struct p2_tick tick;
+    read_clock(&tick);
+    now=tick.utc_ms;
+    int jumped=c->have_obs && p2_precise(&c->stamp) && !p2_continuous(&c->stamp,&tick);
+    int preview=tick.kind==SYNC_SLOW?SAT_TIME_SLOW:tick.kind==SYNC_AGED?SAT_TIME_AGED:
+                tick.kind==SYNC_MANUAL?SAT_TIME_MANUAL:SAT_TIME_LIVE;
+    if (jumped || !p2_precise(&tick)) untrack(c);
+    if (jumped || now<0) c->have_obs=0;
+    c->stamp=tick;
+    o->time_kind=tick.kind;
+    o->now_ms=now;
     if (now<0) {
-        /* Loss of the real GPS time disarms tracking before using any
-         * estimate. A new press is required after GPS becomes valid. */
-        taskENTER_CRITICAL();
-        if (c->session==session) want.track=0;
-        taskEXIT_CRITICAL();
-        o->track=c->tracking=0;
-        if (sat_preview_utc) {
-            uint32_t estimate=sat_preview_utc(&preview);
-            if (estimate && preview) now=(int64_t)estimate*1000;
-        }
+        o->preview=0;
+        o->state=SAT_ST_NOTIME;
+        return;
     }
-    if (preview!=o->preview || now<0) c->have_obs=0;
+    if (!place(c,&lat,&lon,&h,&from_grid)) {
+        untrack(c);
+        c->have_obs=0;
+        o->preview=preview;
+        o->state=SAT_ST_NOPLACE;
+        return;
+    }
+    /* A four-letter station grid may be over 100 km from the site.
+     * With only NTP, require an actual point before a tune is posted. */
+    if (from_grid==SAT_POS_GRID && tick.kind==SYNC_NTP) {
+        preview=SAT_TIME_GRID;
+        untrack(c);
+    }
+    if (o->preview!=preview || o->from_grid!=from_grid) c->have_obs=0;
     o->preview=preview;
-    o->now_ms = now;
-    if (now < 0) {
-        o->state = SAT_ST_NOTIME;
-        return;
-    }
-    if (!place(c, &lat, &lon, &h, &from_grid)) {
-        o->state = SAT_ST_NOPLACE;
-        return;
-    }
-    o->from_grid = from_grid;
-    if (!c->have_obs || lat - c->obs_lat > MOVED_E6 || c->obs_lat - lat > MOVED_E6 ||
-        lon - c->obs_lon > MOVED_E6 || c->obs_lon - lon > MOVED_E6) {
+    o->from_grid=from_grid;
+    int precise_site=from_grid!=SAT_POS_LIVE;
+    int tol=precise_site?0:MOVED_E6;
+    if (!c->have_obs || lat-c->obs_lat>tol || c->obs_lat-lat>tol ||
+        lon-c->obs_lon>tol || c->obs_lon-lon>tol || (precise_site && c->obs_h!=h)) {
+        c->obs_h=h;
         sat_obs_set(&c->obs, lat, lon, h);
         c->obs_lat = lat;
         c->obs_lon = lon;
@@ -637,12 +679,21 @@ void sat_trk_track(int on, int displayed)
     taskENTER_CRITICAL();
     if (!on)
         want.track = 0;
-    else if (want.open && !st.preview && st.state == SAT_ST_OK && st.have_now && st.sel == displayed &&
+    else if (want.open && !st.preview && st.state == SAT_ST_OK && st.have_now && st.sel_down_hz && st.sel == displayed &&
              displayed >= 0 && displayed < st.loaded && (want.sel < 0 || want.sel == displayed)) {
         want.sel = displayed;
         want.track = 1;
     }
     taskEXIT_CRITICAL();
+}
+
+int sat_trk_activity(void)
+{
+    taskENTER_CRITICAL();
+    int status=want.open && want.track && st.track && !st.preview && st.state==SAT_ST_OK ?
+               (st.tuning?2:1):0;
+    taskEXIT_CRITICAL();
+    return status;
 }
 
 void sat_trk_get(struct sat_status *out)

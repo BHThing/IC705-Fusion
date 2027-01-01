@@ -12,7 +12,7 @@ import (
 
 const liveExample = "Fusion live: ready=1 src=DC input=13760 pack=7552 ichg=64 on=1 charging=1 lang=ZH page=WEATHER site=FIXED dcin=1 usb=1 wake=0408 keep=1"
 
-func TestP23Sample(t *testing.T) {
+func TestP24Sample(t *testing.T) {
 	c := &p2Console{mock: true}
 	raw := c.mockReply(false)
 	sample, e := parseInfo(raw, P2Status{})
@@ -21,8 +21,8 @@ func TestP23Sample(t *testing.T) {
 	if v == nil || !v.Ready || !v.Enabled || !v.Charging || v.Page != "WEATHER" || v.Position != "FIXED" || v.PackMV != 7552 || v.InputMV != 13760 || v.ChargeMA != 64 || !strings.Contains(v.Summary, "固定位置") {
 		t.Fatal(v)
 	}
-	for _, s := range []string{"P2X3", "P2.30", "P2.2", "P2.1", "P2", "P1"} {
-		if _, e := parseInfo(strings.ReplaceAll(raw, "P2.3", s), sample); e == nil {
+	for _, s := range []string{"P2X3", "P2.40", "P2.2", "P2.1", "P2", "P1"} {
+		if _, e := parseInfo(strings.ReplaceAll(raw, "P2.4", s), sample); e == nil {
 			t.Fatal(s)
 		}
 	}
@@ -60,16 +60,17 @@ func TestP23Sample(t *testing.T) {
 
 // A real old SD archive is optional. Only fixed keys from the exact program
 // manifest enter the test medium. No archive-supplied paths are extracted.
-func TestP2ToP23AndBack(t *testing.T) {
+func TestP2ToP24AndBack(t *testing.T) {
 	for _, c := range []struct{ env, version, digest string }{
 		{"OLD_SDZIP", "P2", "cb5dadd2365112241b30c30aa26676c43300ac82b6c0c361e83b85dadb3e33e5"},
+		{"P23_SDZIP", "P2.3", "f2a4234bc8ad9519a879de00ed6d68bd1fe0acfa269ecf327a34cc8255418278"},
 		{"P22_SDZIP", "P2.2", "cbe31ec80b3eecf017d260dcca9d70d7c7bf807baa8aeaf5c5b41612deea94bd"},
 		{"P21_SDZIP", "P2.1", "a575964cdf156d5b574aa8726246aa0044ece141f374e58a5c5ace1d96590240"},
 	} {
-		t.Run(c.version, func(t *testing.T) { checkP23Upgrade(t, c.env, c.version, c.digest) })
+		t.Run(c.version, func(t *testing.T) { checkP24Upgrade(t, c.env, c.version, c.digest) })
 	}
 }
-func checkP23Upgrade(t *testing.T, env, version, digest string) {
+func checkP24Upgrade(t *testing.T, env, version, digest string) {
 	old := os.Getenv(env)
 	if old == "" {
 		t.Skip("Set " + env + " to test " + version + " migration")

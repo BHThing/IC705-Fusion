@@ -83,6 +83,7 @@
 #include "p2_offset.h"
 #include "p2_filter.h"
 #include "p2_clock_ui.h"
+#include "p2_sync.h"
 #include "rec.h"
 #include "pic.h"
 #include "gps.h"
@@ -3749,10 +3750,17 @@ static int ft8_spots(struct ft8_mark *out, int max)
 
     while (n < FT8_SPOT_LINES && seq > (uint32_t)n && !ft8_rx_line(seq - 1 - (uint32_t)n, &l[n]))
         n++;
+    if (!n || radio.mode != RADIO_USB || !dial)
+        return 0;
+    /* Painting a cached spot is not a request for a faster network
+     * polling interval. The active decoder owns that request. */
+    struct p2_tick tick;
+    p2_radio_read(0, &tick);
+    int32_t utc = p2_precise(&tick) ? (int32_t)(tick.utc_ms % 86400000) : -1;
     settings_get(&set);
     memcpy(me, set.ft8_call, sizeof me);
     me[sizeof me - 1] = 0;
-    return ft8_marks(l, n, radio.mode == RADIO_USB, dial, ft8_rx_utc_ms(), me, out, max);
+    return ft8_marks(l, n, 1, dial, utc, me, out, max);
 }
 
 /* ---- the mode labels (SET > Function > Mode Labels on Scope, autoid.h):

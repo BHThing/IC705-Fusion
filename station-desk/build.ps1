@@ -31,17 +31,17 @@ if ($LASTEXITCODE -ne 0) { throw 'Windows build failed.' }
 Get-FileHash -LiteralPath 'dist\IC705-Station-Desk.exe' -Algorithm SHA256 | Format-List
 
 if ($SourceSD) {
-  $expected = 'f2a4234bc8ad9519a879de00ed6d68bd1fe0acfa269ecf327a34cc8255418278'
+  $expected = 'b3c413b49df203a12e3e60c10df9ec26a35d76f213269eba0eff150dc7e5b2cb'
   if ((Get-FileHash -LiteralPath $env:SDZIP -Algorithm SHA256).Hash -ne $expected) {
-    throw 'Only the original, unchanged P2.3 SD ZIP can be bundled.'
+    throw 'Only the original, unchanged P2.4 SD ZIP can be bundled.'
   }
   New-Item -ItemType Directory -Force -Path 'dist\Fusion' | Out-Null
-  $dest = 'dist\Fusion\IC705-Fusion-P2.3-SD.zip'
+  $dest = 'dist\Fusion\IC705-Fusion-P2.4-SD.zip'
   if ((Test-Path -LiteralPath $dest) -and (Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash -ne $expected) {
     throw 'Refusing to overwrite an unrelated file in dist\Fusion.'
   }
   if (-not (Test-Path -LiteralPath $dest)) { Copy-Item -LiteralPath $env:SDZIP -Destination $dest }
   if ((Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash -ne $expected) {
-    throw 'P2.3 SD ZIP copy failed verification.'
+    throw 'P2.4 SD ZIP copy failed verification.'
   }
 }

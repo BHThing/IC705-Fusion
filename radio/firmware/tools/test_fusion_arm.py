@@ -18,7 +18,9 @@ from build import APPS  # noqa: E402
 REQUIRED = {
     "APP": """hf_card_load hf_period hf_colour vu_get vu_grade vu_best vu_upgrade others_ui_build
         p2_clock_init p2_clock_select p2_time_wifi p2_clock_finish p2_clock_manual p2_clock_set_host
-        p2_edge_decode p2_edge_read p2_edge_write p2_edge_mode sat_preview_utc
+        p2_edge_decode p2_edge_read p2_edge_write p2_edge_mode
+        p2_clock_phase p2_radio_read p2_ft_time p2_ft_grid p2_place_operating
+        sat_host_clock sat_trk_select sat_trk_track sat_trk_activity p2_tools_tracking
         p2_start_open p2_start_input p2_start_off p2_bank_init p2_bank_flush p2_bands_open
         p2_show p2_sheet_input p2_meters_update p2_meters_set ft8_ui_build pic_ui_build
         pic_ysf_enable air_feed p2_font p2_button p2_icon
@@ -32,6 +34,7 @@ REQUIRED = {
         sbx_wx_work_init sbx_wx_cache_load_in sbx_wx_cache_save_in sbx_wx_request_in
         sbx_wx_feed_in tcp_stream_open sl_Recv sl_Send""",
     "PROP": "hf_card_load hf_fresh prop_ui_build",
+    "SAT": "timeset_ok p2_place_operating sat_ui_build sat_trk_open sat_trk_select sat_trk_track",
     "SSTV": """netcon_poll netcon_stop netcon_lost kit_photo_poll photo_socket_open
         photo_socket_accept photo_socket_write photo_socket_read sl_Bind sl_Listen
         sl_Accept sl_Recv sl_Send st4001_init sstv_jpeg sstv_rx_photo sstv_rx_lend
@@ -74,6 +77,11 @@ def check(path, rel):
         sd.require("air_feed" not in by_name and "p2_start_open" not in by_name, f"{name}: selector or image RX outside main program")
     for target in REQUIRED.get(name, "").split():
         sd.require(by_name.get(target) == "T", f"{name}: missing or weak {target}")
+    if name == "SAT":
+        # Standalone SAT has the GPS-only implementation. Only APP has
+        # a live network task and can supply the shared slot clock.
+        for ident in ("sat_host_clock", "p2_radio_read", "p2_clock_phase", "p2_ft_time"):
+            sd.require(ident not in by_name, f"{name}: main-only clock linked: {ident}")
     if name != "SSTV":
         for ident in by_name:
             if ident.startswith(EXCLUSIVE):

@@ -18,6 +18,10 @@
 #include "tx_guard.h"
 #include "p2_filter.h"
 #include "p2_clock.h"
+#include "p2_sync.h"
+#include "ft8_rx.h"
+#include "ft8_tx.h"
+#include "p2_tools.h"
 #include "p2_clock_ui.h"
 #include "p2_offset.h"
 #include "radio_ui.h"
@@ -43,6 +47,7 @@ static struct p2_live_status {
     struct radio_ui_report home;
     int clock_source,clock_auto,clock_gps,clock_online,clock_status,clock_view;
     unsigned clock_last,clock_rtt;
+    unsigned precision,age,operating_site,site_origin,ft,sequencer,tracking;
     struct panel_edges edges;
 } live_status;
 
@@ -72,6 +77,22 @@ void p2_live_capture(void)
     v.clock_last=ti.last_sync;
     v.clock_rtt=ti.rtt;
     v.clock_view=p2_time_view();
+    struct p2_tick tick;
+    struct ft8_rx_status rx;
+    p2_radio_read(0,&tick);
+    v.precision=tick.kind;
+    v.age=tick.age_ms/1000u;
+    v.operating_site=p2_place_operating(&site);
+    if (v.operating_site) v.site_origin=site.origin;
+    else {
+        char grid[7],saved[6];
+        SETTINGS_FIELD(ft8_grid,&saved);
+        if (p2_ft_grid(FT8_M_FT8,saved,grid)==SITE_GRID) v.operating_site=SITE_GRID;
+    }
+    ft8_rx_status(&rx);
+    v.ft=rx.state==FT8_RX_OFF?0:rx.mode+1;
+    v.sequencer=!!ft8_tx_hurry();
+    v.tracking=p2_tools_tracking();
     v.dc=power_dc_present();
     v.usb=usb_state()!=USB_NO_CABLE;
     v.page=page && !strcmp(page,"WEATHER") ? "WEATHER" :
@@ -130,6 +151,10 @@ void p2_live_info(void)
     say("Fusion time: src=%d gps=%d auto=%d net=%d state=%d last=%u rtt=%u page=%d\n",
         v.clock_source,v.clock_gps,v.clock_auto,v.clock_online,v.clock_status,
         v.clock_last,v.clock_rtt,v.clock_view);
+    /* For the PC status only. Do not copy the station identity, locator,
+     * peer, satellite name or even a rounded latitude/longitude. */
+    say("Fusion sync: clock=%u age=%u site=%u origin=%u ft=%u qso=%u track=%u\n",
+        v.precision,v.age,v.operating_site,v.site_origin,v.ft,v.sequencer,v.tracking);
     if (!v.hz) return;
     /* Each line must fit remote/console.c::say's 159 byte budget. */
     say("Fusion panel: hz=%u mode=%s knob=%s rit=%d dup=%d off=%u dir=%d val=%u step=%u tx=%u\n",

@@ -13,6 +13,7 @@
 #include "hf_ref.h"
 #include "sat_ui.h"
 #include "sat_trk.h"
+#include "p2_sync.h"
 #include "utc_clock.h"
 #include "wifi.h"
 #include "wifi_roots.h"
@@ -24,6 +25,8 @@ static enum page active;
 static unsigned rx_only;
 static const char *tab;
 static uint16_t *weather_bg;
+
+int p2_tools_tracking(void) { return active==P_SAT?sat_trk_activity():0; }
 
 int p2_tools_rx_only(void)
 {
@@ -50,17 +53,11 @@ void wx_host_net(int *on,int *joined,int *checked)
 }
 uint32_t wx_host_utc(void) { return utc_clock_unix(); }
 
-/* One-way handoff for pass estimates. Never treat a raw RTC or an aged
- * network sample as a current fix. Position and the TRACK clock stay
- * independent of this estimate. */
-uint32_t sat_preview_utc(int *source)
+/* The native satellite page shares the precise clock with FT8/4.
+ * A separate card application has no access to the active Wi-Fi task. */
+void sat_host_clock(struct p2_tick *tick)
 {
-    struct utc_now u;
-    enum utc_src s=utc_clock_get(&u);
-    *source=SAT_TIME_LIVE;
-    if (s==UTC_NETWORK) *source=SAT_TIME_NTP;
-    if (s==UTC_MANUAL) *source=SAT_TIME_MANUAL;
-    return *source?u.unix_s:0;
+    p2_radio_read(1,tick);
 }
 const char *wx_host_tab(void) { return tab; }
 void wx_host_note(const char *text) { menu_ui_note(text); }

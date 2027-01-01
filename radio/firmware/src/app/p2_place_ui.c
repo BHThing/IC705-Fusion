@@ -61,7 +61,7 @@ static const char *notice(void)
     case SAVED: return P2("已保存到 SD 卡","Saved to SD card");
     case WRITE_ERROR: return P2("保存失败，请检查 SD 卡","Could not save. Check the SD card.");
     default: return u.page==EDIT ? P2("十进制度，最多六位小数","Decimal degrees, up to 6 places") :
-            P2("用于天气、传播、卫星和地图","For weather, propagation, satellites and maps");
+            P2("GPS 无定位时，FT8 / FT4 和卫星使用已存坐标","FT8 / FT4 and satellite use saved coordinates without GPS");
     }
 }
 

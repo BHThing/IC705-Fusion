@@ -11,6 +11,7 @@ static inline int p2_resident(enum page p)
     return p == P_DC || p == P_WEATHER || p == P_SAT || p == P_MAP;
 }
 int p2_tools_rx_only(void);
+int p2_tools_tracking(void);
 void p2_tools_open(enum page p, lv_obj_t *root, int bar, const char *arg, void (*back)(void));
 void p2_tools_tick(void);
 void p2_tools_closed(void);

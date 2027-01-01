@@ -6,10 +6,10 @@
 utc_clock_get(), utc_clock_unix() and the texts made of them may give the
 clock chip's time, which can be wrong (its clock changed in stock firmware)
 until the GPS comes. So every file that calls them is listed here with why
-that is good enough. What transmits on the UTC clock, checks a certificate
-or a version's date, follows a satellite or reports to others must ask the
-GPS alone, and is checked to do so: naming utc_clock there fails, and so
-does any new caller until it is thought about and listed.
+that is good enough. A displayed time must never reach an automatic
+transmitter or a tracking tune. Native FT8, FT4 and satellite may also
+use a current qualified GPS/NTP phase. Their policy is tested separately.
+Other sensitive users stay GPS-only.
 
 Prints "test_utc_users: N checks, M failed" as the C tests do.
 """
@@ -21,7 +21,7 @@ ALLOWED = {
     "app/utc_clock.c": "it is here",
     "app/p2_clock_ui.c": "source shown above station local and UTC clocks; manual input is explicit",
     "app/p2_charge.c": "read-only time source/status telemetry on USB",
-    "app/p2_tools.c": "weather display and satellite preview only, no raw RTC for predictions, no TRACK",
+    "app/p2_tools.c": "weather only. Satellite uses p2_radio_read exclusively",
     "wifi/fusion_ntp.c": "SNTP originate echo, neither a certificate date nor an authentication clock",
     "app/main.c": "utc_clock_poll, the gui task's",
     "app/menu_ui.c": "SET > Time Set: shown, with where it is from",
@@ -41,13 +41,10 @@ ALLOWED = {
 
 # must not take it: (file, what it asks instead)
 GPS_ONLY = [
-    ("app/ft8_rx.c", r"\bgps\.time_ok\b"),
-    ("app/ft8_tx.c", r"\bft8_rx_utc_ms\("),
     ("app/wspr_tx.c", r"\bft8_rx_utc_ms\("),
     ("apps/js8/js8_app.c", r"\bgps\.time_ok\b"),
     ("app/js8_tx.c", r"\bjs8_utc_ms\("),
     ("app/upd_run.c", r"\btimeset_ok\(&gps"),
-    ("apps/sat/sat_trk.c", r"\btimeset_ok\(&gps"),
     ("app/pskrep_run.c", r"\btimeset_unix\(&gps"),
     ("app/fd_ui.c", r"\btimeset_unix\(&gps"),
     ("app/macro_ui.c", r"\btimeset_unix\(&gps"),
@@ -80,10 +77,28 @@ def main():
         text = (src / f).read_text(encoding="utf-8", errors="replace")
         ok(f not in ALLOWED and "utc_clock" not in text, f + " must ask the GPS alone")
         ok(re.search(asks, text), f + " no longer asks the GPS as this test knows it: look again")
+    for name in ("app/ft8_tx.c","app/ft8_rx.c","app/p2_sync.c","apps/sat/sat_trk.c"):
+        text=(src/name).read_text()
+        ok(name not in ALLOWED and not USE.search(text),name+" must not use a display or RTC clock")
+        ok("p2_continuous(" in text or name=="app/p2_sync.c",name+" checks for time jumps")
     sat=(src/"apps/sat/sat_trk.c").read_text()
     ok("!st.preview && st.state == SAT_ST_OK" in sat, "no arming TRACK on estimates")
-    ok("o->track = !o->preview &&" in sat and "if (!o->track || o->preview)" in sat, "TRACK requires GPS")
-    ok("if (c->session==session) want.track=0;" in sat, "lost GPS disarms the current session")
+    ok("o->track = !o->preview &&" in sat and "if (!o->track || o->preview)" in sat, "TRACK excludes previews")
+    ok("if (c->session==session) want.track=0;" in sat and
+       "if (jumped || !p2_precise(&tick)) untrack(c);" in sat,"invalid clock disarms only this session")
+    ok("timeset_ok(&gps" in sat and "if (sat_host_clock)" in sat, "standalone card app still asks for GPS")
+    srcs=(src/"app/p2_sync.c").read_text()
+    ok("mode!=FT8_M_FT8 && mode!=FT8_M_FT4" in srcs and "ft8_rx_utc_ms()" in srcs,
+       "JT65, Scout and unknown modes use the GPS-only clock")
+    ok("return p2_precise(stamp)?" in srcs and "p2_clock_phase(" in srcs, "no manual or RTC time as phase")
+    rx=(src/"app/ft8_rx.c").read_text().split("int32_t ft8_rx_utc_ms(void)",1)[1].split("\n}",1)[0]
+    ok("gps.time_ok" in rx and "p2_" not in rx,"GPS-only shared WSPR/Scout getter")
+    marks=(src/"app/radio_ui.c").read_text().split("static int ft8_spots(",1)[1].split("\n}",1)[0]
+    ok("p2_radio_read(0," in marks and "p2_ft_time(" not in marks, "idle scope does not accelerate the time server")
+    for filename in ("app/ft8_rx.c","app/ft8_tx.c"):
+        ok("p2_ft_time(" in (src/filename).read_text(), filename+" explicitly opts into qualified timing")
+    for filename in ("app/wspr_rx.c","app/wspr_tx.c","app/scout_run.c","app/js8_tx.c"):
+        ok("p2_ft_time(" not in (src/filename).read_text(),filename+" stays GPS-only")
     ok(USE.search("    if (utc_clock_unix())"), "the checker finds a use")
     ok(not USE.search("    utc_clock_poll();"), "the poll alone is no use of the time")
     print("test_utc_users: %d checks, %d failed" % (checks, failed))

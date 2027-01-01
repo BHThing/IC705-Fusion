@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise Fusion P2.3 using the card-backed panel simulator, with real
+"""Exercise Fusion P2.4 using the card-backed panel simulator, with real
 LVGL, settings code, Rust weather/propagation, satellite and O7M readers.
 No radio, remote connection, plug or battery is needed.
 """

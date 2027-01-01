@@ -53,13 +53,13 @@ func TestP2ReadOnly(t *testing.T) {
 	if _, e = parseRX("rxcheck: 1 polls in ~800 ms, 0 answered, 1 with no reply; 0 status words\nthe DSP is answering", p); e == nil {
 		t.Fatal("invalid success")
 	}
-	if _, e = parseInfo(strings.ReplaceAll(raw, "P2.3", "P1"), p); e == nil {
+	if _, e = parseInfo(strings.ReplaceAll(raw, "P2.4", "P1"), p); e == nil {
 		t.Fatal("unknown firmware")
 	}
 	a := demoStation(t)
 	allow := OpenP2{Session: a.radio.Session, Confirm: true}
 	if a.radio.startConsole(allow, false) == nil {
-		t.Fatal("not P2.3 hardware")
+		t.Fatal("not P2.4 hardware")
 	}
 	must(t, a.radio.startConsole(allow, true))
 	a.radio.endConsole()
@@ -111,7 +111,7 @@ func TestAutomaticVerification(t *testing.T) {
 	if ref.item("C06").Status != "pass" || ref.item("C01").Status != "pass" || b.problem != "" {
 		t.Fatal("baseline", b.problem)
 	}
-	must(t, b.start(r, demoDAT(), StartRequest{Title: "<script>alert(1)</script>", Session: r.Session, Version: "P2.3", Seconds: 30}))
+	must(t, b.start(r, demoDAT(), StartRequest{Title: "<script>alert(1)</script>", Session: r.Session, Version: "P2.4", Seconds: 30}))
 	x := b.file
 	must(t, a.sample(true))
 	must(t, a.simulation("mismatch"))

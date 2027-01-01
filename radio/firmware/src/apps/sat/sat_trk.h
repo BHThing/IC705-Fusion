@@ -33,7 +33,7 @@ enum {
     SAT_ST_TOOBIG,                      /* a file past SAT_TLE_MAX / SAT_SATS_MAX, or not read */
     SAT_ST_NOSATS,                      /* no usable element set in it */
     SAT_ST_NOMEM,
-    SAT_ST_NOTIME,                      /* no UTC from the GPS */
+    SAT_ST_NOTIME,                      /* no current UTC */
     SAT_ST_NOPLACE,                     /* no fix and no grid */
     SAT_ST_OK,
 };
@@ -62,14 +62,17 @@ struct sat_row {
     uint32_t down_hz;                   /* 0: none known */
 };
 
-/* Native Fusion can show an estimate without authorising TRACK. Card
- * applications without the callback keep the GPS-only behaviour. */
-enum { SAT_TIME_LIVE, SAT_TIME_NTP, SAT_TIME_MANUAL };
-uint32_t sat_preview_utc(int *source);
+#include "p2_sync.h"
+/* The independent card app has no native clock callback and keeps GPS.
+ * A precise network clock can track. Estimates remain visual only. */
+enum { SAT_TIME_LIVE, SAT_TIME_SLOW, SAT_TIME_MANUAL, SAT_TIME_AGED, SAT_TIME_GRID };
+void sat_host_clock(struct p2_tick *tick);
+enum { SAT_POS_LIVE, SAT_POS_GRID, SAT_POS_FIXED, SAT_POS_MANUAL, SAT_POS_SAVED, SAT_POS_INPUT };
 
 struct sat_status {
     int state;                          /* SAT_ST_* */
-    int from_grid;                      /* 0 live, 1 grid estimate, 2 saved coordinates */
+    int from_grid;                      /* SAT_POS_* */
+    int time_kind;                      /* SYNC_* */
     int64_t now_ms;                     /* UTC */
     int preview;                        /* SAT_TIME_*; nonzero prohibits TRACK */
     int n_rows, searched, loaded;       /* rows; satellites searched of those loaded */
@@ -101,6 +104,7 @@ void sat_trk_open(void);                /* the page opened: the files read, the 
 void sat_trk_close(void);               /* closed: TRACK off, the task ends, its memory back */
 void sat_trk_select(int sat);           /* the satellite chosen (sat_row.sat) */
 void sat_trk_track(int on, int displayed);  /* pin the satellite shown when TRACK was touched */
+int sat_trk_activity(void);             /* 0 stopped, 1 waiting, 2 following RX */
 void sat_trk_get(struct sat_status *out);
 void sat_file_poll(void);               /* the remote task's card poll */
 

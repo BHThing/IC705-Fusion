@@ -4,11 +4,12 @@
 #include "task.h"
 #include "lib.h"
 #include "p2_clock.h"
+#include "p2_sync.h"
 
 static struct {
     struct p2_clock_prefs cfg;
     uint32_t rev, last, last_ms, rtt, after, wait_ms, started;
-    uint32_t utc, base_ms, age;
+    uint32_t utc, base_ms, age, sample_ms, epoch;
     int online, ready, once, pending, state, failures, source, save, denied, limited;
 } c;
 
@@ -67,9 +68,10 @@ void p2_clock_init(const struct p2_clock_prefs *in)
     int valid=in && in->tag==P2_CLOCK_TAG && in->automatic<=1 && in->gps<=1 &&
               !in->host[P2_HOST_LEN] && p2_clock_host(in->host,0);
     taskENTER_CRITICAL();
-    uint32_t rev=c.rev;
+    uint32_t rev=c.rev, epoch=c.epoch+1u;
     memset(&c,0,sizeof c);
     c.rev=rev;
+    c.epoch=epoch;
     if (valid) c.cfg=*in;
     else {
         c.cfg.tag=P2_CLOCK_TAG;
@@ -93,6 +95,10 @@ int p2_clock_set_host(const char *host)
     if (strcmp(c.cfg.host,host)) {
         memset(c.cfg.host,0,sizeof c.cfg.host);
         memcpy(c.cfg.host,host,strlen(host));
+        /* Changing server invalidates the old radio lease immediately. */
+        ++c.epoch;
+        if (c.source==UTC_NETWORK) c.source=c.save=0;
+        c.last=c.rtt=0;
         c.denied=c.limited=0;
         c.wait_ms=0;
         reschedule();
@@ -155,6 +161,7 @@ static void advance(uint32_t now)
 void p2_clock_info(struct p2_time_info *o,uint32_t now)
 {
     taskENTER_CRITICAL();
+    advance(now);
     uint32_t wait=wait_left(now);
     *o=(struct p2_time_info){.cfg=c.cfg,.revision=c.rev,.last_sync=c.last,
         .rtt=c.rtt,.age=c.age,.online=c.online,.state=c.state,
@@ -229,6 +236,15 @@ void p2_clock_finish(const struct p2_query *q,uint32_t now,int result,
         if (result==CT_OK) {
             c.failures=0;
             c.wait_ms=P2_CLOCK_HOUR;
+            /* Catch a discontinuity even when a decoder was busy through
+             * two replies, an expired lease or a jump there and back. */
+            advance(now);
+            int64_t error=((int64_t)seconds-c.utc)*1000+millis-elapsed(now,c.base_ms);
+            if (c.source!=UTC_NETWORK || c.rtt>SYNC_RTT_MAX || rtt>SYNC_RTT_MAX ||
+                c.age>=P2_CLOCK_FRESH/1000u || elapsed(now,c.sample_ms)>=SYNC_LEASE ||
+                error>SYNC_STEP || error< -SYNC_STEP)
+                ++c.epoch;
+            c.sample_ms=now;
             c.last=c.utc=seconds;
             c.base_ms=now-millis;
             c.rtt=rtt;
@@ -256,6 +272,7 @@ int p2_clock_manual(uint32_t now,uint32_t utc)
     c.cfg.gps=c.cfg.automatic=0;
     c.cfg.source=0;
     c.cfg.utc=c.cfg.raw=0;
+    ++c.epoch;
     c.source=UTC_MANUAL;
     c.utc=utc;
     c.base_ms=now;
@@ -264,6 +281,31 @@ int p2_clock_manual(uint32_t now,uint32_t utc)
     reschedule();
     taskEXIT_CRITICAL();
     return 1;
+}
+
+/* Fractional UTC comes from this boot's verified reply. Only the
+ * monotonic tick advances it. The saved RTC correction is display-only.
+ * Hold time is measured since reception, not since the preceding second. */
+void p2_clock_phase(uint32_t now,int demand,struct p2_tick *t)
+{
+    taskENTER_CRITICAL();
+    advance(now);
+    *t=(struct p2_tick){.at=now,.epoch=c.epoch,.utc_ms=-1};
+    if (c.source==UTC_MANUAL) {
+        t->kind=SYNC_MANUAL;
+    } else if (c.source==UTC_NETWORK && c.age<P2_CLOCK_FRESH/1000u) {
+        t->age_ms=elapsed(now,c.sample_ms);
+        t->kind=t->age_ms>=SYNC_LEASE?SYNC_AGED:c.rtt>SYNC_RTT_MAX?SYNC_SLOW:SYNC_NTP;
+        /* Shorten the normal post-success interval only. A refusal,
+         * retry backoff, manual OFF or server rate limit always wins. */
+        if (demand && c.cfg.automatic && !c.pending && !c.limited && !c.denied &&
+            !c.failures && c.after==c.sample_ms && c.wait_ms) {
+            uint32_t goal=c.rtt>SYNC_RTT_MAX?60000u:SYNC_REFRESH;
+            if (c.wait_ms>goal) c.wait_ms=goal;
+        }
+    }
+    if (t->kind) t->utc_ms=(int64_t)c.utc*1000+elapsed(now,c.base_ms);
+    taskEXIT_CRITICAL();
 }
 
 uint32_t p2_clock_net(uint32_t now)
@@ -281,7 +323,7 @@ void p2_clock_select(uint32_t now,uint32_t raw,struct utc_now *o)
     advance(now);
     if (o->src==UTC_GPS) {
         /* Good live GPS always wins. The normal GPS/RTC calibration
-         * takes over. Never pass network time to the GPS or TX clocks. */
+         * takes over. Network time never writes a GPS field or hardware RTC. */
         c.cfg.source=0;
         c.cfg.utc=c.cfg.raw=0;
         /* Keep a recent, corroborated network sample available if the

@@ -10,9 +10,9 @@ import (
 )
 
 type ClockSample struct {
-	Source, State, Page, LastUTC, Summary string
-	GPS, Automatic, Online                bool
-	Last, RTT, Code                       int64
+	Source, State, Page, LastUTC, Summary, Sync string
+	GPS, Automatic, Online                      bool
+	Last, RTT, Code                             int64
 }
 type HomeSample struct {
 	Tuning, Receive          string
@@ -22,6 +22,49 @@ type HomeSample struct {
 var clockLineRE = regexp.MustCompile(`^Fusion time: src=([0-7]) gps=([01]) auto=([01]) net=([01]) state=([0-9]|10) last=([0-9]{1,10}) rtt=([0-9]{1,4}) page=([0-3])$`)
 var homeRE = regexp.MustCompile(`^Fusion home: vfo=([01]) lock=([01]) scale=([0-5]) mem=([0-9]{1,3}) call=([0-4]) fine=([01]) qtr=([01]) scope=([0-3]) speed=([0-2]) mark=([0-2]) ref2=(-?[0-9]{1,2})$`)
 var rxRE = regexp.MustCompile(`^Fusion RX: agc=([0-9]{1,3}) notch=([0-2]) pos=([0-9]{1,4}) width=([0-2]) nbLevel=([0-9]{1,3}) depth=([0-9]{1,2}) blank=([0-9]{1,3}) nr=([01]) level=([0-9]{1,2})$`)
+
+// Read the P2.4 precision health line separately from the wall clock.
+// No raw clock, site, grid, call or station data in the exported summary.
+var syncRE = regexp.MustCompile(`^Fusion sync: clock=([0-5]) age=([0-9]{1,5}) site=([0-4]) origin=([0-2]) ft=([0-3]) qso=([01]) track=([0-2])$`)
+
+func syncHealth(raw string, time *ClockSample) string {
+	x := panelField(raw, "Fusion sync:", syncRE)
+	if x == nil {
+		return ""
+	}
+	k, age, site, origin := count64(x[1]), count64(x[2]), count64(x[3]), count64(x[4])
+	if age > 21600 || (k == 1 && age > 3) || (k == 2 && (age >= 1800 || time.Last == 0 || time.RTT > 400)) ||
+		(k == 3 && (age >= 1800 || time.Last == 0 || time.RTT <= 400)) || (k == 4 && age < 1800) ||
+		((site == 0 || site == 4) != (origin == 0)) || (site == 1 && origin != 1) {
+		return ""
+	}
+	clk := [...]string{"等待校时", "GPS", "NTP", "网络延迟高", "需重新校时", "手动时间仅预览"}[k]
+	if k == 2 {
+		clk += fmt.Sprintf(" 余 %d 分钟", (1800-age+59)/60)
+	}
+	pos := [...]string{"无位置", "实时 GPS", "固定", "自动回退", "台站网格"}[site]
+	if site == 2 || site == 3 {
+		if origin == 2 {
+			pos += " · 手动坐标"
+		} else {
+			pos += " · 已存定位"
+		}
+	}
+	info := "时隙与跟踪时钟 " + clk + " · " + pos
+	if x[5] != "0" {
+		info += " · " + [...]string{"", "FT8", "FT4", "JT65"}[count64(x[5])]
+	}
+	if x[6] == "1" {
+		info += " · 通联中"
+	}
+	if x[7] == "1" {
+		info += " · 等待过境"
+	}
+	if x[7] == "2" {
+		info += " · 下行跟踪中"
+	}
+	return info
+}
 
 func parseClock(raw string) *ClockSample {
 	f := panelField(raw, "Fusion time:", clockLineRE)
@@ -55,6 +98,10 @@ func parseClock(raw string) *ClockSample {
 	}
 	if v.Page != "" {
 		v.Summary += " · " + v.Page
+	}
+	v.Sync = syncHealth(raw, v)
+	if v.Sync != "" {
+		v.Summary += " · " + v.Sync
 	}
 	return v
 }

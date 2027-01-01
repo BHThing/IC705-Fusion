@@ -1,5 +1,6 @@
-/* Main radio clock. Independent of GPS position, the transmit slot clock
- * and Icom's hardware RTC. The settings use existing SD bank padding. */
+/* Main radio clock. p2_sync.h holds the short-lived precision interface.
+ * Independent of GPS position and the hardware RTC. The settings use
+ * existing SD bank padding. */
 #ifndef P2_CLOCK_H
 #define P2_CLOCK_H
 #include <stdint.h>

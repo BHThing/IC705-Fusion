@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise the actual P2.3 touch panel, MAIN and twin PBT encoders.
+"""Exercise the actual P2.4 touch panel, MAIN and twin PBT encoders.
 The filter console reports IF width, shift and persisted per-slot data.
 Run in a checkout with the screen simulator built.
 """

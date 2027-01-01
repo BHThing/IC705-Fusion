@@ -117,7 +117,7 @@ func (s *Storage) readBackup(id string) (*Receipt, disk, error) {
 			}
 		case "provision":
 			if len(r.New) != len(base.Files) || base.Files[rel] == "" || old != "" || (!isApp(rel) && rel != langFile && h != base.Files[rel]) {
-				return nil, disk{}, errors.New("首次制卡清单不符合 P2.3 基线")
+				return nil, disk{}, errors.New("首次制卡清单不符合 P2.4 基线")
 			}
 		case "install":
 			if len(r.New) != len(base.Files) || base.Files[rel] == "" || ((rel == bootFile || rel == mainFile) && (old == "" || h != base.Files[rel])) {
@@ -251,10 +251,10 @@ func (s *Storage) prepare(req PlanRequest, pkg *Package) (*Plan, error) {
 		plan.Effect = "将原文件原样复制到 IC-705 文件夹，保存写入记录。电台尚未更新。"
 	case "install", "provision":
 		if pkg.View.Kind != "fusion" || !pkg.View.Verified || len(plan.target) != len(base.Files) {
-			return nil, errors.New("需要通过校验的 Fusion P2.3 SD 包")
+			return nil, errors.New("需要通过校验的 Fusion P2.4 SD 包")
 		}
 		if req.Action == "install" && card.State != "shackbox" && card.State != "fusion" {
-			return nil, errors.New("仅能更新已经能冷启动 ShackBox 的卡。原厂 1.40 不能直接使用 P2.3 SD 包")
+			return nil, errors.New("仅能更新已经能冷启动 ShackBox 的卡。原厂 1.40 不能直接使用 P2.4 SD 包")
 		}
 		for rel, b := range source {
 			if e = verifyP2(rel, b); e != nil {
@@ -274,7 +274,7 @@ func (s *Storage) prepare(req PlanRequest, pkg *Package) (*Plan, error) {
 	case "stock", "resume":
 		if req.Action == "stock" {
 			if card.State != "fusion" {
-				return nil, errors.New("仅能停用已识别的 Fusion P2.3 启动文件")
+				return nil, errors.New("仅能停用已识别的 Fusion P2.4 启动文件")
 			}
 			plan.prev = Table{bootFile: base.Files[bootFile], offFile: ""}
 			plan.target = Table{bootFile: "", offFile: base.Files[bootFile]}
@@ -301,7 +301,7 @@ func (s *Storage) prepare(req PlanRequest, pkg *Package) (*Plan, error) {
 			plan.prev = Table{offFile: base.Files[bootFile], bootFile: ""}
 			plan.target = Table{offFile: "", bootFile: base.Files[bootFile]}
 			plan.Title = "重新启用 Fusion"
-			plan.Notice = "已按 P2.3 基线核对全部程序和资源。"
+			plan.Notice = "已按 P2.4 基线核对全部程序和资源。"
 			plan.Effect = "仅恢复 BOOT.BIN 文件名。请确保目标电台仍具备 ShackBox 启动环境。"
 		}
 	case "restore":

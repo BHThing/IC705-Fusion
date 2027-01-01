@@ -1901,7 +1901,12 @@ export TEST_SRC_wfm_deemph := dsp/notch.c
 export TEST_SRC_p2_notch := drivers/rx_dsp.c drivers/panel_if.c drivers/passband.c drivers/filpreset.c dsp/notch.c dsp/filt.c
 export TEST_SRC_p2_cw_align := app/p2_cw_align.c app/audio_spec.c
 export TEST_SRC_p2_edges := app/p2_edges.c
-FUSION_CORE := p2_edges p2_cw_align p2_notch p2_clock st4001 sstv_rx sstv_tx propagation_net wx_fetch tx_guard panel_if duplex txfreq charger fpga_choice settings
+# Native receiver loop, modulator, sequencer and guard with a virtual
+# audio cable. The harness deliberately requires the real host codec.
+export TEST_SRC_p2_sync := -ffunction-sections -Wl,--gc-sections app/ft8_view.c drivers/tx_guard.c app/ft8_slot.c app/ft8_bg.c \
+    app/p2_clock.c app/p2_sync.c app/timeset.c app/p2_coord.c app/p2_position.c \
+    tests/host/p2_ft_task.c $(SBX_MODES_HOST_LIB) -lpthread -ldl
+FUSION_CORE := p2_sync p2_edges p2_cw_align p2_notch p2_clock st4001 sstv_rx sstv_tx propagation_net wx_fetch tx_guard panel_if duplex txfreq charger fpga_choice settings
 FUSION_LINK := $(SBX_MODES_HOST_LIB) -lm -ldl -lpthread
 FUSION_CC := $(HOSTCC) -O2 -Wall -Wextra -Werror -Iapp -Iinclude
 

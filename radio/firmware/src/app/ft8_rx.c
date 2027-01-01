@@ -6,6 +6,7 @@
 #include "ft8_rx.h"
 #include "ft8_tx.h"
 #include "gps.h"
+#include "p2_sync.h"
 #include "log.h"
 #include "shackbox_audio.h"
 #include "shackbox_ft4.h"
@@ -262,6 +263,8 @@ static void ft8_task(void *arg)
 {
     uint32_t first = 0, r = 0, end = 0, slot_t = 0;
     int on = 0, listening = 0, ours = 0, held = 0, run_mode = FT8_M_FT8;
+    struct p2_tick anchor={0},current;
+    int clock_mode=-1;
 
     (void)arg;
     portTASK_USES_FLOATING_POINT();     /* the decoder is built hard-float (VFP, NEON) */
@@ -309,8 +312,18 @@ static void ft8_task(void *arg)
             taskEXIT_CRITICAL();
             set_state(FT8_RX_WAITING);
         }
+        /* Page and background FT8/4 opt in. Scout always follows the
+         * raw GPS clock. A discontinuity drops the partial slot. */
+        int source_mode=for_scout?FT8_MODES:mode;
+        int timed=!for_scout && mode!=FT8_M_JT65;
+        if (clock_mode!=source_mode) {
+            listening=0;
+            clock_mode=source_mode;
+        }
+        int32_t utc=p2_ft_time(source_mode,&current);
+        if (listening && timed && !p2_continuous(&anchor,&current))
+            listening=0;
         if (!listening) {               /* waiting for a slot to start */
-            int32_t utc = ft8_rx_utc_ms();
             int late = ft8_slot_late_in(utc, slot_ms());
 
             set_state(utc < 0 ? FT8_RX_NO_TIME : FT8_RX_WAITING);
@@ -319,11 +332,16 @@ static void ft8_task(void *arg)
             first = r = ft8_slot_first(ring_w, late, RATE);
             slot_t = (uint32_t)(utc - late);
             listening = 1;
+            anchor=current;
             slot_begin(first, slot_t, &ours, &end);
         }
         {
             uint32_t w = ring_w, to;
 
+            /* A fast decode may finish before the next audio sample
+             * is due. It is not a ring overrun. */
+            if (!ours && (int32_t)(w-r)<0)
+                continue;
             if (w - r > RING_N - RATE) {     /* the audio overran: this slot is gone */
                 uint32_t slot_s = slot_t / 1000u;
 
@@ -334,7 +352,7 @@ static void ft8_task(void *arg)
                 continue;
             }
             if (ours) {                 /* ours: past it, unheard; its end by the clock (ft8_slot.h) */
-                int32_t utc = ft8_rx_utc_ms(), over = ft8_slot_over(utc, slot_t, slot_ms());
+                int32_t over = ft8_slot_over(utc, slot_t, slot_ms());
 
                 if (utc < 0 ? (int32_t)(w - (first + slot_n())) < 0 : over < 0) {
                     r = w;              /* nothing fed, nothing behind: JT65's minute outlasts the ring */
@@ -346,6 +364,7 @@ static void ft8_task(void *arg)
                 }
                 first = r = utc < 0 ? first + slot_n() : ft8_slot_first(ring_w, over, RATE);
                 slot_t = ft8_slot_next(slot_t, slot_ms());
+                anchor=current;
                 slot_begin(first, slot_t, &ours, &end);
                 continue;
             }
@@ -375,6 +394,13 @@ static void ft8_task(void *arg)
             took = now_ms() - t0;
             if (mode != FT8_M_JT65)     /* JT65 has one way only */
                 ft8_pace_took(&pace, fast, took);
+            /* A decode can span a resync, a loss of GPS or the end of
+             * holdover. Never answer data belonging to the old slot. */
+            if (timed && (p2_ft_time(source_mode,&current)<0 ||
+                          !p2_continuous(&anchor,&current))) {
+                listening=0;
+                continue;
+            }
             publish(n, slot_s);
             taskENTER_CRITICAL();
             st.last_n = n;
@@ -391,6 +417,23 @@ static void ft8_task(void *arg)
                 ft8_tx_heard_done(slot_s);
             first = r = first + slot_n();
             slot_t = ft8_slot_next(slot_t, slot_ms());
+            if (timed) {
+                /* Correct accumulated sample/tick drift at slot boundaries.
+                 * Do not change the rate or duplicate a slot on a small
+                 * NTP correction. Keep the 16 kHz audio as the fine clock. */
+                int32_t into=(int32_t)(current.utc_ms%86400000)-(int32_t)slot_t;
+                if (into< -43200000) into+=86400000;
+                if (into>43200000) into-=86400000;
+                uint32_t w=ring_w;
+                int32_t err=(int32_t)(w-first)/(RATE/1000)-into;
+                if (into< -3000 || into>=(int32_t)(RING_N*1000u/RATE)-1000) {
+                    listening=0;
+                    continue;
+                }
+                if (err>80 || err< -80)
+                    first=r=w-(uint32_t)(into*(RATE/1000));
+                anchor=current;
+            }
             if (!want_now(&run_mode) || run_mode != mode)
                 continue;               /* the round's start lets it go */
             slot_begin(first, slot_t, &ours, &end);

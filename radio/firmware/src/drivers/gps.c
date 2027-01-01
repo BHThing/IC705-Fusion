@@ -238,13 +238,17 @@ static void rmc(char **f, int n)
     if (n < 10)
         return;
     if (strlen(f[1]) >= 6 && strlen(f[9]) == 6) {
+        /* Pair the new date, time and millisecond anchor atomically.
+         * A slot reader must not see tomorrow with yesterday's tick. */
+        taskENTER_CRITICAL();
         gps.hh = two(f[1]), gps.mm = two(f[1] + 2), gps.ss = two(f[1] + 4);
         gps.day = two(f[9]), gps.month = two(f[9] + 2), gps.year = 2000 + two(f[9] + 4);
         /* until a satellite has told it the time, it counts from
          * 2080-01-06 00:00 [radio, 2026-12-12]; the time is good before
          * a position fix */
         gps.time_ok = gps.year < 2080;
-        gps.rmc_ms = now_ms();
+        gps.rmc_ms = stamp;
+        taskEXIT_CRITICAL();
     }
     /* speed over ground in knots (1 kn = 1852 m / 3600 s = 0.05144 cm/s a
      * thousandth of a knot: x 1286 / 25000), course over ground in degrees

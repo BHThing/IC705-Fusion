@@ -10,6 +10,9 @@
 #include "ft8_ui.h"
 #include "ft8_view.h"
 #include "gps.h"
+#include "p2_sync.h"
+#include "p2_coord.h"
+#include "p2_clock_ui.h"
 #include "maiden.h"
 #include "menu_ui.h"
 #include "morse_play.h"
@@ -79,7 +82,8 @@ static struct {
     lv_obj_t *root, *row[ROWS], *time[ROWS], *snr[ROWS], *call[ROWS], *msg[ROWS], *km[ROWS];
     lv_obj_t *status, *tx_status, *freq, *mode, *wf, *mark, *scale[4], *bar, *scale_tap;
     lv_obj_t *tabs[FT8_MODES], *under[FT8_MODES], *period;
-    lv_obj_t *header, *hz[ROWS], *waiting;
+    lv_obj_t *header, *hz[ROWS], *waiting, *site;
+    char site_shown[32],sync_shown[8],grid[7];
     lv_obj_t *over, *rx, *lab[LABELS];  /* over the waterfall: the brackets, the calls */
     lv_obj_t *sb_par, *sb_par_t, *sb_track, *sb_fill, *sb_info, *sb_sync;   /* the slot bar */
     int top;
@@ -280,15 +284,38 @@ static int pick_row(intptr_t r, struct stn_open *o)
 
 static void layout(void);
 
-/* our locator for the distances: the GPS's (6 characters) with a fix,
- * else SET > My Station's (@s: 4); "" none */
-static void my_grid(const struct settings *s, char *g)
+/* The same source and four on-air characters that CQ / Reply use.
+ * The final two characters improve the local distance calculation. */
+static int show_site(void)
 {
-    gps_grid(g);
-    if (g[0])
+    char g[7]={0},saved[6],s[32];
+    SETTINGS_FIELD(ft8_grid,&saved);
+    int src=p2_ft_grid(ft8_rx_mode(),saved,g);
+    const char *label=src==SITE_GPS?"GPS":src==SITE_FIXED?P2("固定","Fixed"):
+        src==SITE_SAVED?P2("已存","Saved"):P2("网格","Grid");
+    char four[5]={0};
+    memcpy(four,g,4);
+    if (ft8_contact_grid(four)) label=P2("通联","QSO");
+    lv_snprintf(s,sizeof s,"%s %s",label,four[0]?four:"----");
+    if (strcmp(s,f.site_shown)) {
+        strcpy(f.site_shown,s);
+        lv_label_set_text(f.site,s);
+        lv_obj_set_style_text_color(f.site,ui_c(!four[0]?F_WARM:F_MINT),0);
+    }
+    if (!strcmp(g,f.grid)) return 0;
+    strcpy(f.grid,g);
+    return 1;
+}
+
+static void on_time(lv_event_t *e)
+{
+    (void)e;
+    char grid[5];
+    if (ft8_contact_grid(grid) || ft8_tx_on_air()) {
+        menu_ui_note(P2("请先停止通联","Stop the contact first"));
         return;
-    memcpy(g, s->ft8_grid, sizeof s->ft8_grid);
-    g[sizeof s->ft8_grid - 1] = 0;
+    }
+    p2_time_open();
 }
 
 /* worked before: the one whole-radio logbook's read side (qso_log.h): ask
@@ -491,7 +518,7 @@ static void labels(uint32_t picked, const char *me)
 /* the calls gone once their slot is old (decoding stopped) */
 static void labels_age(void)
 {
-    int32_t utc = ft8_rx_utc_ms();
+    int32_t utc = p2_ft_time(ft8_rx_mode(),0);
 
     if (f.lab_slot == 0xFFFFFFFFu)
         return;
@@ -623,7 +650,8 @@ void ft8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     field(f.header,4,65,F_SUB,LV_TEXT_ALIGN_LEFT,"UTC");
     field(f.header,72,29,F_SUB,LV_TEXT_ALIGN_RIGHT,"dB");
     field(f.header,104,39,F_SUB,LV_TEXT_ALIGN_RIGHT,"Hz");
-    field(f.header,172,160,F_SUB,LV_TEXT_ALIGN_LEFT,P2("解码消息","Message"));
+    field(f.header,155,77,F_SUB,LV_TEXT_ALIGN_LEFT,P2("解码消息","Message"));
+    f.site=field(f.header,237,109,F_MINT,LV_TEXT_ALIGN_RIGHT,"");
     field(f.header,349,50,F_SUB,LV_TEXT_ALIGN_RIGHT,"km");
     f.waiting=ui_text(root,p2_font(16),F_SUB,P2("等待解码","Waiting for decodes"));
     lv_obj_align(f.waiting,LV_ALIGN_TOP_MID,-36,0);
@@ -709,17 +737,20 @@ void ft8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_obj_set_style_radius(f.sb_fill, 2, 0);
     f.sb_info = ui_text(root, &ui_font_semi_12, UI_DIM, "");
     lv_obj_set_x(f.sb_info, SB_INFO_X);
-    f.sb_sync = ui_text(root, &ui_font_semi_12, UI_GREEN, tr(STR_FT8_GPS));   /* the slots timed by the GPS */
+    f.sb_sync = ui_text(root, &ui_font_semi_12, UI_GREEN, "");
     lv_obj_set_x(f.sb_sync, SB_SYNC_X);
     f.tx_status = ui_text(root, &ui_font_semi_12, UI_AMBER, "");
     lv_obj_align(f.tx_status, LV_ALIGN_TOP_RIGHT, -(LV_HOR_RES - w), top + strip + ROWS_WF * rh + 2);
+    lv_obj_set_width(f.tx_status,189);
+    lv_label_set_long_mode(f.tx_status,LV_LABEL_LONG_DOT);
+    lv_obj_set_style_text_align(f.tx_status,LV_TEXT_ALIGN_RIGHT,0);
     f.top = top;
     layout();
     key(47, 33, on_cq, tr(STR_FT8_CQ), F_TXT);
     key(83, 33, on_reply, tr(STR_FT8_REPLY), F_TXT);
     key(119, 33, on_stop, tr(STR_FT8_STOP), F_RED);
     key(155, 33, on_tune, tr(STR_FT8_TUNE), F_TXT);
-    f.period=p2_label(p2_box(root,KEYS_X,191,65,33,F_TILE,7),"",14,F_ACC,0,0);
+    f.period=p2_label(key(191,33,on_time,0,0),"",14,F_ACC,0,0);
     p2_icon(key(228,39,on_return,0,0),&p2_ic_back,0,0,F_TXT);
     ft8_rx_on(1);
 }
@@ -733,7 +764,7 @@ static void set_if(lv_obj_t *o, char *shown, const char *t)
 }
 
 /* why nothing can be decoded into @t, 1; or 0: the slot bar */
-static int problem_text(char *t, int size, int32_t utc, int rx_state)
+static int problem_text(char *t, int size, int32_t utc, int rx_state,int clock_kind)
 {
     if (radio.mode != RADIO_USB && radio.mode != RADIO_LSB)
         lv_snprintf(t, size, tr(STR_FT8_IS_USB_PRESS_TUNE), mode_name(ft8_rx_mode()));
@@ -741,8 +772,11 @@ static int problem_text(char *t, int size, int32_t utc, int rx_state)
         lv_snprintf(t, size, tr(STR_FT8_THE_SQUELCH_IS_CLOSED));
     else if (rx_state == FT8_RX_BUSY)
         lv_snprintf(t, size, tr(STR_FT8_WSPR_IS_RUNNING_CLOSE));
-    else if (utc < 0)
-        lv_snprintf(t, size, tr(STR_FT8_NO_UTC_TIME_THE));
+    else if (utc<0)
+        lv_snprintf(t,size,"%s",ft8_rx_mode()==FT8_M_JT65?P2("JT65 需 GPS 时间","JT65 needs GPS time"):
+                    clock_kind==SYNC_SLOW?P2("NTP 延迟高，请重新校时","NTP slow. Sync again"):
+                    clock_kind==SYNC_AGED?P2("NTP 已过期，请重新校时","NTP expired. Sync again"):
+                    tr(STR_FT8_NO_UTC_TIME_THE));
     else
         return 0;
     return 1;
@@ -762,12 +796,14 @@ static void slot_bar(void)
     const uint32_t colour[] = { UI_FAINT, UI_GREEN, SB_DECODE, UI_RED };   /* FT8_BAR_* */
     struct ft8_rx_status s;
     struct ft8_bar b;
-    int32_t utc = ft8_rx_utc_ms();
+    struct p2_tick tick;
+    int32_t utc=p2_ft_time(ft8_rx_mode(),&tick);
     char t[64];
     int problem;
 
     ft8_rx_status(&s);
-    problem = problem_text(t, sizeof t, utc, s.state);
+    problem = problem_text(t, sizeof t, utc, s.state,tick.kind);
+    set_if(f.sb_sync,f.sync_shown,tick.kind==SYNC_NTP?"NTP":"GPS");
     if (problem != f.problem_shown) {
         f.problem_shown = problem;
         show(f.status, problem);
@@ -910,7 +946,7 @@ void ft8_ui_update(void)
             sel_row = r;
     if (f.sel && sel_row < 0 && seq - f.sel >= (uint32_t)rows())
         f.sel = 0;                      /* gone off the bottom */
-    if (seq == f.seq_shown && sel_row == f.sel_shown && needed_gen() == f.marks_shown && !needed_who_due())
+    if (!show_site() && seq == f.seq_shown && sel_row == f.sel_shown && needed_gen() == f.marks_shown && !needed_who_due())
         return;
     f.marks_shown = needed_gen();
     f.seq_shown = seq;
@@ -918,7 +954,7 @@ void ft8_ui_update(void)
     settings_get(&set);
     memcpy(me, set.ft8_call, sizeof set.ft8_call);
     me[sizeof set.ft8_call - 1] = 0;
-    my_grid(&set, grid);
+    strcpy(grid,f.grid);
     for (int r = 0; r < rows(); r++) {    /* the newest first */
         struct ft8_line l, next;
         uint32_t s = row_seq(r);

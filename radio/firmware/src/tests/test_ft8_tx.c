@@ -22,6 +22,7 @@
 #include "tx_guard.h"
 #include "modes.h"
 #include "ft8_slot.h"
+#include "p2_sync.h"
 
 struct radio_state radio;
 struct radio_tx_state radio_tx;
@@ -53,11 +54,26 @@ int radio_tx_audio_feed(const int16_t *s, int n) { (void)s; (void)n; return -1; 
 int play_ahead_ms(void) { return 0; }
 
 static int32_t utc = -1;
-static int page_ft4;
+static int page_ft4,page_jt65;
+#ifndef P2_REAL_SYNC
 int32_t ft8_rx_utc_ms(void) { return utc; }
+/* Legacy tests drive simulated elapsed UTC directly. The integration
+ * fixture runs this same TX implementation with production GPS and NTP. */
+int32_t p2_ft_time(int m,struct p2_tick *stamp)
+{
+    (void)m;
+    *stamp=(struct p2_tick){.kind=utc<0?SYNC_NONE:SYNC_GPS,.at=(uint32_t)utc,.utc_ms=utc};
+    return utc;
+}
+int p2_ft_grid(int m,const char *saved,char grid[7])
+{
+    (void)m;
+    memcpy(grid,saved,5);
+    return 1;
+}
 int ft8_rx_ft4(void) { return page_ft4; }
-static int page_jt65;
 int ft8_rx_mode(void) { return page_jt65 ? FT8_M_JT65 : page_ft4 ? FT8_M_FT4 : FT8_M_FT8; }
+#endif
 void gps_grid(char *out) { out[0] = 0; }
 static struct settings set;
 void settings_get(struct settings *s) { *s = set; }

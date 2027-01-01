@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Build a self-contained, bilingual radio screen viewer. Use the actual PNG
-captures of the P2.3 host and ARM suites, with no network calls."""
+captures of the P2.4 host and ARM suites, with no network calls."""
 import argparse
 import base64
 import json
@@ -11,7 +11,7 @@ from PIL import Image
 
 GROUPS = [
     ('网络校时','点首页顶部时钟，或从 MENU → SET → 时间设置进入。这里用 ARM 回放和本地授时测试包演示，日期和往返时间是测试值。',[
-        ('%time-ntp','自动获取网络时间','首次使用默认打开 NTP 自动。成功连网后查询，成功后约每小时更新。查看上次校时的 UTC 时间与往返毫秒数。'),
+        ('%time-ntp','自动获取网络时间','首次使用默认打开 NTP 自动。成功连网后查询，通常每小时更新，FT8、FT4 或卫星使用网络时间时约每 15 分钟更新。查看上次校时的 UTC 时间与往返毫秒数。'),
         ('%time-wlan','先连 WLAN','点右上角 Wi-Fi 或联网，扫描并连接可信的无线网络。未连接时等待，不会自行选择陌生热点。'),
         ('%time-server','选择服务器','默认为 ntp.nict.jp，也可指定可信的域名或局域网 IPv4 地址。使用 UDP 123，无需填写协议、路径和端口。'),
         ('%time-zone','设置本地时差','设置 UTC 偏移，步进 5 分钟。图中为测试值。北京时间选 UTC+08:00，日本时间选 UTC+09:00。'),
@@ -20,7 +20,7 @@ GROUPS = [
         ('%time-offline','没有可用网络','离线时不会刷新成功时间。点立即校时可单次查询，先确认已连接 WLAN。'),
         ('%time-retry','查询失败后再试','自动模式遇到一般网络错误时，依次等 1、5、15、60 分钟重试。连续超时请确认路由器和网络允许 UDP 123。'),
         ('%time-deny','服务器拒绝请求','不再自动重试该服务器。核对地址，改用可信的其他时间源。'),
-        ('!sat-ntp','用 NTP 预览过境','有有效星历和位置时，近期网络时间或手动时间可用于预览。实际跟踪与定时发射仍保留 GPS 时间要求。'),
+        ('!sat-ntp','网络校时后跟踪','有有效星历、下行频率表和精确位置时，近期合格网络时间可用于接收跟踪。手动时间只供预览。'),
     ]),
     ('主页与仪表','按当前工作方式区分短按、长按和旋转。首页与日版说明书的逐项对应及尚未恢复的部分见操作对照表。',[
         ('%home-jp','日版测试场景','画面来自软件测试。频率和模式请以自己实机为准。点击 MHz 位选波段、kHz 位切换 TS，长按 Hz 位切换精调。'),
@@ -139,7 +139,7 @@ GROUPS = [
         ('restored-app-grid','应用安装状态刷新','卡片资源读取完成，应用状态更新为已安装。'),
     ]),
     ('常用操作','仅供查看操作路径，点击本页面不会控制电台。',[
-        ('@boot','启动选择','断开外接电源和 USB，装好已验证的卡，仅用电池轻按 POWER。选择 Fusion P2.3。'),
+        ('@boot','启动选择','断开外接电源和 USB，装好已验证的卡，仅用电池轻按 POWER。选择 Fusion P2.4。'),
         ('@stock','切换原厂','断开 USB 和 DC。启动选择页点原厂并确认关机，再用电池按住 POWER 至少 0.5 秒后松开。'),
         ('@home','接收主页','首次验证保持发射关闭。频率、呼号及状态均来自测试环境。'),
         ('@meters','多项仪表','MENU 第 1 页 → 仪表。主频率保留，显示多个仪表。'),
@@ -156,7 +156,7 @@ GROUPS = [
 PAGE = """<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
-<title>IC-705 · Fusion P2.3 界面与操作</title><style>
+<title>IC-705 · Fusion P2.4 界面与操作</title><style>
 *{box-sizing:border-box}body{margin:0;color:#e3edf8;background:#08121e;font:16px/1.6 system-ui,"Microsoft YaHei",sans-serif}main{max-width:1180px;padding:34px 32px 36px;margin:auto}header,.row,.foot,nav,.choice{display:flex;align-items:center;gap:12px}header,.row,.foot{justify-content:space-between}
 b,button,h1,h2{font-weight:600}b{color:#5ce8f9;letter-spacing:1.6px;font-size:14px}h1{font-size:clamp(23px,3vw,34px);line-height:1.35;letter-spacing:.02em;margin:8px 0}p{margin:6px 0}button{cursor:pointer;font:inherit;color:#aec6dc;background:#142639;border:1px solid transparent;border-radius:10px;padding:9px 16px}button:hover{color:#ecf6ff;background:#1f364e}button:focus-visible{outline:2px solid #73d6ff;outline-offset:3px}button[aria-pressed=true]{color:#041623;background:#62e1f4}button:disabled{opacity:.42;cursor:default}
 .small,.foot{font-size:14px;color:#99b2ca}.choice{gap:4px;padding:4px;border:1px solid #25394c;border-radius:14px}.choice button{padding:5px 13px;font-size:14px}
@@ -176,7 +176,7 @@ summary{cursor:pointer;color:#79e3f3}summary:focus-visible{outline:2px solid #73
 #dialkeys .small{margin:4px 0}#dialkeys output{letter-spacing:.01em}
 @media(max-width:540px){#calc{grid-template-columns:1fr}#calc output{font-size:21px}details{padding:10px 12px}main{padding-top:18px}nav{gap:6px}nav button{padding:7px 10px}}
 </style></head>
-<body><main><header><div><b>IC-705　/　FUSION P2.3</b><h1>电台界面与操作</h1><p class="small">480 × 272 模拟器与 ARM 回放　·　离线浏览</p></div><div class="choice" aria-label="屏幕语言"><button id="zh">中文</button><button id="en">English</button></div></header>
+<body><main><header><div><b>IC-705　/　FUSION P2.4</b><h1>电台界面与操作</h1><p class="small">480 × 272 模拟器与 ARM 回放　·　离线浏览</p></div><div class="choice" aria-label="屏幕语言"><button id="zh">中文</button><button id="en">English</button></div></header>
 <nav aria-label="功能"></nav><p id="tip"></p><div class="grid"><section><figure><img id="shot" width="480" height="272" alt=""></figure>
 <article aria-live="polite"><div class="row"><span id="count"></span><div class="choice"><button id="prev" aria-label="前一页">←</button><button id="next" aria-label="下一页">→</button></div></div><h2 id="name"></h2><p id="detail"></p></article>
 <details id="practice"><summary>用鼠标滚轮试调频差</summary>

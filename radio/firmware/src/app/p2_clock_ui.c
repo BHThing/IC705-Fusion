@@ -3,6 +3,7 @@
 #include "p2.h"
 #include "p2_clock_ui.h"
 #include "p2_clock.h"
+#include "p2_sync.h"
 #include "FreeRTOS.h"
 #include "task.h"
 #include "lib.h"
@@ -119,8 +120,25 @@ void p2_time_tick(void)
     lv_snprintf(t,sizeof t,"%s   %s",P2("服务器","Server"),a);
     sync_text(tm.host,t);
     if (tm.note && now-tm.override_at>=2600u) tm.note=0;
-    sync_text(tm.status,tm.note?tm.note:net_text(net.state));
-    lv_obj_set_style_text_color(tm.status,ui_c(net.state==CT_OK && !tm.note?F_MINT:
+    struct p2_tick tick;
+    p2_radio_read(0,&tick);
+    const char *msg=tm.note?tm.note:net_text(net.state);
+    int weak=tick.kind==SYNC_AGED || tick.kind==SYNC_SLOW;
+    int clear=net.state==CT_OK || net.state==CT_WAIT || net.state==CT_OFF;
+    if (!tm.note && clear && tick.kind==SYNC_NTP) {
+        lv_snprintf(t,sizeof t,P2("%s  ·  FT8 / FT4 / 卫星时钟就绪  %u 分钟",
+                                    "%s  ·  FT8 / FT4 / SAT clock  %u min"),
+                    net.online?"NTP":P2("离线保持","Offline"),
+                    (unsigned)((SYNC_LEASE-tick.age_ms+59999u)/60000u));
+        msg=t;
+    } else if (!tm.note && clear && weak) {
+        msg=tick.kind==SYNC_AGED?
+            P2("网络时间已过期，请重新校时后再通联","NTP expired. Sync before FT8 / FT4 or tracking."):
+            P2("网络延迟高，仅用于显示，请重新校时","High delay. Display only. Sync again.");
+    }
+    sync_text(tm.status,msg);
+    lv_obj_set_style_text_color(tm.status,ui_c(!tm.note && weak?F_WARM:
+            !tm.note && clear && (tick.kind==SYNC_NTP || net.state==CT_OK)?F_MINT:
             net.state>=CT_DNS && net.state<=CT_DENY?F_WARM:F_TXT),0);
     if (net.online && net.cfg.automatic && net.next_s &&
         net.state>=CT_DNS && net.state<=CT_LIMIT)
@@ -135,7 +153,7 @@ void p2_time_tick(void)
     else if (!net.cfg.automatic && !net.cfg.gps)
         lv_snprintf(t,sizeof t,"%s",P2("GPS 和 NTP 自动校时均已关闭","GPS and automatic NTP sync are off"));
     else if (!net.cfg.gps)
-        lv_snprintf(t,sizeof t,"%s",P2("联网后自动校时，成功后每小时更新","Sync on connection, then every hour"));
+        lv_snprintf(t,sizeof t,"%s",P2("联网自动校时，通联时加快更新","Sync online, more often during FT and SAT"));
     else if (!net.cfg.automatic)
         lv_snprintf(t,sizeof t,"%s",P2("使用 GPS 校时，联网后可单次查询","GPS sync on. Manual NTP available online."));
     else lv_snprintf(t,sizeof t,"%s",P2("GPS 有效时优先，联网后可自动校时","Live GPS takes priority over network time"));
