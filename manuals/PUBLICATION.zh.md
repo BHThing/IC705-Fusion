@@ -3,7 +3,7 @@
 ## 获取对应的文件
 
 - [主分支](https://github.com/BHThing/IC705-Fusion) 保存源代码和当前说明。`p2.6` 标签用于重现此次发布。
-- [downloads 分支](https://github.com/BHThing/IC705-Fusion/tree/downloads) 分开存放 `P2.6/` 和 `history/`。GitHub Releases 的下载表直接指向此分支。GitHub 生成的 Source code ZIP 是源文件，不能直接写卡。
+- [downloads 分支](https://github.com/BHThing/IC705-Fusion/tree/downloads) 分开存放 `P2.6/` 和 `history/`。[P2.6 发布页](https://github.com/BHThing/IC705-Fusion/releases/tag/p2.6) 的 Windows 完整包和 SD 包直接从 Assets 下载。此分支提供两份原包的备用下载，以及其他工具、源码包与校验清单。GitHub 生成的 Source code ZIP 是源文件，不能直接写卡。
 - [在线转换与预览](https://bhthing.github.io/IC705-Fusion/) 来自 `gh-pages` 分支。网页源码和所有离线资源对应主分支的 `docs/`。
 - [旧版配套表](HISTORY.zh.md) 的每一行均列出相应的程序和源码标签。`history-p1-p2.5` 归档页底部的 Source code 只代表 P2.5，单个旧版请按表中标签获取。
 

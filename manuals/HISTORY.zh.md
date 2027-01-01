@@ -2,11 +2,11 @@
 
 **当前配套为 P2.6 + Station Desk 1.2.7。** 旧包仅供定位回归问题。不要用旧版软件写入新卡，也不要把历史补件工具用于新固件。所有 SD 版本均需已经可用的兼容启动环境。序号反映原始开发顺序，Git 提交日期为集中归档时间。
 
-[当前发布](https://github.com/BHThing/IC705-Fusion/tree/downloads/P2.6) · [历史文件](https://github.com/BHThing/IC705-Fusion/tree/downloads/history) · [机器可读指纹](../tools/releases.json)
+[当前发布](https://github.com/BHThing/IC705-Fusion/releases/tag/p2.6) · [备用下载](https://github.com/BHThing/IC705-Fusion/tree/downloads/P2.6) · [历史文件](https://github.com/BHThing/IC705-Fusion/tree/downloads/history) · [机器可读指纹](../tools/releases.json)
 
 | 电台 SD | Windows x64 | 源码 | 主要变化 |
 | --- | --- | --- | --- |
-| [P2.6](https://raw.githubusercontent.com/BHThing/IC705-Fusion/refs/heads/downloads/P2.6/IC705-Fusion-P2.6-SD.zip) | [1.2.7](https://raw.githubusercontent.com/BHThing/IC705-Fusion/refs/heads/downloads/P2.6/IC705-Station-Desk-Win64-v1.2.7.zip) | [Git 标签](https://github.com/BHThing/IC705-Fusion/tree/p2.6) | 来信弹窗与未读箭头、协议 ACK、自动重试、发件箱、可选双向 iGate。 |
+| [P2.6](https://github.com/BHThing/IC705-Fusion/releases/download/p2.6/IC705-Fusion-P2.6-SD.zip) | [1.2.7](https://github.com/BHThing/IC705-Fusion/releases/download/p2.6/IC705-Station-Desk-Win64-v1.2.7.zip) | [Git 标签](https://github.com/BHThing/IC705-Fusion/tree/p2.6) | 来信弹窗与未读箭头、协议 ACK、自动重试、发件箱、可选双向 iGate。 |
 | [P2.5](https://raw.githubusercontent.com/BHThing/IC705-Fusion/refs/heads/downloads/history/IC705-Fusion-P2.5-SD.zip) | [1.2.6](https://raw.githubusercontent.com/BHThing/IC705-Fusion/refs/heads/downloads/history/IC705-Station-Desk-Win64-v1.2.6.zip) | [Git 标签](https://github.com/BHThing/IC705-Fusion/tree/p2.5) | FM QUICK、APRS 记录与地图、接收型 iGate、离线底图工具。 |
 | [P2.4](https://raw.githubusercontent.com/BHThing/IC705-Fusion/refs/heads/downloads/history/IC705-Fusion-P2.4-SD.zip) | [1.2.5](https://raw.githubusercontent.com/BHThing/IC705-Fusion/refs/heads/downloads/history/IC705-Station-Desk-Win64-v1.2.5.zip) | [Git 标签](https://github.com/BHThing/IC705-Fusion/tree/p2.4) | 继续使用 P2.4 SD 包，电脑工具增加数字模式缺件检测与补齐。另附旧版交互原型。 |
 | [P2.4](https://raw.githubusercontent.com/BHThing/IC705-Fusion/refs/heads/downloads/history/IC705-Fusion-P2.4-SD.zip) | [1.2.4](https://raw.githubusercontent.com/BHThing/IC705-Fusion/refs/heads/downloads/history/IC705-Station-Desk-Win64-v1.2.4.zip) | [Git 标签](https://github.com/BHThing/IC705-Fusion/tree/p2.4-desk-1.2.4) | 室内时基、固定坐标回退、FT8/FT4 与卫星下行自动跟踪。 |

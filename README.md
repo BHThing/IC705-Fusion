@@ -19,8 +19,8 @@ IC-705 Fusion 是基于 ShackBox 和 Open705 开发的非官方中英双语 SD �
 
 | 你想做什么 | 该下载哪个文件 |
 | --- | --- |
-| 在 Windows 10 / 11 x64 上安装和测试 | [Station Desk 1.2.7 完整包 · 29.9 MiB](https://raw.githubusercontent.com/BHThing/IC705-Fusion/refs/heads/downloads/P2.6/IC705-Station-Desk-Win64-v1.2.7.zip)，已含 P2.6 SD 包。解压即用，EXE 未签名 |
-| 手动制作备用卡 | [P2.6 SD 包 · 19.6 MiB](https://raw.githubusercontent.com/BHThing/IC705-Fusion/refs/heads/downloads/P2.6/IC705-Fusion-P2.6-SD.zip)，只需复制解压后的 `IC-705` 目录 |
+| 在 Windows 10 / 11 x64 上安装和测试 | [Station Desk 1.2.7 完整包 · 29.9 MiB](https://github.com/BHThing/IC705-Fusion/releases/download/p2.6/IC705-Station-Desk-Win64-v1.2.7.zip)，已含 P2.6 SD 包。解压即用，EXE 未签名 |
+| 手动制作备用卡 | [P2.6 SD 包 · 19.6 MiB](https://github.com/BHThing/IC705-Fusion/releases/download/p2.6/IC705-Fusion-P2.6-SD.zip)，只需复制解压后的 `IC-705` 目录 |
 | 离线转换、制图与可操作预览 | [完整离线网站 ZIP](https://raw.githubusercontent.com/BHThing/IC705-Fusion/refs/heads/downloads/P2.6/IC705-Fusion-P2.6-Web.zip)，解压后打开 `index.html`。也可下载 [独立转换器](https://raw.githubusercontent.com/BHThing/IC705-Fusion/refs/heads/downloads/P2.6/IC705-Fusion-P2.6-Converter.html) |
 | 查阅源码和编译步骤 | [固件源码包](https://raw.githubusercontent.com/BHThing/IC705-Fusion/refs/heads/downloads/P2.6/IC705-Fusion-P2.6-Source.zip) · [Windows 源码包](https://raw.githubusercontent.com/BHThing/IC705-Fusion/refs/heads/downloads/P2.6/IC705-Station-Desk-Source-v1.2.7.zip) · [网站源码](docs/) |
 | 校验下载内容 | [SHA256SUMS.txt](https://raw.githubusercontent.com/BHThing/IC705-Fusion/refs/heads/downloads/P2.6/SHA256SUMS.txt) · [浏览发行目录](https://github.com/BHThing/IC705-Fusion/tree/downloads/P2.6) |
