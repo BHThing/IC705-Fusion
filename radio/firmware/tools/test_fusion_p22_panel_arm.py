@@ -30,7 +30,7 @@ class Panel(Screen):
         self.usb=0
         self.fix=1
         self.dc=False
-        self.intercept("power_dc_present",lambda c:int(self.dc))
+        self.dc_stub=self.intercept("power_dc_present",lambda c:int(self.dc))
         self.intercept("settings_ready",lambda c:1)
         self.intercept("usb_state",lambda c:self.usb)
         self.intercept("gps_wanted",lambda c:self.fix)
@@ -74,6 +74,7 @@ class Panel(Screen):
         if through is not None:
             # Nothing may touch registers or the stack in
             # between the POWER decision and the actual shutdown code.
+            cpu.hook_del(self.dc_stub)
             shutdown(through,resume=im)
             return
         assert "p2_charge_armed" not in im.addr
@@ -172,7 +173,11 @@ def main():
     ordinary.power("ordinary",through="normal")
     failed=Panel(args,0)
     failed.power("ordinary",through="i2c-failure")
-    print("PASS. ARM GPS and DC screens, POWER to WFI with and without charger ACK.")
+    for case in ("connected","connected-i2c-failure"):
+        panel=Panel(args,0)
+        panel.battery(7510,13800)
+        panel.power("ordinary",through=case)
+    print("PASS. ARM GPS and DC screens, POWER to WFI/reset with and without charger ACK.")
 
 if __name__=='__main__':
     main()

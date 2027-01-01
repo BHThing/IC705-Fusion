@@ -69,6 +69,7 @@
 #include "rxopt.h"
 #include "nb.h"
 #include "nr.h"
+#include "notch.h"
 #include "tpf.h"
 #include "mon.h"
 #include "sqramp.h"
@@ -118,9 +119,9 @@ static float speaker_gain;      /* 0 (off) until the ARM's AF word */
 
 /* The 23 word's AGC byte: the time constant's index in Icom's list,
    radio.c [VM] */
-static const float agc_seconds[14] = {
+static const float agc_seconds[15] = {
   0.1f, 0.2f, 0.3f, 0.5f, 0.8f, 1.2f, 1.6f, 2.0f, 2.5f, 3.0f, 4.0f, 5.0f,
-  6.0f, 7.0f
+  6.0f, 7.0f, 8.0f
 };
 
 /* The speaker's gain at the AF knob's top: +12 dB. The receive machines
@@ -238,7 +239,7 @@ static void receiver_word(int w)
   } else if (top == 0x23) {
     int a = w & 0xFF;
 
-    set(&setup.agc_s, a < 14 ? agc_seconds[a] : 0.0f);
+    set(&setup.agc_s, a < 15 ? agc_seconds[a] : 0.0f);
     rf_gain(w);                 /* the RF gain knob */
   }
 }
@@ -370,7 +371,7 @@ static int probe_word(void)
    (status.c), the AF gain, the receiver's set-up and RF gain, the
    squelch, the scope's span, and our debugging words (7x, 6E); the NB's
    24 word and the 00 word's NB bit (nb.h), NR's 46 word and NR bit (nr.h).
-   The others (notch, ... in docs/ic705/DSP.md) are not used yet. */
+   AN and MN are configured through the receive-only 5D option (rxopt.h). */
 static void command(int w)
 {
   int top = (w >> 24) & 0xFF;
@@ -668,6 +669,8 @@ int main(void)
     /* the noise reduction (ShackBox, nr.h) on the audio, in the same modes */
     if (nr_on && !transmitting && !loopback && setup.mode != RX_WFM && !RX_LINK(setup.mode))
       a = clamp(nr_frame(a));
+    if (notch_on && !transmitting && !loopback && setup.mode != RX_WFM && !RX_LINK(setup.mode))
+      a = clamp(notch_frame(a, setup.mode));
     d = setup.mode == RX_WFM && !transmitting ? wfm_side() : 0.0f;   /* stereo's L-R */
     l = a;
     a = play_out(a, setup.mode);

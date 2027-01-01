@@ -28,9 +28,20 @@ static struct {
     struct panel_edges e;
 } panel;
 static struct {
-    int selected,counts,down;
+    int selected,counts,down,mode,slot;
     TickType_t at;
 } pbt;
+/* A transient, non-modal readout on the main screen. Keep it separate
+ * from the general toast and from the FILTER editor: no focus change,
+ * no queued popup, no lost detent, and no need to press EXIT. */
+static struct {
+    lv_obj_t *box,*plot,*head,*width,*shift,*value[2];
+    struct panel_edges e;
+    TickType_t at;
+    int soft;
+} peek;
+static void pbt_hide(void);
+static void pbt_hint(void);
 static void panel_refresh(void);
 static int physical(void)
 {
@@ -46,6 +57,8 @@ static int selected_slot(int m,int f) { return radio_filter_slot(m,f); }
 static int stock_width(int m,int f)
 {
     int lo,hi;
+    int data=panel_data_nominal(m,selected_slot(m,f));
+    if (data) return data;
     return passband_edges(panel_if_stock(m,f),&lo,&hi)?hi-lo:0;
 }
 static int is_ssb(int m) { return m==RADIO_LSB || m==RADIO_USB; }
@@ -83,7 +96,8 @@ void p2_filter_load(const struct settings *s)
 static int code_at(int m,int f)
 {
     int sl=selected_slot(m,f),b=panel_if_mode(m);
-    return sl>=0 && sl<3 && b>=0 && b<FILP_MODES ? radio_fil_preset[b][sl] : 0;
+    int ordinary=sl>=0 && sl<3 && b>=0 && b<FILP_MODES ? radio_fil_preset[b][sl] : 0;
+    return panel_data_code(m,sl,ordinary);
 }
 int p2_filter_width(int m,int f)
 {
@@ -144,6 +158,7 @@ static void zero_pbt(int mode)
     int b=panel_if_mode(mode);
     radio_pbt[b]=panel_pbt2[b]=0;
     pbt.counts=0;
+    pbt.down=0;
 }
 static void choose(int f)
 {
@@ -157,6 +172,24 @@ static void choose(int f)
     panel.counts=0;
     save_filter(mode,f);
     panel_refresh();
+}
+int p2_filter_data(void)
+{
+    int m=radio.mode,f=physical();
+    if (!dsp_from_sd || !ready() || radio_tx.on || radio_ptt_held() ||
+        panel_data_bank(m)<0 || !tx_guard_cp_vfo() || p2_is_mem() ||
+        ssb_rx_active(m,dsp_from_sd)) return -1;
+    if (selected_slot(m,f)<0) f=radio_filter_count(m)-3;
+    if (!radio_filter_ok(m,f)) return -1;
+    taskENTER_CRITICAL();
+    int on=panel_data_toggle(m);
+    zero_pbt(m);
+    radio_want_filter=f;
+    radio_cp_hand=1;
+    taskEXIT_CRITICAL();
+    pbt_hide();
+    save_filter(m,f);
+    return on;
 }
 void p2_filter_cycle(void)
 {
@@ -177,7 +210,8 @@ static void change_width(int detents,int reset)
     int code=hz==stock_width(m,f)?0:panel_if_code(m,hz);
     if (code<0 || (!reset && hz==p2_filter_width(m,f))) return;
     taskENTER_CRITICAL();
-    radio_fil_preset[b][slot]=(uint8_t)code;
+    if (panel_data_on(m)) panel_data_change(m,slot,code);
+    else radio_fil_preset[b][slot]=(uint8_t)code;
     zero_pbt(m);
     radio_want_filter=f;
     radio_cp_hand=1;
@@ -202,34 +236,57 @@ static void shape_set(int soft)
     panel_refresh();
 }
 
-static void pbt_hint(void)
-{
-    if (panel.id) { panel_refresh(); return; }
-    struct panel_edges e;
-    if (!p2_filter_edges(radio.mode,physical(),&e)) return;
-    char text[64];
-    lv_snprintf(text,sizeof text,"PBT%d   BW %d   SFT %s%d Hz",pbt.selected+1,e.width,
-                e.shift>0?"+":"",e.shift);
-    menu_ui_note(text);
-}
 static int pbt_allowed(void)
 {
-    return ready() && dsp_from_sd && radio_pbt_ok(radio.mode) && physical()>=0;
+    return ready() && !radio_tx.on && dsp_from_sd && radio_pbt_ok(radio.mode) &&
+           physical()>=0 && (!ui_popup_is_open() || (panel.id && ui_popup_id()==panel.id));
+}
+/* Keep a partial quadrature click only while both the mode and filter
+ * are unchanged. Never apply the second half of a click in another bank. */
+static void pbt_context(void)
+{
+    if (pbt.mode!=radio.mode || pbt.slot!=physical()) {
+        pbt.down=pbt.counts=0;
+        pbt.mode=radio.mode;
+        pbt.slot=physical();
+        pbt_hide();
+    }
+}
+static int pbt_long(void)
+{
+    if (!pbt.down || xTaskGetTickCount()-pbt.at<pdMS_TO_TICKS(1000)) return 0;
+    pbt.down=0;
+    if (pbt_allowed()) {
+        zero_pbt(radio.mode);
+        radio_want_passband=1;
+        save_filter(radio.mode,physical());
+        pbt_hint();
+    }
+    return 1;
 }
 void p2_pbt_push(int down)
 {
-    if (!pbt_allowed()) { pbt.down=0; return; }
+    pbt_context();
+    if (!pbt_allowed()) { pbt.down=pbt.counts=0; return; }
     if (down) {
-        pbt.down=1; pbt.at=xTaskGetTickCount();
-    } else if (pbt.down) {
-        pbt.selected^=1; pbt.counts=0; pbt.down=0;
+        if (!pbt.down) {
+            pbt.down=1;
+            pbt.at=xTaskGetTickCount();
+        }
+    } else if (pbt.down && !pbt_long()) {
+        /* Also check elapsed time on release. A blocked GUI cannot
+         * turn a long press into an extra PBT1/2 switch. */
+        pbt.selected^=1;
+        pbt.counts=pbt.down=0;
         pbt_hint();
     }
 }
 void p2_pbt_turn(int counts)
 {
     int m=radio.mode,f=physical(),bank=panel_if_mode(m);
-    if (!pbt_allowed()) return;
+    pbt_context();
+    if (!pbt_allowed()) { pbt.counts=0; return; }
+    pbt_long();
     pbt.counts+=counts>1024?1024:counts< -1024?-1024:counts;
     int n=pbt.counts/2;                /* TWIN PBT: two counts per click */
     pbt.counts%=2;
@@ -258,15 +315,12 @@ void p2_pbt_turn(int counts)
 
 void p2_filter_tick(void)
 {
-    if (pbt.down && xTaskGetTickCount()-pbt.at>=pdMS_TO_TICKS(1000)) {
-        pbt.down=0;
-        if (pbt_allowed()) {
-            zero_pbt(radio.mode);
-            radio_want_passband=1;
-            save_filter(radio.mode,physical());
-            pbt_hint();
-        }
-    }
+    pbt_context();
+    if (!pbt_allowed()) pbt.down=pbt.counts=0;
+    else pbt_long();
+    if (peek.box && (!radio_ui_shown() || !pbt_allowed() || panel.id ||
+                     xTaskGetTickCount()-peek.at>=pdMS_TO_TICKS(1600)))
+        pbt_hide();
     if (panel.id && ui_popup_id()==panel.id) {
         if (!radio.rx || radio.mode!=panel.mode || radio_tx.on) ui_popup_close();
         else if (panel.slot!=physical() || panel.soft!=radio_shape_of(radio.mode)) panel_refresh();
@@ -283,9 +337,9 @@ static void line(lv_layer_t *layer,int x,int y,int u,int v,int width,uint32_t co
     d.width=width; d.color=ui_c(color);
     lv_draw_line(layer,&d);
 }
-static void outline(lv_layer_t *layer,int left,int right,int y,uint32_t color)
+static void outline(lv_layer_t *layer,int left,int right,int y,uint32_t color,int soft)
 {
-    int slope=panel.soft==PASSBAND_SOFT?14:7;
+    int slope=soft==PASSBAND_SOFT?14:7;
     line(layer,left-slope,y+32,left,y,2,color);
     line(layer,left,y,right,y,2,color);
     line(layer,right,y,right+slope,y+32,2,color);
@@ -295,7 +349,9 @@ static void graph(lv_event_t *ev)
     lv_area_t r;
     lv_obj_get_coords(lv_event_get_target(ev),&r);
     lv_layer_t *layer=lv_event_get_layer(ev);
-    struct panel_edges *e=&panel.e;
+    int preview=lv_event_get_target(ev)==peek.plot;
+    int soft=preview?peek.soft:panel.soft;
+    struct panel_edges *e=preview?&peek.e:&panel.e;
     int nominal=e->width+(e->a>e->b?e->a-e->b:e->b-e->a);
     if (nominal<=0) return;
     int a=e->a<0?-e->a:e->a, b=e->b<0?-e->b:e->b;
@@ -309,13 +365,13 @@ static void graph(lv_event_t *ev)
     for (int i=-4;i<=4;i++) line(layer,centre+i*23,y+33,centre+i*23,y+37,1,F_SUB);
     lv_draw_rect_dsc_t ink;
     lv_draw_rect_dsc_init(&ink);
-    ink.bg_color=ui_c(panel.bw_on?F_MINT:F_WARM); ink.bg_opa=LV_OPA_50;
+    ink.bg_color=ui_c(!preview && panel.bw_on?F_MINT:F_WARM); ink.bg_opa=LV_OPA_50;
     lv_area_t bar={left,y+2,right,y+32};
     lv_draw_rect(layer,&ink,&bar);
-    if (one==two) outline(layer,one-half,one+half,y,F_ACC);
+    if (one==two) outline(layer,one-half,one+half,y,F_ACC,soft);
     else {
-        outline(layer,one-half,one+half,y,F_ACC);
-        outline(layer,two-half,two+half,y+2,F_RED);
+        outline(layer,one-half,one+half,y,F_ACC,soft);
+        outline(layer,two-half,two+half,y+2,F_RED,soft);
     }
     for (int i=0;i<32;i+=6) line(layer,centre,y+i,centre,y+i+2,1,F_TXT);
 }
@@ -323,6 +379,46 @@ static void format_bw(char *s,unsigned size,int width)
 {
     if (width>=1000) lv_snprintf(s,size,"%d.%02dk",width/1000,(width/10)%100);
     else lv_snprintf(s,size,"%d Hz",width);
+}
+static void pbt_hide(void)
+{
+    if (!peek.box) return;
+    lv_obj_delete(peek.box);
+    peek.box=peek.plot=0;
+}
+int p2_pbt_visible(void) { return peek.box!=0; }
+static void pbt_hint(void)
+{
+    if (panel.id) { pbt_hide(); panel_refresh(); return; }
+    if (!radio_ui_shown() || !p2_filter_edges(radio.mode,physical(),&peek.e)) return;
+    if (!peek.box) {
+        peek.box=p2_box(lv_layer_top(),109,120,262,107,F_TOP,8);
+        p2_edge(peek.box,F_EDGE);
+        peek.head=p2_label(peek.box,"",16,F_ACC,-94,-37);
+        peek.width=p2_label(peek.box,"",16,F_TXT,-14,-37);
+        peek.shift=p2_label(peek.box,"",16,F_TXT,76,-37);
+        peek.plot=p2_box(peek.box,14,29,233,47,F_BG,4);
+        lv_obj_add_event_cb(peek.plot,graph,LV_EVENT_DRAW_MAIN,0);
+        for (int i=0;i<2;++i)
+            peek.value[i]=p2_label(peek.box,"",14,F_SUB,i?63:-63,36);
+    }
+    peek.at=xTaskGetTickCount();
+    peek.soft=radio_shape_of(radio.mode);
+    lv_label_set_text(peek.head,pbt.selected?"PBT2":"PBT1");
+    lv_obj_set_style_text_color(peek.head,ui_c(pbt.selected?F_RED:F_ACC),0);
+    char t[40],w[18];
+    format_bw(w,sizeof w,peek.e.width);
+    lv_snprintf(t,sizeof t,"BW %s",w);
+    lv_label_set_text(peek.width,t);
+    lv_snprintf(t,sizeof t,"SFT %s%d",peek.e.shift>0?"+":"",peek.e.shift);
+    lv_label_set_text(peek.shift,t);
+    for (int i=0;i<2;++i) {
+        int n=i?peek.e.b:peek.e.a;
+        lv_snprintf(t,sizeof t,"%d   %s%d Hz",i+1,n>0?"+":"",n);
+        lv_label_set_text(peek.value[i],t);
+        lv_obj_set_style_text_color(peek.value[i],ui_c(i==pbt.selected?(i?F_RED:F_ACC):F_SUB),0);
+    }
+    lv_obj_invalidate(peek.plot);
 }
 static void color_choice(lv_obj_t *obj,lv_obj_t *label,int selected,int enabled)
 {
@@ -416,10 +512,11 @@ static void panel_closed(void)
     panel.id=0;
     panel.card=0;
     panel.counts=panel.bw_on=0;
-    pbt.down=0;
+    pbt.down=pbt.counts=0;
 }
 void p2_filter_open(void)
 {
+    pbt_hide();
     int m=radio.mode;
     if (m==RADIO_WFM && radio.rx) {
         menu_ui_note(P2("WFM 固定带宽 200 kHz","WFM fixed at 200 kHz"));

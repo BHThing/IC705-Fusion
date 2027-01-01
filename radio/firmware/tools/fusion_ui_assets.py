@@ -40,6 +40,7 @@ def fonts(d):
     src='\n'.join(p.read_text() for p in list(APP.glob('p2_*.c'))+[APP/'menu_ui.c',APP/'gps_ui.c',APP/'radio_ui.c', APP/'pic_ui.c', APP/'ft8_ui.c', APP/'display_ui.c', APP.parent/'apps/sat/sat_ui.c',APP.parent/'ui/func_popup.c',APP.parent/'ui/multi_popup.c'])
     src+='\n'.join(line for line in (APP.parent/'ui/lang/zh.txt').read_text().splitlines()
                    if line.startswith(('WX_','SSTV_','SAT_')))
+    src+=(APP/'p2_scope.inc').read_text()+(APP/'p2_adjust.inc').read_text()
     src+=menu_fallback()
     chars=set(range(32,127))|set(ord(c) for c in '°±·←→▲▼◀▶×…／，。：（）简体中文英文仅接收开关返回确认取消全频段通用 MHz')
     chars.update(ord(c) for c in src if 127<ord(c)<65535 and c not in '\uFEFF')
@@ -47,6 +48,11 @@ def fonts(d):
     txt='/* Generated via firmware/tools/fusion_ui_assets.py. Source Han Sans CN, SIL OFL 1.1. */\n'
     count=0
     for px,style,fallback in [(14,'Medium','semi_14'),(16,'Medium','bold_16'),(18,'Bold','bold_18'),(22,'Bold','bold_18'), (36,'Bold','freq_36'), (54,'Bold','freq_60')]:
+        # Only the start logo, number pads and a few variant names
+        # use 22 px. Keep their 4 bpp coverage, with an 18 px CJK fallback
+        # for custom labels. The other three text sizes keep every glyph.
+        if px==22:
+            chars=sorted(set(range(32,127))|set(map(ord,'原厂开机中文英文返回确认清空复位通用°±·←→▲▼◀▶×…−')))
         if px>=36: chars=sorted(map(ord,'+-.0123456789−'))
         f=ImageFont.truetype(str(d/(style+'.otf')),px)
         raw,idxs,desc=[],[],['    {0},']
@@ -63,6 +69,8 @@ def fonts(d):
         assert len(raw)<2**20
         count+=len(raw)+len(chars)*10
         key='p2_f'+str(px)
+        if px==22: asc,des=max(20,asc),max(6,des)
+        fb='p2_f18' if px==22 else 'ui_font_'+fallback
         txt+=f'static const uint8_t {key}_bits[] = {{\n'+array(raw)+'};\n'
         txt+=f'static const uint16_t {key}_map[] = {{\n'+array(idxs)+'};\n'
         txt+=f'static const lv_font_fmt_txt_glyph_dsc_t {key}_desc[] = {{\n'+'\n'.join(desc)+'\n};\n'
@@ -75,7 +83,7 @@ static const lv_font_fmt_txt_dsc_t {key}_fmt = {{
 const lv_font_t {key} = {{
     .get_glyph_dsc=lv_font_get_glyph_dsc_fmt_txt,.get_glyph_bitmap=lv_font_get_bitmap_fmt_txt,
     .line_height={asc+des},.base_line={des},.subpx=LV_FONT_SUBPX_NONE,.dsc=&{key}_fmt,
-    .fallback=&ui_font_{fallback} }};
+    .fallback=&{fb} }};
 '''
     save('p2_fonts.inc',txt)
     print('Four text subsets + two numeric faces,',count,'bytes')

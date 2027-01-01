@@ -39,6 +39,8 @@ int display_ui_back(void);
 
 /* the gui task: every 0.1 s, the backlight as the settings say */
 void display_ui_tick(void);
+void display_ui_power(void);
+int display_ui_dark(void);
 /* the gui task: every input first; 1 when it only woke the screen (drop it) */
 int display_ui_input(const struct input_event *e);
 

@@ -388,7 +388,7 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, rds_off), 306);
     CHECK_EQ((int)offsetof(struct settings, old_padding10), 307);
     CHECK_EQ((int)offsetof(struct settings, splash_off), 308);
-    CHECK_EQ((int)offsetof(struct settings, pad309), 309);
+    CHECK_EQ((int)offsetof(struct settings, tz_mark), 309);
     CHECK_EQ((int)offsetof(struct settings, ft8_bg), 312);
     CHECK_EQ((int)offsetof(struct settings, tx_region), 313);
     CHECK_EQ((int)offsetof(struct settings, utc_auto), 314);
@@ -598,7 +598,7 @@ static void test_layouts(void)
         settings_get(&s);
         CHECK_EQ(s.rds_off, 0xFF);      /* ours, read from the file */
         CHECK_EQ(s.splash_off, 0);
-        CHECK_EQ(s.pad309[0] | s.pad309[1] | s.pad309[2], 0);
+        CHECK_EQ(s.tz_mark | s.tz_base | s.tz_extra, 0);
         CHECK_EQ(s.ft8_bg, 0);
     }
     /* OFF saved and read back */
@@ -4465,8 +4465,36 @@ static void test_p21_place(void)
     CHECK(!memcmp(current.ft8_grid,prior.ft8_grid,sizeof prior.ft8_grid));
 }
 
+static void zone_minute_test(void)
+{
+    struct settings s = {0};
+    CHECK_EQ(offsetof(struct settings,tz_mark),309);
+    CHECK_EQ(offsetof(struct settings,tz_extra),311);
+    for (int i=-56;i<=56;i++) {
+        s.utc_offset_q=(int8_t)i;
+        CHECK_EQ(settings_zone_min(&s),i*15);  /* legacy */
+    }
+    for (int i=-860;i<=860;i+=5) {
+        int want=i<-840?-840:i>840?840:i;
+        settings_zone_set(&s,i);
+        CHECK_EQ(settings_zone_min(&s),want);
+        CHECK_EQ(s.utc_offset_q,want/15);
+        if (want%15) {
+            s.tz_base++;
+            CHECK_EQ(settings_zone_min(&s),want/15*15);
+        }
+    }
+    settings_zone_set(&s,-5);
+    CHECK_EQ(settings_zone_min(&s),-5);
+    s.tz_extra=-3;
+    CHECK_EQ(settings_zone_min(&s),0);
+    s.utc_offset_q=-128;
+    CHECK_EQ(settings_zone_min(&s),0);
+}
+
 int main(void)
 {
+    zone_minute_test();
     make_card();
     test_no_card();
     make_card();

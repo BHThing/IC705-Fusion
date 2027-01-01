@@ -167,7 +167,7 @@ static void enter(int key)
     int success=0;
     if(!b.n||!strcmp(s,".")){say(P2("请先输入数值","Enter a value"),1);return;}
     if(key==ACT_MEMO) {
-        success=p2_try_memory(integer(s));
+        success=p2_call_number()?p2_call_select(integer(s)):p2_try_memory(integer(s));
         if(!success)say(P2("信道为空或不可用","Channel unavailable"),1);
     } else if(key==ACT_SPLIT) {
         int neg=*s=='.',n=integer(s+neg);

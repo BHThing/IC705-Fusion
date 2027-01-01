@@ -25,6 +25,8 @@
 #define RX_DSP_WORD     0x5Du           /* src/dsp/rxopt.h RXOPT_WORD */
 #define RX_DSP_DEEMPH   0x01u           /* kk: WFM's de-emphasis */
 #define RX_DSP_TPF      0x02u           /* kk: RTTY's twin peak filter */
+#define RX_DSP_NOTCH   0x04u           /* kk: notch mode, width, centre */
+uint32_t rx_dsp_notch_word(int kind, int width, int hz);
 #define RX_DSP_MON      0x03u           /* kk: the transmit monitor */
 #define RX_DSP_NB_WORD  0x24u           /* stock's NB word (src/dsp/nb.h) */
 #define RX_DSP_NR_WORD  0x46u           /* stock's NR word (src/dsp/nr.h) */

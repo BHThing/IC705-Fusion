@@ -49,7 +49,7 @@ func (s *Storage) prepareNewCard(d disk, c Card, p *Plan) error {
 	}
 	p.Title = "首次制作 Fusion SD 卡"
 	p.Notice = "仅限这台电台已验证兼容 SD 冷启动，且已保留原可用卡和本机专用资源。原厂 1.40 无法直接启动。"
-	p.Effect = "新增 48 个 P2.2 程序与资源，启动文件最后生效。保留现有照片与设置。此操作不安装机内引导，不替代原卡的 FPGA、校准或个人数据。"
+	p.Effect = "新增 48 个 P2.3 程序与资源，启动文件最后生效。保留现有照片与设置。此操作不安装机内引导，不替代原卡的 FPGA、校准或个人数据。"
 	return nil
 }
 
@@ -134,11 +134,11 @@ func checkProvisionUndo(d disk, c Card, p *Plan, r *Receipt) error {
 	if present && p.hold == "" && p.disabled == "" && p.prev[bootFile] == "" {
 		return errors.New("启动记录缺失，已禁止删除其他文件")
 	}
-	p.Title = "撤销首次制作的 P2.2 卡"
-	p.Notice = "仅清理本次制卡新增且内容仍匹配的 P2.2 文件。原有设置、照片和其他目录不受影响。"
+	p.Title = "撤销首次制作的 P2.3 卡"
+	p.Notice = "仅清理本次制卡新增且内容仍匹配的 P2.3 文件。原有设置、照片和其他目录不受影响。"
 	p.Effect = "先停用这张卡的启动文件，再逐项核对和移除。电台内部状态保持不变。"
 	if p.disabled != "" {
-		p.Effect = "从停用状态直接移除匹配的 P2.2 文件，不重新启用开发版。设置、个人文件与已有 DAT 均保留。"
+		p.Effect = "从停用状态直接移除匹配的 P2.3 文件，不重新启用开发版。设置、个人文件与已有 DAT 均保留。"
 	}
 	return nil
 }

@@ -134,7 +134,7 @@ static void on_row(lv_event_t *e)
 static void on_track(lv_event_t *e)
 {
     (void)e;
-    if(s.track || (s.state==SAT_ST_OK && s.sel>=0))
+    if(s.track || (!s.preview && s.state==SAT_ST_OK && s.sel>=0))
         sat_trk_track(!s.track,s.sel);
 }
 
@@ -363,11 +363,11 @@ void sat_ui_update(void)
     lv_label_set_text(u.details,details?P2("列表","Passes"):P2("详情","Details"));
     if(s.now_ms>0){
         hhmm(f,sizeof f,s.now_ms);
-        lv_snprintf(t,sizeof t,"%s UTC",f);
+        lv_snprintf(t,sizeof t,"%s %s",f,s.preview==SAT_TIME_NTP?"NTP":s.preview==SAT_TIME_MANUAL?"MAN":"UTC");
         lv_label_set_text(u.utc,t);
     }else lv_label_set_text(u.utc,"--:-- UTC");
     p2_fill(u.track,s.track?(s.tuning?0x103f38:F_DEEP):F_BTN,8);
-    lv_label_set_text(u.track_lbl,s.track?(s.tuning?P2("跟踪中","Active"):P2("等待中","Armed")):tr(STR_SAT_TRACK));
+    lv_label_set_text(u.track_lbl,s.preview?P2("预览","View"):s.track?(s.tuning?P2("跟踪中","Active"):P2("等待中","Armed")):tr(STR_SAT_TRACK));
     lv_obj_set_style_text_color(u.track_lbl,ui_c(s.track?F_MINT:ok?F_TXT:F_SUB),0);
     if(details)show_details(why);
     for(int i=0;i<DISPLAY_ROWS;i++){
@@ -413,6 +413,8 @@ void sat_ui_update(void)
     }
     if(!ok){
         lv_label_set_text(u.note,P2("仅接收  ·  轨道目录 " SDP_OLD_HOME "/" SDP_SAT_DIR,"Receive only  ·  Orbit files in " SDP_OLD_HOME "/" SDP_SAT_DIR));
+    }else if(s.preview){
+        lv_label_set_text(u.note,P2("UTC 过境预览  ·  跟踪需 GPS 时间","UTC preview  ·  TRACK needs GPS time"));
     }else if(*why){
         lv_label_set_text(u.note,why);
     }else if(s.searched<s.loaded){
@@ -427,7 +429,7 @@ void sat_ui_update(void)
                     s.track&&s.tuning?P2("下行多普勒跟踪","Doppler tracking"):P2("仅接收","Receive only"));
         lv_label_set_text(u.note,t);
     }
-    lv_obj_set_style_text_color(u.note,ui_c(ok&&*why?F_WARM:F_SUB),0);
+    lv_obj_set_style_text_color(u.note,ui_c(ok&&(*why||s.preview)?F_WARM:F_SUB),0);
     lv_obj_invalidate(u.sky);
     shown=s;
 }

@@ -63,6 +63,7 @@ static void build(lv_obj_t *screen)
 {
     lv_obj_t *o=panel.root=p2_box(screen,0,106,480,166,F_BG,0);
     lv_obj_add_flag(o,LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(o,close_meter,LV_EVENT_SHORT_CLICKED,0);
     p2_box(o,0,0,480,1,F_EDGE,0);
     p2_box(o,335,7,1,145,F_EDGE,0);
     for(int i=0;i<MN;i++){

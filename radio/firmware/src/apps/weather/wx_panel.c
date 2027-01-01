@@ -675,7 +675,7 @@ int wx_panel_draw(uint32_t now, void *wx, const struct sbx_wx_status *st, int jo
     grid[6] = 0;
     d.now = now;
     d.joined = joined;
-    d.offset = tz_clock_known() ? tz_clock_offset_q() * 900 : 0;
+    d.offset = tz_clock_known() ? tz_clock_offset_min() * 60 : 0;
     d.have_site = vu_site_of(fix, site.lat_e6, site.lon_e6, grid, &d.site);
     int period = hf_period(now, fix, site.lat_e6, site.lon_e6, grid);
     d.night = period == HF_NIGHT;

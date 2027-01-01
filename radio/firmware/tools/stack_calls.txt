@@ -215,7 +215,7 @@ ui_layout_update: radio_ui.c:get
 layout.c:on_tap: radio_ui.c:act
 on_softkey: radio_ui.c:act
 on_softkey_hold: radio_ui.c:act
-radio_ui_input: %key_fn
+panel_dispatch: %key_fn
 preset_tune: %radio_if
 web_kbd_run: kb_key entry_key kb_text entry_text
 wspr_ui_dial: row_mc row_seq
@@ -224,10 +224,11 @@ ui_popup_close: =ui_popup_push:6 =ui_popup_open:6 closed
 entry.c:show: =ui_entry_watch:1
 entry.c:press: =ui_entry_open:5
 ui_multi_popup_turn: multi_adjust
-on_place: multi_assign
+on_place: multi_assign multi_tap
 tile_clicked: func_tapped func_held
 offset_clicked: func_held
 offset_closed: func_refresh
+csql_closed: func_refresh
 ui_span_popup_turn: %cbs
 on_full: %cbs
 on_kp: %cbs
@@ -392,6 +393,9 @@ unreached: ?%ui_layout_default
 # (0x20202074) that can match its address. If any task later reaches
 # the function the stack checker will reject this entry as stale.
 unreached: ?lv_theme_get_color_primary
+# Same scalar alias with lv_bar_get_value (only used by the uninstantiated
+# slider getter). Do not suppress a live use if this ever changes.
+unreached: ?lv_bar_get_value
 # LVGL's kinds of object that are linked, and that nothing here makes
 unreached: lv_arc.c:* lv_calendar.c:* lv_calendar_header_arrow.c:* lv_calendar_header_dropdown.c:* lv_chart.c:*
     lv_checkbox.c:* lv_led.c:* lv_line.c:* lv_menu.c:* lv_roller.c:* lv_scale.c:* lv_slider.c:* lv_spinbox.c:*

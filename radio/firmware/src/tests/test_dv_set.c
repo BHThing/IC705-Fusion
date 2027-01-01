@@ -57,12 +57,15 @@ static void test_sql(void)
 {
     CHECK_EQ(dv_sql_open(DV_DSQL_OFF, "CQCQCQ", "N0CALL", 0), 1);
     CHECK_EQ(dv_sql_open(DV_DSQL_OFF, "", "", 0), 1);
-    CHECK_EQ(dv_sql_open(DV_DSQL_CSQL, "CQCQCQ", "N0CALL", 0), 0);
-    CHECK_EQ(dv_sql_open(DV_DSQL_CSQL, "N0CALL  ", "N0CALL", 0), 1);
-    CHECK_EQ(dv_sql_open(DV_DSQL_CSQL, "CQCQCQ", "N0CALL", DV_FLAG_BK), 1);
-    CHECK_EQ(dv_sql_open(DV_DSQL_CSQL, "CQCQCQ", "N0CALL", DV_FLAG_EMR | 0x40), 1);
-    CHECK_EQ(dv_sql_open(DV_DSQL_CSQL, "CQCQCQ", "N0CALL", 0x40 | 0x07), 0);   /* other flags */
-    CHECK_EQ(dv_sql_open(DV_DSQL_CSQL, "CQCQCQ", "", 0), 0);   /* no call set: shut */
+    CHECK_EQ(dv_sql_open(DV_DSQL_CALLSIGN, "CQCQCQ", "N0CALL", 0), 0);
+    CHECK_EQ(dv_sql_open(DV_DSQL_CALLSIGN, "N0CALL  ", "N0CALL", 0), 1);
+    CHECK_EQ(dv_sql_open(DV_DSQL_CALLSIGN, "CQCQCQ", "N0CALL", DV_FLAG_BK), 1);
+    CHECK_EQ(dv_sql_open(DV_DSQL_CALLSIGN, "CQCQCQ", "N0CALL", DV_FLAG_EMR | 0x40), 1);
+    CHECK_EQ(dv_sql_open(DV_DSQL_CALLSIGN, "CQCQCQ", "N0CALL", 0x40 | 0x07), 0);   /* other flags */
+    CHECK_EQ(dv_sql_open(DV_DSQL_CALLSIGN, "CQCQCQ", "", 0), 0);   /* no call set: shut */
+    CHECK_EQ(dv_sql_open(DV_DSQL_CODE,"N0CALL","N0CALL",0),0);
+    CHECK_EQ(dv_sql_open(DV_DSQL_CODE,"","",DV_FLAG_BK),1);
+    CHECK_EQ(dv_sql_open(DV_DSQL_CODE,"","",DV_FLAG_EMR),1);
     CHECK_EQ(dv_sql_open(99, "CQCQCQ", "N0CALL", 0), 1);       /* unknown: as OFF */
     CHECK_EQ(dv_sql_open(-1, "CQCQCQ", "N0CALL", 0), 1);
 }
@@ -119,9 +122,9 @@ static void test_cfg(void)
     dv_set_read(&dsql, my);
     CHECK_EQ(dsql, DV_DSQL_OFF);
     CHECK_STR(my, "");
-    dv_set_apply(DV_DSQL_CSQL, "N0CALL/P");
+    dv_set_apply(DV_DSQL_CALLSIGN, "N0CALL/P");
     dv_set_read(&dsql, my);
-    CHECK_EQ(dsql, DV_DSQL_CSQL);
+    CHECK_EQ(dsql, DV_DSQL_CALLSIGN);
     CHECK_STR(my, "N0CALL/P");
     CHECK_EQ(dv_rx_cfg.seq & 1, 0);
     dv_set_apply(7, "ABCDEFGHIJKLMNOPQRSTUVWXYZ");      /* bad value, too long */

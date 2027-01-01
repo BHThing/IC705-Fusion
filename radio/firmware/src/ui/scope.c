@@ -80,7 +80,8 @@ struct scope {
     lv_obj_t *view_chip;                /* the view's name; a touch: the view popup */
     lv_obj_t *peak_chip;                /* PEAK; AUTO in 3D with the auto look */
     bool auto3d;                        /* the 3D view's auto look (ui_scope_set_auto) */
-    int ref, db_row;                    /* the scale (ui_scope_set_scale) */
+    int ref2, db_row, marker, scroll;
+    uint32_t tx_hz;                    /* the scale (ui_scope_set_scale) */
     int adjusting;                      /* UI_SCOPE_ADJ_* */
     uint32_t centre, span, tuned;
     int64_t shift_rest;                 /* the 3D history's part column (scope3d_shift_cols) */
@@ -174,19 +175,36 @@ static void column(const struct scope *s, int x, int a, int b, uint16_t c)
             spec_px[y * W + x] = c;
 }
 
+/* 0.5 dB reference increments, as on the panel; scale affects the
+ * display only. The original integer API below is still supported. */
+static int scale_ref(const struct scope *s,int level)
+{
+    int rows=s->db_row>0?s->db_row:10;
+    int v=(level*120+s->ref2*255)/(12*rows);
+    return v<0?0:v>255?255:v;
+}
+static int marker_x(const struct scope *s)
+{
+    if (s->marker==2 || (!s->marker && !s->fixed)) return -1;
+    return x_of(s,s->marker==1 && s->tx_hz?s->tx_hz:s->tuned);
+}
+static uint32_t marker_color(const struct scope *s)
+{
+    return s->marker==1 && s->tx_hz?0xff785c:s->fixed?C_MARK_F:C_MARK;
+}
 static void draw_spectrum(struct scope *s)
 {
     uint16_t bg = to565(C_BG), grid = to565(C_GRID), fill = to565(C_FILL), top = to565(C_TOP);
-    uint16_t peak = to565(C_PEAK), mark = to565(s->fixed ? C_MARK_F : C_MARK);
-    int mx = x_of(s, s->tuned), prev = -1;
+    uint16_t peak = to565(C_PEAK), mark = to565(marker_color(s));
+    int mx = marker_x(s), prev = -1;
 
     if (s->show == UI_SCOPE_3D) {       /* the 3D view takes the spectrum's place */
         struct scope3d_marks m = { mx >= 0 && mx < W ? mx : -1, mark, 0, 0, 0, to565(C_PEAK3D) };
 
-        if (!scope3d_lane(mx, s->pb_lo, s->pb_hi, s->span, W, &m.pb_x0, &m.pb_x1))
+        if (!scope3d_lane(x_of(s,s->tuned), s->pb_lo, s->pb_hi, s->span, W, &m.pb_x0, &m.pb_x1))
             m.pb_x0 = m.pb_x1 = 0;
         if (s->auto3d) {                /* the peak trace: where it stands out of the floor */
-            m.peak_min = scope_scale(S3D_FLOOR_BASE + S3D_PEAK_OVER, s->ref, s->db_row);
+            m.peak_min = scale_ref(s,S3D_FLOOR_BASE + S3D_PEAK_OVER);
             if (m.peak_min < 1)
                 m.peak_min = 1;
         }
@@ -265,10 +283,10 @@ static void place_flag(struct scope *s)
 
 static void place_marker(struct scope *s)
 {
-    int mx = x_of(s, s->tuned);
+    int mx = marker_x(s);
 
     place_flag(s);
-    lv_obj_set_style_bg_color(s->marker_wf, ui_c(s->fixed ? C_MARK_F : C_MARK), 0);
+    lv_obj_set_style_bg_color(s->marker_wf, ui_c(marker_color(s)), 0);
     if (mx >= 0 && mx < W) {
         lv_obj_set_x(s->marker_wf, mx);
         lv_obj_remove_flag(s->marker_wf, LV_OBJ_FLAG_HIDDEN);
@@ -368,15 +386,20 @@ static void place_labels(struct scope *s)
     bool pushed = !s->fixed && s->span && s->tuned != s->centre;
     char a[16], b[24];
 
-    lv_label_set_text(s->mode, s->fixed ? tr(STR_SCOPE_FIX) : !pushed ? tr(STR_SCOPE_CENTER)
+    lv_label_set_text(s->mode,s->scroll==1?"SCR-C":s->scroll==2?"SCR-F":
+                      s->fixed && s->span && s->tuned<lo ? "<< FIX" :
+                      s->fixed && s->span && s->tuned>=lo+s->span ? "FIX >>" :
+                      s->fixed ? tr(STR_SCOPE_FIX) : !pushed ? tr(STR_SCOPE_CENTER)
                       : s->tuned < s->centre ? tr(STR_SCOPE_CENTER_2) : tr(STR_SCOPE_CENTER_3));
     khz_text(a, sizeof a, step);
     if (s->adjusting == UI_SCOPE_ADJ_REF)
-        lv_snprintf(b, sizeof b, tr(STR_SCOPE_REF_DB), s->ref > 0 ? "+" : "", s->ref);
+        lv_snprintf(b,sizeof b,"REF %s%d.%d dB",s->ref2<0?"-":s->ref2>0?"+":"",
+                    (s->ref2<0?-s->ref2:s->ref2)/2,(s->ref2&1)*5);
     else if (s->adjusting == UI_SCOPE_ADJ_ROW)
         lv_snprintf(b, sizeof b, tr(STR_SCOPE_GRID_DB), a, s->db_row);
-    else if (s->ref)            /* without "Grid": the FIX chip and the title still fit */
-        lv_snprintf(b, sizeof b, tr(STR_SCOPE_DB_REF), a, s->db_row, s->ref > 0 ? "+" : "", s->ref);
+    else if (s->ref2)
+        lv_snprintf(b,sizeof b,"%s/%ddB %s%d.%d",a,s->db_row,s->ref2<0?"-":"+",
+                    (s->ref2<0?-s->ref2:s->ref2)/2,(s->ref2&1)*5);
     else
         lv_snprintf(b, sizeof b, tr(STR_SCOPE_GRID_DB_2), a, s->db_row);
     lv_label_set_text(s->grid, s->span || s->adjusting ? b : "");
@@ -478,6 +501,7 @@ static lv_obj_t *canvas(lv_obj_t *parent, int y, uint16_t *px, int h)
     lv_obj_t *c = lv_canvas_create(parent);
 
     lv_obj_remove_style_all(c);
+    lv_obj_remove_flag(c,LV_OBJ_FLAG_CLICKABLE);
     lv_canvas_set_buffer(c, px, W, h, LV_COLOR_FORMAT_RGB565);
     lv_obj_set_pos(c, 0, y);
     return c;
@@ -785,16 +809,41 @@ void ui_scope_on_grid_tap(lv_obj_t *o, void (*cb)(void))
     s->grid_cb = cb;
 }
 
-void ui_scope_set_scale(lv_obj_t *o, int ref_db, int db_row)
+void ui_scope_scale_half(lv_obj_t *o,int ref2,int db_row)
 {
-    struct scope *s = lv_obj_get_user_data(o);
-
-    if (db_row <= 0)
-        db_row = SCOPE_DB_ROW_DEFAULT;
-    if (s->ref == ref_db && s->db_row == db_row)
-        return;
-    s->ref = ref_db, s->db_row = db_row;
+    struct scope *s=lv_obj_get_user_data(o);
+    if (db_row<=0) db_row=SCOPE_DB_ROW_DEFAULT;
+    if (s->ref2==ref2 && s->db_row==db_row) return;
+    s->ref2=ref2; s->db_row=db_row;
     place_labels(s);
+}
+void ui_scope_set_scale(lv_obj_t *o,int ref_db,int db_row)
+{
+    ui_scope_scale_half(o,ref_db*2,db_row);
+}
+void ui_scope_panel(lv_obj_t *o,int marker,uint32_t tx_hz,int scroll)
+{
+    struct scope *s=lv_obj_get_user_data(o);
+    if (s->marker==marker && s->tx_hz==tx_hz && s->scroll==scroll) return;
+    s->marker=marker; s->tx_hz=tx_hz; s->scroll=scroll;
+    place_labels(s);
+    place_marker(s);
+    draw_spectrum(s);
+}
+void ui_scope_peak_clear(lv_obj_t *o)
+{
+    struct scope *s=lv_obj_get_user_data(o);
+    memcpy(s->peak,s->last,sizeof s->last);
+    memset(s->hold,0,sizeof s->hold);
+    draw_spectrum(s);
+}
+int ui_scope_copy(lv_obj_t *o,uint8_t data[W],uint32_t *centre,uint32_t *span)
+{
+    struct scope *s=lv_obj_get_user_data(o);
+    if (!s->span || !s->have_data) return 0;
+    *centre=s->centre; *span=s->span;
+    memcpy(data,s->last,sizeof s->last);
+    return 1;
 }
 
 void ui_scope_set_auto(lv_obj_t *o, bool on)
@@ -835,13 +884,13 @@ void ui_scope_push(lv_obj_t *o, const uint8_t *levels, int n)
     /* on the scale; the 3D view takes the same line (W at least n: every
      * one of the DSP's bins is in it) */
     for (int x = 0; x < W; x++)
-        s->last[x] = scope_scale(levels[x * n / W], s->ref, s->db_row);
+        s->last[x] = scale_ref(s,levels[x * n / W]);
     if (s->auto3d) {                    /* the 3D view's auto look: over the line's floor */
         uint8_t rel[W];
         int f = scope3d_auto_floor(&hist3d, levels, n);
 
         for (int x = 0; x < W; x++)
-            rel[x] = scope_scale(scope3d_auto_level(levels[x * n / W], f), s->ref, s->db_row);
+            rel[x] = scale_ref(s,scope3d_auto_level(levels[x * n / W], f));
         scope3d_push(&hist3d, rel, W);
     } else {
         scope3d_push(&hist3d, s->last, W);

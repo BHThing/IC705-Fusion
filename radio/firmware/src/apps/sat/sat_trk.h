@@ -62,10 +62,16 @@ struct sat_row {
     uint32_t down_hz;                   /* 0: none known */
 };
 
+/* Native Fusion can show an estimate without authorising TRACK. Card
+ * applications without the callback keep the GPS-only behaviour. */
+enum { SAT_TIME_LIVE, SAT_TIME_NTP, SAT_TIME_MANUAL };
+uint32_t sat_preview_utc(int *source);
+
 struct sat_status {
     int state;                          /* SAT_ST_* */
     int from_grid;                      /* 0 live, 1 grid estimate, 2 saved coordinates */
     int64_t now_ms;                     /* UTC */
+    int preview;                        /* SAT_TIME_*; nonzero prohibits TRACK */
     int n_rows, searched, loaded;       /* rows; satellites searched of those loaded */
     struct sat_row rows[SAT_ROWS];
     int sel;                            /* the chosen satellite (its place in the list), -1 none */

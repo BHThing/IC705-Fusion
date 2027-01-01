@@ -120,13 +120,9 @@ void dv_set_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 
     label(LBL_X, y + 5, &ui_font_semi_14, UI_DIM, tr(STR_DVSET_DIGITAL_SQL));
     d.k_sql[0] = key(VAL_X, y, on_sql, DV_DSQL_OFF, tr(STR_DVSET_OFF));
-    d.k_sql[1] = key(VAL_X + 76, y, on_sql, DV_DSQL_CSQL, tr(STR_DVSET_CSQL));
-    k = d.k_sql[2] = ui_box(root, VAL_X + 152, y, KEY_W, KEY_H);
-    ui_tile_style(k, UI_TILE_OFF);
-    lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_event_cb(k, on_sql, LV_EVENT_CLICKED, (void *)(intptr_t)DV_DSQL_N);
-    lv_obj_center(ui_text(k, &ui_font_semi_14, UI_FAINT, tr(STR_DVSET_CODE)));
-    label(VAL_X + 228, y + 6, &ui_font_semi_12, UI_FAINT, tr(STR_DVSET_NOT_YET));
+    d.k_sql[1] = key(VAL_X + 76, y, on_sql, DV_DSQL_CALLSIGN, tr(STR_DVSET_CSQL));
+    d.k_sql[2] = key(VAL_X + 152, y, on_sql, DV_DSQL_CODE, tr(STR_DVSET_CODE));
+    label(VAL_X + 228, y + 6, &ui_font_semi_12, UI_FAINT, "FUNC > D.SQL");
     y += 32;
 
     label(LBL_X, y, &ui_font_semi_14, UI_DIM, tr(STR_DVSET_MY_CALL));
@@ -200,10 +196,10 @@ void dv_set_ui_update(void)
         if (my[0])
             format(t, sizeof t, tr(STR_DVSET_SET_MY_STATION), my);
         else
-            format(t, sizeof t, s.dv_dsql ? tr(STR_DVSET_NONE_CSQL_KEEPS_ALL)
+            format(t, sizeof t, s.dv_dsql == DV_DSQL_CALLSIGN ? tr(STR_DVSET_NONE_CSQL_KEEPS_ALL)
                                           : tr(STR_DVSET_NONE_SET_MY_STATION));
         lv_label_set_text(d.my, t);
-        lv_obj_set_style_text_color(d.my, ui_c(my[0] ? UI_FG : s.dv_dsql ? UI_AMBER : UI_DIM), 0);
+        lv_obj_set_style_text_color(d.my, ui_c(my[0] ? UI_FG : s.dv_dsql == DV_DSQL_CALLSIGN ? UI_AMBER : UI_DIM), 0);
     }
     f1 = dv_rx_seen.flag1;
     sum = dv_rx_seen.headers * 31u + (uint32_t)f1 * 7u + dv_rx_seen.bk * 131u + dv_rx_seen.emr * 1031u +

@@ -25,6 +25,7 @@ static struct {
     int sel;
     ui_multi_adjust_cb adjust;
     void (*assign)(int k);
+    int (*tap)(int);
     lv_obj_t *card;
     lv_obj_t *tile[UI_MULTI_PLACES], *name[UI_MULTI_PLACES], *left[UI_MULTI_PLACES];
     lv_obj_t *value[UI_MULTI_PLACES], *bar[UI_MULTI_PLACES], *fill[UI_MULTI_PLACES];
@@ -78,16 +79,17 @@ static void on_place(lv_event_t *e)
     int k=(int)(intptr_t)lv_event_get_user_data(e);
     if (!mp.card || !action || mp.tile[k]!=lv_event_get_current_target(e)) return;
     if (action==UI_PRESS_HOLD && mp.assign) mp.assign(k);
-    else select_place(k);
+    else if (!mp.tap || !mp.tap(k)) select_place(k);
 }
 
-void ui_multi_popup_open(struct ui_multi_item *items, ui_multi_adjust_cb adjust, void (*assign)(int))
+void ui_multi_popup_open(struct ui_multi_item *items, ui_multi_adjust_cb adjust, void (*assign)(int), int (*tap)(int))
 {
     mp.card = ui_popup_open(X, Y, W, H, "", closed);
     /* stock leaves the screen behind as it is: the dimming layer clear */
     lv_obj_set_style_bg_opa(lv_obj_get_parent(mp.card), LV_OPA_TRANSP, 0);
     mp.items = items, mp.adjust = adjust;
     mp.assign=assign;
+    mp.tap=tap;
     mp.sel = 0;
     for (int k = 0; k < UI_MULTI_PLACES; k++) {
         lv_obj_t *t;
@@ -131,6 +133,11 @@ void ui_multi_popup_turn(int steps)
     if (mp.adjust)
         mp.adjust(mp.sel, steps);
     show(mp.sel);
+}
+
+void ui_multi_popup_select(int k)
+{
+    if (mp.card && k>=0 && k<UI_MULTI_PLACES && mp.tile[k]) select_place(k);
 }
 
 void ui_multi_popup_push(void)

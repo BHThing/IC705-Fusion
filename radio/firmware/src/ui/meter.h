@@ -42,6 +42,14 @@ lv_obj_t *ui_meter_create(lv_obj_t *parent, int x, int y);
 void ui_meter_set(lv_obj_t *meter, const struct ui_meter *m);
 /* The lower scale's quantity (a touch moves it on) */
 enum ui_meter_lower ui_meter_lower(lv_obj_t *meter);
+/* The two scopes share one lower-scale selection. A short press cycles
+ * only the enabled ones. At least one must remain enabled. */
+int ui_meter_scale(void);
+unsigned ui_meter_mask(void);
+void ui_meter_settings(int selected,unsigned enabled);
+int ui_meter_toggle(int index);
+void ui_meter_cycle(void);
+void ui_meter_actions(lv_obj_t *meter,lv_event_cb_t action);
 /* the enlarged scope's small meter, as stock's: "S/SWR" (S and the lower
  * scale's tag) before a bar between two rules, the S scale over it, the
  * lower scale's while transmitting; a touch moves the lower scale on, as

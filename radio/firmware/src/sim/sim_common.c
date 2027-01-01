@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/stat.h>
+#include <sys/mman.h>
 #include <time.h>
 #include <unistd.h>
 #include "FreeRTOS.h"
@@ -45,6 +46,26 @@ void sim_card_load(const char *dir, const char *root)
      * read. sd_init then says E_NOCARD (sim/fake_hw.c). */
     if (dir && same_text(dir, "none")) {
         sim_card_present(0);
+        return;
+    }
+    /* Cross-process restart tests use a private, already unlinked FAT32
+     * scratch file inherited from the test. Refuse paths, devices and
+     * linked files. Normal -c still uses a disposable, in-memory copy. */
+    const char *replay=getenv("FUSION_SIM_DISK_FD");
+    if (replay && *replay) {
+        char *end;
+        long fdnum=strtol(replay,&end,10);
+        struct stat sb;
+        if (*end || fdnum<3 || fdnum>1048575 || fstat((int)fdnum,&sb) ||
+            !S_ISREG(sb.st_mode) || sb.st_nlink!=0 || sb.st_uid!=getuid() ||
+            sb.st_size!=66000L*1024L) {
+            fprintf(stderr,"sim: invalid temporary test medium\n");
+            exit(2);
+        }
+        image=mmap(0,(size_t)sb.st_size,PROT_READ|PROT_WRITE,MAP_SHARED,(int)fdnum,0);
+        if (image==MAP_FAILED) { perror("mmap"); exit(2); }
+        host_card(image,(uint32_t)sb.st_size);
+        sim_card_present(1);
         return;
     }
     fd = mkstemp(img);
@@ -260,10 +281,10 @@ int sim_common(int argc, char **argv)
         else {
             char *end;
             long minutes = strtol(argv[1], &end, 10);
-            if (end == argv[1] || *end || minutes < -840 || minutes > 840 || minutes % 15)
+            if (end == argv[1] || *end || minutes < -840 || minutes > 840 || minutes % 5)
                 goto usage;
             s.utc_auto = 0;
-            s.utc_offset_q = (int8_t)(minutes / 15);
+            settings_zone_set(&s,(int)minutes);
         }
         settings_set(&s);
         return 0;

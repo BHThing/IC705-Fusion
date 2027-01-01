@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Build a self-contained, bilingual radio screen viewer. Use the actual PNG
-captures of the P2.2 host and ARM suites, with no network calls."""
+captures of the P2.3 host and ARM suites, with no network calls."""
 import argparse
 import base64
 import json
@@ -10,6 +10,31 @@ from pathlib import Path
 from PIL import Image
 
 GROUPS = [
+    ('网络校时','点首页顶部时钟，或从 MENU → SET → 时间设置进入。这里用 ARM 回放和本地授时测试包演示，日期和往返时间是测试值。',[
+        ('%time-ntp','自动获取网络时间','首次使用默认打开 NTP 自动。成功连网后查询，成功后约每小时更新。查看上次校时的 UTC 时间与往返毫秒数。'),
+        ('%time-wlan','先连 WLAN','点右上角 Wi-Fi 或联网，扫描并连接可信的无线网络。未连接时等待，不会自行选择陌生热点。'),
+        ('%time-server','选择服务器','默认为 ntp.nict.jp，也可指定可信的域名或局域网 IPv4 地址。使用 UDP 123，无需填写协议、路径和端口。'),
+        ('%time-zone','设置本地时差','设置 UTC 偏移，步进 5 分钟。图中为测试值。北京时间选 UTC+08:00，日本时间选 UTC+09:00。'),
+        ('%time-gps','GPS 与网络同时开启','使用有效的 GPS 时间。GPS 失效后，可使用近期有效且与 GPS 一致的网络样本。'),
+        ('%time-manual','按本地日期和时间输入','转 MAIN 或 MULTI 修改，按 MULTI 换项。保存会关闭 GPS 和 NTP 两种自动校时，可在时间页重新打开。'),
+        ('%time-offline','没有可用网络','离线时不会刷新成功时间。点立即校时可单次查询，先确认已连接 WLAN。'),
+        ('%time-retry','查询失败后再试','自动模式遇到一般网络错误时，依次等 1、5、15、60 分钟重试。连续超时请确认路由器和网络允许 UDP 123。'),
+        ('%time-deny','服务器拒绝请求','不再自动重试该服务器。核对地址，改用可信的其他时间源。'),
+        ('!sat-ntp','用 NTP 预览过境','有有效星历和位置时，近期网络时间或手动时间可用于预览。实际跟踪与定时发射仍保留 GPS 时间要求。'),
+    ]),
+    ('主页与仪表','按当前工作方式区分短按、长按和旋转。首页与日版说明书的逐项对应及尚未恢复的部分见操作对照表。',[
+        ('%home-jp','日版测试场景','画面来自软件测试。频率和模式请以自己实机为准。点击 MHz 位选波段、kHz 位切换 TS，长按 Hz 位切换精调。'),
+        ('%home-vm','VFO 与存储操作','点右侧 VFO 或存储标记。点 A/B 切换，长按复制。选择 MEMO 后用 MULTI 选信道。'),
+        ('%home-call1','调用 C1','在 144 或 430 MHz 波段按 CALL 调出呼叫信道，再按可返回。'),
+        ('%home-call2','C2 数字呼叫','呼叫状态下转 MULTI 选择 C1、C2 及相应波段。操作前保持发射关闭。'),
+        ('%home-mw','存储写入确认','长按 MW 后选目标。先核对将被覆盖的内容再确认，EXIT 可退出。'),
+        ('%home-select','选择扫描标记','选择存储信道后点 SELECT 轮换标记。长按可设置选择扫描条件。'),
+        ('%home-mpad','临时记忆','长按 MPAD 保存，短按依次调出。临时记录与常规存储信道分开。'),
+        ('%home-locked','主旋钮锁定','长按 SPEECH 切换主旋钮锁。短按在模拟接收条件允许时播报频率和模式。'),
+        ('%home-quick','快捷菜单','通过 QUICK 查找接收回放、保存回放、仪表切换和 GPS 信息。'),
+        ('%home-meter-options','仪表轮换范围','选要显示的项目。首页短点表头，按所选范围轮换发射仪表。'),
+        ('%home-dashboard','主频率与多项仪表','长按表头或通过 MENU 打开仪表。无有效测量时显示短横线。点仪表返回。'),
+    ]),
     ('滚轮调频差','先选 VFO 与 FM，关闭 SPLIT 和发射微调。以下只看预览，保持发射关闭。',[
         ('~func','打开 FUNCTION 第 2 页','按电台实体 FUNCTION，点底部的 2。第二页左上角为 DUP。'),
         ('~minus','短点 DUP 选择方向','OFF → DUP− → DUP+ → OFF。DUP− 让发射频率比接收低。短点立即选择方向，OFF 时编辑数值仍然同频。'),
@@ -28,6 +53,8 @@ GROUPS = [
         ('~fil1','短点循环三档','点主屏左上方 FIL，在 FIL1、FIL2、FIL3 间循环。每种模式保留选档。'),
         ('~filter','长按约 1 秒打开 FILTER','点 FIL 换槽。点 BW 后转主旋钮改变带宽。再次点 BW 或按 EXIT 结束调节。'),
         ('~bw','按主旋钮步进调宽度','例图 USB 的 FIL3 从 1.8 调到 2.1 kHz。星号表示自定义。按住 DEF 约 1 秒恢复本档默认宽度。'),
+        ('^arm-pbt-home','在主页转 TWIN PBT','短按选择 PBT1 或 PBT2。旋转时浮窗显示所选边沿和实际 BW、SFT，停转后自动收起。'),
+        ('^arm-pbt-shift','切换通带边沿','两路移动方向和距离共同决定通带。长按 TWIN PBT 约 1 秒清除两侧偏移，松手不再切换。'),
         ('^arm-twin','调节双 PBT','ARM 程序回放。短按 TWIN PBT 选择第 1 或第 2 路，转动移动边沿。2.7 kHz 滤波器两路分别 +150 和 −100 Hz，交集为 2.45 kHz。'),
         ('~sft','整体平移','两侧同向同量，宽度不变。长按 TWIN PBT 约 1 秒，两路一起回零。'),
         ('~def','选择 SHARP 或 SOFT','SSB 和 CW 可调形状，点 SHARP 或 SOFT 切换。长按 DEF 不会误改已选形状。'),
@@ -48,10 +75,36 @@ GROUPS = [
         ('~column','快捷调节栏','按一下 MULTI，先点选项目再转动。可以长按支持的项目，把它固定给 MULTI。'),
         ('~bound','解除固定功能','点右上角的 MIC G 等标记，或按住 MULTI 约 1 秒解除绑定。'),
     ]),
-    ('关机充电','关机后插 DC 的唤醒源已配置。真实电流、亮灯及满充停充仍待实机核对。',[
+    ('接收调整','通过 FUNCTION 选择当前模式支持的功能。信号、历史呼号和电平都来自测试输入。',[
+        ('%control-function','第一组功能','选择 P.AMP/ATT、AGC、NOTCH、NB 或 NR。第二组由底部 2 进入。'),
+        ('%control-agc','AGC 时间常数','短点 AGC 选择快、中、慢。长按打开各档时间常数，转 MAIN 调整，长按 DEF 恢复默认。'),
+        ('%control-nb','脉冲抑制','长按 NB，选中电平、深度或宽度再转 MULTI。'),
+        ('%control-nr','降噪','长按 NR 后转 MULTI 调整降噪级别。'),
+        ('%control-notch','手动陷波','支持 MN 的模式可以选择中心频率和宽度。自动陷波 AN 与手动陷波的可用性随模式而变。'),
+        ('%rx-cw','CW 自动对准','在 CW 接收中，短按 AUTO TUNE。检测到稳定单音才更改频率。可按 EXIT 取消。'),
+        ('%rx-cwr','反向 CW','CW-R 接收时使用反向频率修正，测试不需要发射。'),
+        ('%rx-data','数据模式','在模式页点 DATA。SSB-D、AM-D、FM-D 分别保留滤波器设置，音频接口需单独配置。'),
+        ('!quarter','四分之一速度','在适用模式下关闭 TS 再选 1/4，便于主旋钮微调。'),
+        ('%rx-dsql','D-STAR 数字静噪','FUNCTION 中短点 D.SQL 切换关闭、呼号静噪和数字码静噪。'),
+        ('%rx-code','选择 CSQL 数字码','长按 D.SQL 打开 00 至 99 数字码选择。可以旋转或点加减，长按 DEF 恢复 00。'),
+        ('%rx-cs','D-STAR 回叫对象','在 D-STAR 下按 RX→CS，选择接收历史中的对象。确认会写入目标呼号，退出不会自动发射。'),
+        ('%control-ovf','输入过载','有过载报告时显示 OVF。核对接收信号强度、前置放大和衰减设置。'),
+    ]),
+    ('频谱','按 M.SCOPE 控制显示面积。图中频谱为模拟信号，固定量程的边界以 kHz 输入。',[
+        ('!scope-mini','迷你频谱','短按 M.SCOPE 可在迷你频谱和隐藏之间切换。'),
+        ('!scope-full','展开频谱','长按 M.SCOPE 打开完整视图。SPAN 轮换范围，HOLD 暂停，CENT/FIX 在中心和固定之间切换。'),
+        ('%control-scope','第二排按键','用左下角页码切换。可以设置参考电平、速度和标记。'),
+        ('%control-ref','参考电平','打开 REF，用 MAIN 或 MULTI 调整，步进 0.5 dB。长按 DEF 复位。'),
+        ('%scope-scroll-c','中心滚动','中心模式下长按 CENT/FIX 进入滚动。仍可改 SPAN。'),
+        ('%scope-scroll-f','固定滚动','固定模式下长按 CENT/FIX 进入滚动。点 EDGE 轮换四组边界。'),
+        ('%scope-editor','编辑上下边界','长按 EDGE，选择槽位和上下限。可转 MAIN 或 MULTI，按 MULTI 切换 1、10、100 kHz。'),
+        ('%scope-invalid','拒绝无效范围','核对上下界顺序、频段和跨度。长按 DEF 恢复草稿，按 ENT 保存，EXIT 取消。'),
+        ('%scope-far','超出硬件可用范围','远离当前接收频率时不能把旧频谱当成当前读数。请先返回有效范围。'),
+    ]),
+    ('关机充电','两种顺序都自动尝试。先用原厂验证供电。接线前关闭外部电源，接好后再打开。真实电流、亮灯和满充停充待验证。',[
         ('extension','查看 DC 检测','MENU → 扩展 → 关机充电。仅作开机检查，不必每次进入或启用。'),
         ('charge','只用电池正常关机','先拔掉 USB、DC，正常长按 POWER 关机并松开。等待完全关机后，随时可接入符合手册要求的直流电源，没有两分钟限制。'),
-        ('supply','识别 DC 插孔','开机时插拔可检查 DC 检测与电源电压。若已插 DC 关机，需先拔掉再接入才会产生新边沿。'),
+        ('supply','识别 DC 插孔','开机时已接 DC，正常关机并松开 POWER，保持 DC 接通。程序自动尝试一次芯片复位以交接充电，可能短暂停充。'),
         ('both','断开 USB 后再测','关机后的橙灯、电流和停充需实机验证。电脑无法通过断开的 USB 继续监测。'),
         ('high','充满与熄灯','由原厂充电程序接管是设计目标。灯灭还可能是温度或供电异常。需对照电池电量和外部供电读数。'),
         ('low','电池与温度','使用健康、未满电的原装电池，环境 10–40 °C。图中为模拟电压，不要故意放空电池。'),
@@ -68,7 +121,7 @@ GROUPS = [
         ('review','核对再保存','核对两行数据与方向，确认后覆盖之前保存的点。示例为模拟坐标。'),
         ('manual-saved','无 GPS 也可定位','手动坐标不伪造 GPS 数据或 UTC。天气、传播、地图和卫星可使用保存的位置。'),
         ('bad-lat','越界提示','纬度为 0 至 90，经度为 0 至 180。方向不需要输入正负号。'),
-        ('write-error','写卡失败','写入失败时保留旧位置。正常关机后检查 SD 卡，请勿带电拔卡。'),
+        ('write-error','写卡失败','写入失败时保留旧位置。正常关机后检查 SD 卡，请勿在电台开机时拔卡。'),
         ('clear-confirm','清除已保存的坐标','清除需要第二次确认。若只希望停用固定位置，切成实时 GPS 即可。'),
     ]),
     ('菜单和工具','常用三页由主程序打开，按 EXIT 逐级返回。',[
@@ -86,7 +139,7 @@ GROUPS = [
         ('restored-app-grid','应用安装状态刷新','卡片资源读取完成，应用状态更新为已安装。'),
     ]),
     ('常用操作','仅供查看操作路径，点击本页面不会控制电台。',[
-        ('@boot','启动选择','断开外接电源和 USB，装好已验证的卡，仅用电池轻按 POWER。选择 Fusion P2.2。'),
+        ('@boot','启动选择','断开外接电源和 USB，装好已验证的卡，仅用电池轻按 POWER。选择 Fusion P2.3。'),
         ('@stock','切换原厂','断开 USB 和 DC。启动选择页点原厂并确认关机，再用电池按住 POWER 至少 0.5 秒后松开。'),
         ('@home','接收主页','首次验证保持发射关闭。频率、呼号及状态均来自测试环境。'),
         ('@meters','多项仪表','MENU 第 1 页 → 仪表。主频率保留，显示多个仪表。'),
@@ -103,7 +156,7 @@ GROUPS = [
 PAGE = """<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
-<title>IC-705 · Fusion P2.2 界面与操作</title><style>
+<title>IC-705 · Fusion P2.3 界面与操作</title><style>
 *{box-sizing:border-box}body{margin:0;color:#e3edf8;background:#08121e;font:16px/1.6 system-ui,"Microsoft YaHei",sans-serif}main{max-width:1180px;padding:34px 32px 36px;margin:auto}header,.row,.foot,nav,.choice{display:flex;align-items:center;gap:12px}header,.row,.foot{justify-content:space-between}
 b,button,h1,h2{font-weight:600}b{color:#5ce8f9;letter-spacing:1.6px;font-size:14px}h1{font-size:clamp(23px,3vw,34px);line-height:1.35;letter-spacing:.02em;margin:8px 0}p{margin:6px 0}button{cursor:pointer;font:inherit;color:#aec6dc;background:#142639;border:1px solid transparent;border-radius:10px;padding:9px 16px}button:hover{color:#ecf6ff;background:#1f364e}button:focus-visible{outline:2px solid #73d6ff;outline-offset:3px}button[aria-pressed=true]{color:#041623;background:#62e1f4}button:disabled{opacity:.42;cursor:default}
 .small,.foot{font-size:14px;color:#99b2ca}.choice{gap:4px;padding:4px;border:1px solid #25394c;border-radius:14px}.choice button{padding:5px 13px;font-size:14px}
@@ -123,7 +176,7 @@ summary{cursor:pointer;color:#79e3f3}summary:focus-visible{outline:2px solid #73
 #dialkeys .small{margin:4px 0}#dialkeys output{letter-spacing:.01em}
 @media(max-width:540px){#calc{grid-template-columns:1fr}#calc output{font-size:21px}details{padding:10px 12px}main{padding-top:18px}nav{gap:6px}nav button{padding:7px 10px}}
 </style></head>
-<body><main><header><div><b>IC-705　/　FUSION P2.2</b><h1>电台界面与操作</h1><p class="small">480 × 272 模拟器与 ARM 回放　·　离线浏览</p></div><div class="choice" aria-label="屏幕语言"><button id="zh">中文</button><button id="en">English</button></div></header>
+<body><main><header><div><b>IC-705　/　FUSION P2.3</b><h1>电台界面与操作</h1><p class="small">480 × 272 模拟器与 ARM 回放　·　离线浏览</p></div><div class="choice" aria-label="屏幕语言"><button id="zh">中文</button><button id="en">English</button></div></header>
 <nav aria-label="功能"></nav><p id="tip"></p><div class="grid"><section><figure><img id="shot" width="480" height="272" alt=""></figure>
 <article aria-live="polite"><div class="row"><span id="count"></span><div class="choice"><button id="prev" aria-label="前一页">←</button><button id="next" aria-label="下一页">→</button></div></div><h2 id="name"></h2><p id="detail"></p></article>
 <details id="practice"><summary>用鼠标滚轮试调频差</summary>
@@ -146,8 +199,8 @@ function make(el,items,callback){
 }
 function show(){
  const rows=groups[group][2], [id,title,body]=rows[index];
- find('#practice').hidden=group!==0;
- const name=id.replace(/^[@~^]/,'');
+ find('#practice').hidden=groups[group][0]!=="滚轮调频差";
+ const name=id.replace(/^[@~^%!]/,'');
  try{history.replaceState(null,'','#'+name+(lang?'-en':''))}catch(e){}
  find('#name').textContent=title;find('#detail').textContent=body;
  find('#shot').src=imgs[id][lang];find('#shot').alt=title+(lang?" English":" 中文");
@@ -186,7 +239,7 @@ function route(){
  const id=location.hash.slice(1).replace(/-en$/,'');
  lang=Number(location.hash.endsWith('-en'));
  for(let g=0;g<groups.length;g++){
-  const i=groups[g][2].findIndex(x=>x[0].replace(/^[@~^]/,'')===id);
+  const i=groups[g][2].findIndex(x=>x[0].replace(/^[@~^%!]/,'')===id);
   if(i>=0){change(g);index=i;show();return}
  }
  change(0)
@@ -223,6 +276,8 @@ def main():
     parser.add_argument('--main',type=Path,required=True)
     parser.add_argument('--panel',type=Path,required=True)
     parser.add_argument('--arm',type=Path,required=True)
+    parser.add_argument('--newarm',type=Path,required=True)
+    parser.add_argument('--newpanel',type=Path,required=True)
     parser.add_argument('--out',type=Path,required=True)
     a=parser.parse_args()
     imgs={}
@@ -234,6 +289,8 @@ def main():
             for lang in ('zh','en'):
                 p=a.main/(('en-' if lang=='en' else '')+name[1:]+'.png') if name.startswith('@') else a.tools/(lang+'-'+name+'.png')
                 if name.startswith('~'): p=a.panel/(lang+'-'+name[1:]+'.png')
+                if name.startswith('%'): p=a.newarm/(lang+'-'+name[1:]+'.png')
+                if name.startswith('!'): p=a.newpanel/(lang+'-'+name[1:]+'.png')
                 if name.startswith('^'): p=a.arm/(lang+'-'+name[1:]+'.png')
                 with Image.open(p) as im:
                     assert im.size==(480,272) and im.format=='PNG'

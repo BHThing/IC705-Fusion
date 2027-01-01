@@ -4,6 +4,8 @@
 #define DSTAR_H
 #include <stdint.h>
 
+/* Only the local D-STAR voice squelch. Code is 0..99, monitor is momentary. */
+extern volatile uint8_t dstar_csql_code, dstar_monitor, dstar_active_flags;
 struct dstar_stats {
     uint32_t syncs, lost, headers, headers_bad, syncs_missed, voice, calls;
     uint32_t tx_starts, tx_frames, underruns;

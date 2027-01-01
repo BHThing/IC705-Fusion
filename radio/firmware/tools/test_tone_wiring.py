@@ -93,7 +93,17 @@ ok(re.search(r"open\s*=\s*open\s*&&\s*radio_tone_open\s*;", sq),
 i_and = sq.find("open = open && radio_tone_open")
 i_cmd = sq.find("cmd(audio_word(open))")
 ok(0 <= i_and < i_cmd, "squelch: the tone counted before the 01 word goes")
-ok(not re.search(r"\bopen\s*=\s*1\s*;", sq[i_and:]), "squelch: nothing opens it again after the tone")
+# IM 2-1: the one intentional exception is the physical XFC monitor.
+# The continuous FM gate and busy-channel lockout still use actual RF.
+override="if (panel_monitoring()) open=1;"
+check=body(src,"panel_monitoring")
+ok("return radio_want_xfc && panel_monitor(radio.mode,1,radio.rx,radio_tx.on," in check
+   and "radio.rit_on,txfreq_dtx(),txfreq_split(),duplex_dir_at(radio.mode,radio.hz,0)" in check,
+   "physical XFC and RX-only mode check gate the temporary monitor")
+ok(0 < sq.find("air_open = open;") < i_and < sq.find(override) < i_cmd,
+   "XFC monitoring comes after the channel lockout sample and normal tone test")
+ok(not re.search(r"\bopen\s*=(?!=)", sq[sq.find(";",i_and)+1:].replace(override,"",1)),
+   "squelch: only the held monitor can temporarily open a shut tone gate")
 
 ts = body(src, "tone_send")
 ok(ts != "", "tone_send() found")

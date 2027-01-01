@@ -23,12 +23,12 @@ class Dials(Panel):
         self.keyq=[]
         self.edges=0
         self.moves=0
-        self.phase={PBT:0,MULTI:2}
+        self.phase={PBT:0,AF:0,MULTI:2}
         im.cpu.mem_map(0xfcfe0000,0x20000)
         self.half(PPR8,0xC80)   # Released POWER, both lines high on MULTI
         for label in ('sublink_poll','keys_mic_sample','keys_from_start','touch_read','usb_state'):
             self.intercept(label,lambda cpu:0)
-        self.intercept('keys_event',lambda cpu:(self.keyq.pop(0)&0xffffffff) if self.keyq else 0)
+        self.key_stub=self.intercept('keys_event',lambda cpu:(self.keyq.pop(0)&0xffffffff) if self.keyq else 0)
         self.intercept('settings_ready',lambda cpu:1)
         self.val('dsp_from_sd',1)
         self.setstation(439540000,FM)
@@ -53,7 +53,7 @@ class Dials(Panel):
         if n is not None: self.im.put(addr,words(n&0xffffffff))
         return self.im.integers(addr)[0]
     def setstation(self,hz,mode):
-        self.im.put(self.im.addr['radio'],words(hz,1,mode,28 if mode==FM else 8,35,0,180,0 if mode==FM else 3,1))
+        self.im.put(self.im.addr['radio'],words(hz,1,mode,28 if mode==FM else 8,35,0,180,3 if mode in (0,1) else 0,1))
         self.val('radio_want_hz',0)
         self.val('radio_want_mode',-1)
         self.val('radio_want_filter',-1)
@@ -82,8 +82,8 @@ class Dials(Panel):
             # The counter is 16-bit. Underflow/wrap are intentional.
             self.half(TCNT1,self.readhalf(TCNT1)+delta)
         else:
-            assert knob in (PBT,MULTI)
-            bit=10 if knob==MULTI else 0
+            assert knob in (PBT,MULTI,AF)
+            bit=10 if knob==MULTI else 8 if knob==AF else 0
             for _ in range(abs(delta)):
                 self.phase[knob]=(self.phase[knob]+(1 if delta>0 else -1))%4
                 v=(0,1,3,2)[self.phase[knob]]
@@ -208,6 +208,59 @@ class Dials(Panel):
         assert not im.call('p2_filter_active')
         assert self.val('radio')==7070400 and not self.val("radio_want_hz")
         assert not self.val('radio_tx') and not im.call('tx_guard_enabled')
+        # Main-screen test: drive the sub-CPU's key bitmap rather than
+        # supplying logical presses to the queue. No test stub for PBT.
+        assert not self.keyq
+        im.cpu.hook_del(self.key_stub)
+        ports=EVENT+640
+        im.put(ports,bytes(0x100))
+        self.intercept("sublink_regs",lambda cpu:ports)
+        def twin(down):
+            self.half(ports+0x33,down)
+            self.event(0,TWIN,down)
+        assert im.call('p2_pbt_selected')==1
+        twin(1)
+        self.now+=91
+        twin(0)
+        self.draw()
+        assert im.call('p2_pbt_selected')==0 and im.call('p2_pbt_visible')
+        self.wheel(PBT,1)
+        self.edges_if(0,0,2400,0)
+        self.wheel(PBT,1)
+        self.edges_if(50,0,2350,25)
+        twin(1)
+        twin(0)
+        self.wheel(PBT,-2)
+        self.edges_if(50,-50,2300,0)
+        self.draw()
+        self.capture('arm-pbt-home')
+        assert im.call('p2_pbt_selected')==1 and im.call('p2_pbt_visible')
+        self.wheel(PBT,4)
+        self.edges_if(50,50,2400,50)
+        self.draw()
+        self.capture('arm-pbt-shift')
+        # No screen refresh while held. Release must perform CLR once.
+        twin(1)
+        self.now+=1060
+        twin(0)
+        self.edges_if(0,0,2400,0)
+        assert im.call('p2_pbt_selected')==1
+        self.now+=1850
+        self.draw()
+        assert not im.call('p2_pbt_visible')
+        self.wheel(PBT,1)
+        self.setstation(439540000,FM)
+        self.draw()
+        self.wheel(PBT,12)
+        twin(1)
+        twin(0)
+        assert not im.call('p2_pbt_visible') and im.call('p2_pbt_selected')==1
+        self.setstation(7070400,USB)
+        self.draw()
+        self.wheel(PBT,1)
+        self.edges_if(0,0,2400,0)
+        assert self.val('radio')==7070400 and not self.val('radio_want_hz')
+        print(self.prefix+'P8_0/1 + sub-CPU 0x33 bit0: main PBT1/2, live preview, IF shift, delayed CLR and FM guard passed')
         print(self.prefix+'PASS. JP, MULTI, RIT, FIL, BW, TWIN PBT and DEF,', self.moves,
               'queue events,',self.edges,'GPIO transitions. TX disabled.',flush=True)
 

@@ -6,6 +6,9 @@
 #include "utc_clock.h"
 #include "FreeRTOS.h"
 #include "task.h"
+#if defined(FUSION_CLOCK) || defined(SIM)
+#include "p2_clock.h"
+#endif
 
 /* a Unix time into *date (YYYYMMDD) and *time (HHMMSS) */
 static void fill(uint32_t unix_s, uint32_t *date, uint32_t *time)
@@ -68,7 +71,20 @@ int qso_time_now(uint32_t *date, uint32_t *time, char *src)
     uint32_t d, t;
     char s;
 
+#if defined(FUSION_CLOCK) || defined(SIM)
+    /* A manually set local time must not be hidden by yesterday's
+     * per-logbook GPS hold. H means inspect the timestamp as for the RTC. */
+    struct utc_now clock;
+    enum utc_src selected=utc_clock_get(&clock);
+    if (selected==UTC_MANUAL || selected==UTC_NET_HELD) {
+        fill(clock.unix_s,date,time);
+        if (src) *src='H';
+        return 1;
+    }
+    gps_unix=selected==UTC_GPS?clock.unix_s:0;
+#else
     gps_unix = timeset_unix(&gps, now);     /* 0 if the GPS time is not current */
+#endif
     net_unix = qso_net_time(now);           /* 0 if there is no fresh network time */
     taskENTER_CRITICAL();
     r = qso_time_pick(gps_unix != 0, gps_unix, net_unix != 0, net_unix, now, &hold, &d, &t, &s);

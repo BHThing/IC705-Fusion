@@ -93,6 +93,7 @@
 #include "audio_ui.h"
 #include "rec.h"
 #include "replay.h"
+#include "p2_voice.h"
 #include "vmem.h"
 #include "usb_tx.h"
 #include "gen_tx.h"
@@ -139,7 +140,6 @@
 #include "contest_card.h"
 #include "qso_log.h"
 #include "needed_card.h"
-#include "qso_ntp.h"
 #include "scout_run.h"
 #include "menu_ui.h"
 #include "tx_guard.h"
@@ -165,7 +165,7 @@
 #include "apps.h"
 #include "utc_clock.h"
 
-#define APP_NAME "Fusion P2.2 / ShackBox (FreeRTOS " tskKERNEL_VERSION_NUMBER ", LVGL 9.2.2)"
+#define APP_NAME "Fusion P2.3 / ShackBox (FreeRTOS " tskKERNEL_VERSION_NUMBER ", LVGL 9.2.2)"
 const char app_name[] = APP_NAME;      /* SET > Others (others_ui.h) */
 
 #define C_BG     0x10141C
@@ -216,11 +216,21 @@ static uint32_t now_ms(void)
     return (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
 }
 
+static volatile uint32_t power_taps;
 static void show_input(lv_obj_t *key, lv_obj_t *dials)
 {
     static int turned[DIAL_COUNT], first_said;
     struct input_event e;
     int turned_now = 0;
+    static uint32_t seen;
+    uint32_t taps=power_taps;
+    if (seen!=taps) {
+        if (((seen^taps)&1u) && !p2_start_active() && !p2_return_active()) {
+            apo_last=now_ms();
+            display_ui_power();
+        }
+        seen=taps;
+    }
 
     for (;;) {                          /* the panel's, then the console's */
         if (input_get(&e)) {
@@ -364,7 +374,7 @@ static void gui_task(void *arg)
         uint32_t t = ticks(), ms;
 
         show_input(key, dials);
-        web_kbd_lv_poll(now_ms());      /* the web keyboard's keys into the focused field */
+        if (!display_ui_dark()) web_kbd_lv_poll(now_ms());      /* the web keyboard's keys into the focused field */
         lv_timer_handler();
         radio_ui_flush();
         ms = (ticks() - t) / TICKS_PER_MS;
@@ -655,9 +665,14 @@ static void power_task(void *arg)
     for (;;) {
         vTaskDelay(1);                  /* 1 ms: the encoders' every step */
         dials_sample();
-        if (!power_key())
-            held = 0;
-        else if (!held)
+        if (!power_key()) {
+            if (held) {
+                TickType_t duration=xTaskGetTickCount()-held;
+                if (duration>=pdMS_TO_TICKS(1000)) app_switch_off();
+                if (duration>=pdMS_TO_TICKS(35)) ++power_taps;
+            }
+            held=0;
+        } else if (!held)
             held = xTaskGetTickCount();
         else if (xTaskGetTickCount() - held >= pdMS_TO_TICKS(1000)) {
             app_switch_off();
@@ -684,7 +699,7 @@ static int put_dials(struct settings *s, void *arg)
     s->scope_khz = (uint16_t)radio.scope_khz;
     s->scope_fix = (uint8_t)radio.scope_fix;
     s->rx_saved = 1;
-    duplex_store_dir(s);                /* with the frequency: after REV each is wrong without the other */
+    if (!p2_is_mem()) duplex_store_dir(s); /* with the frequency: after REV each is wrong without the other */
     return 1;
 }
 
@@ -824,6 +839,7 @@ static void dsp_task(void *arg)
             /* what the dials did, into the settings: saved a few seconds
              * after the last change (settings_poll) */
             settings_get(&s);
+            p2_voice_poll();
             replay_poll(s.replay_len);  /* instant replay: its store as set, its playback fed */
             pskrep_poll(xTaskGetTickCount() * portTICK_PERIOD_MS, &s);     /* PSKReporter's spots, once a second (pskrep.h) */
             morse_play_poll();          /* MENU > DIGITAL > MORSE: its side tone fed (speaker only) */
@@ -833,10 +849,10 @@ static void dsp_task(void *arg)
             dv_send_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);    /* D-STAR's memory send, auto reply */
             /* a code plug channel's frequency is not the VFO's (cp_tune.h),
              * nor where the hotspot's RF MODE AUTO has the radio (hs_tune.h) */
-            if (radio.hz && ((tx_guard_cp_vfo() && !hotspot_tuned() && (s.hz != radio.hz || s.mode != radio.mode + 1)) || s.af != radio.volume ||
+            if (radio.hz && ((tx_guard_cp_vfo() && !hotspot_tuned() && !p2_is_mem() && (s.hz != radio.hz || s.mode != radio.mode + 1)) || s.af != radio.volume ||
                              s.bt_af != radio.bt_volume || s.rf != radio.rf_gain || s.sql != radio.sql ||
                              s.scope_khz != radio.scope_khz || s.scope_fix != radio.scope_fix ||
-                             s.dup_dir != duplex_dir_saved() || !s.rx_saved))
+                             (!p2_is_mem() && s.dup_dir != duplex_dir_saved()) || !s.rx_saved))
                 settings_update(put_dials, 0);  /* these only: @s is older than what a page (or a code
                                                    plug pick) may have saved since */
         }
@@ -982,7 +998,6 @@ static void card_poll(void)
     usb_audio_poll();                   /* USB audio: the feed while the PC streams (usb_audio.h) */
     contest_card_poll();                /* MENU > DIGITAL > CONTEST: the log read, appended, exported */
     qso_log_poll();                     /* the one whole-radio logbook: BOOK\LOG.ADI appended, the read side (qso_log.h) */
-    qso_ntp_poll();                     /* network time for the logbook, when on (qso_ntp.h; off by default) */
     needed_card_poll();                 /* the needed flags' store: BOOK\NEEDED.BIN loaded/rebuilt (needed_card.h) */
     apps_card_poll();                   /* MENU > DIGITAL > APPS: the list, START (nothing until opened) */
     eebackup_poll();                    /* the EEPROMs to \IC-705, once the radio is up (eebackup.h) */

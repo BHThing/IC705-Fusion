@@ -43,7 +43,10 @@
 #define UTC_CLOCK_SET_CHIP 0
 #endif
 
-enum utc_src { UTC_NONE, UTC_CHIP_RAW, UTC_CHIP, UTC_HELD, UTC_GPS };
+/* APP also selects checked network time and an explicit manual UTC.
+ * These are for the station clock. They never qualify as GPS time. */
+enum utc_src { UTC_NONE, UTC_CHIP_RAW, UTC_CHIP, UTC_HELD, UTC_GPS,
+               UTC_NETWORK, UTC_NET_HELD, UTC_MANUAL };
 
 struct utc_now {
     enum utc_src src;

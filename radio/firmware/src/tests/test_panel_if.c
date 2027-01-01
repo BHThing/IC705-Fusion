@@ -38,6 +38,51 @@ static void check_width(int m,int hz,int code)
 
 int main(void)
 {
+    static const unsigned steps[]={1,10,100,500,1000,5000,6250,8333,9000,10000,12500,20000,25000,50000,100000};
+    for (unsigned i=0;i<sizeof steps/sizeof steps[0];i++) {
+        CHECK_EQ(panel_step_factor(0,steps[i],1),steps[i]<=1000?5:2);
+        CHECK_EQ(panel_step_factor(1,steps[i],1),1);
+        CHECK_EQ(panel_step_factor(2,steps[i],1),2);
+        for (int j=0;j<3;j++) CHECK_EQ(panel_step_factor(j,steps[i],0),1);
+    }
+    for (int h=0;h<128;h++) for (int m=0;m<RADIO_MODES;m++) {
+        int simple=!(h&(16|32|64)), rit=(h&8)!=0;
+        int expected=!RADIO_MODE_DV(m) && !RADIO_MODE_FDV(m) &&
+                     (h&7)==3 && (simple || rit);
+        CHECK_EQ(panel_monitor(m,h&1,h&2,h&4,h&8,h&16,h&32,h&64),expected);
+    }
+    for (int m=0;m<RADIO_MODES;m++) {
+        int i=panel_data_bank(m);
+        if (m!=RADIO_USB && m!=RADIO_LSB && m!=RADIO_FM && m!=RADIO_AM) {
+            CHECK_EQ(i,-1); CHECK_EQ(panel_data_toggle(m),-1); continue;
+        }
+        CHECK(i>=0 && i<PANEL_DATA_N);
+        CHECK_EQ(panel_data_toggle(m),1);
+        for (int s=0;s<3;s++) {
+            int ssb=m==RADIO_USB || m==RADIO_LSB;
+            int width=ssb?(s==0?3000:s==1?1200:500):0;
+            CHECK_EQ(panel_data_nominal(m,s),width);
+            int def=panel_data_code(m,s,42);
+            CHECK_EQ(panel_if_decode(m,def),width);
+            if (ssb) {
+                int lo,hi;
+                CHECK(passband_edges(panel_if_base(m,s+2,def),&lo,&hi));
+                CHECK_EQ(hi-lo,width);
+            }
+            if (m!=RADIO_FM) {
+                int v=panel_if_code(m,m==RADIO_AM?3600:250);
+                CHECK(panel_data_change(m,s,v));
+                CHECK_EQ(panel_data_code(m,s,42),v);
+                uint8_t c[3]; CHECK_EQ(panel_data_export(i,c),1);
+                CHECK_EQ(panel_data_toggle(m),0);
+                CHECK_EQ(panel_data_code(m,s,42),42);
+                panel_data_restore(i,1,c);
+                CHECK_EQ(panel_data_code(m,s,42),v);
+            }
+        }
+        uint8_t blank[3]={0};
+        panel_data_restore(i,0,blank);
+    }
     static const int modes[]={RADIO_LSB,RADIO_USB,RADIO_CW,RADIO_CWR,RADIO_AM,RADIO_RTTY,RADIO_RTTYR};
     for (unsigned j=0;j<sizeof modes/sizeof modes[0];j++) {
         int m=modes[j],n=panel_if_count(m);
@@ -78,5 +123,22 @@ int main(void)
         CHECK_EQ(panel_if_twin(RADIO_FM,word,1200,-1200,0),word);
         CHECK_EQ(panel_if_twin(RADIO_DV,word,1200,-1200,0),word);
     }
+    for (unsigned j=0;j<sizeof modes/sizeof *modes;j++) {
+        int m=modes[j];
+        for (int a=0;a<3;a++) {
+            int original=panel_agc_code(m,a);
+            panel_agc_step(m,a,-40,0);
+            CHECK_EQ(panel_agc_code(m,a),255);
+            for (int i=0;i<13;i++) {
+                panel_agc_step(m,a,1,0);
+                CHECK_EQ(panel_agc_code(m,a),i+(m==RADIO_AM?2:0));
+            }
+            panel_agc_step(m,a,1,0);
+            CHECK_EQ(panel_agc_code(m,a),m==RADIO_AM?14:12);
+            panel_agc_step(m,a,0,1);
+            CHECK_EQ(panel_agc_code(m,a),original);
+        }
+    }
+    CHECK_EQ(panel_agc_code(RADIO_FM,1),0);
     return check_done("panel_if");
 }

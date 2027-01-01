@@ -37,6 +37,7 @@ volatile int radio_want_rf_gain = -1;
 volatile int radio_want_scope_khz = -1;
 volatile uint32_t radio_want_scope_lo, radio_want_scope_hi;
 volatile int radio_want_scope_fix = -1;
+volatile int radio_want_scope_clear;
 volatile int radio_want_rit_on = -1;
 volatile int radio_want_xfc;
 volatile int radio_want_rit = RADIO_RIT_NONE;
@@ -231,6 +232,7 @@ static int agc_of(int mode)
 int radio_func_ok(int func, int mode)
 {
     if (mode==RADIO_DV && func==RADIO_FUNC_FILTER && dsp_from_sd) return 1;
+    if (func==RADIO_FUNC_NOTCH && dsp_from_sd) return panel_notch_modes(mode)!=0;
 
     if (func == RADIO_FUNC_PREAMP)
         return radio.band >= 0 && radio.band <= HF_TOP_BAND;
@@ -556,7 +558,7 @@ int radio_rx_passband(int *lo, int *hi)
         int bank=panel_if_mode(radio.mode);
         int slot=radio_filter_slot(radio.mode,f);
         int code=slot>=0 && bank<FILP_MODES?radio_fil_preset[bank][slot]:0;
-        uint32_t word=panel_if_base(radio.mode,f,code);
+        uint32_t word=panel_if_base(radio.mode,f,panel_data_code(radio.mode,slot,code));
         word=panel_if_clip(radio.mode,word,radio_ssb_hpf,radio_ssb_lpf);
         struct panel_edges e;
         radio_passband=panel_if_twin(radio.mode,word,radio_pbt[bank],panel_pbt2[bank],&e);
@@ -845,6 +847,10 @@ static void requests(void)
         radio_bt_volume(v);
     if ((v = radio_want_rf_gain) >= 0 && v != radio.rf_gain)
         radio_rf_gain(v);
+    if (radio_want_scope_clear) {
+        radio_want_scope_clear=0;
+        radio.scope_hi=radio.scope_lo=0;
+    }
     if (radio_want_scope_hi) {
         uint32_t lo = radio_want_scope_lo, hi = radio_want_scope_hi;
 

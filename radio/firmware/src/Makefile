@@ -263,7 +263,9 @@ APP_SRC += app/usb_tx.c app/usb_tx_ui.c
 APP_SRC += apps/kit/kit_radio.c         # the pages' parts shared with the apps (dig_ui.c)
 $(OUT)/obj/app/dig_ui.o $(OUT)/obj/app/js8_ui.o: CFLAGS += -Iapps/kit
 APP_SRC += app/apps.c app/apps_ui.c app/app_cmd.c
-APP_SRC += $(wildcard app/p2_*.c)
+APP_SRC += $(wildcard app/p2_*.c) wifi/fusion_ntp.c
+$(OUT)/obj/app/qso_time.o $(OUT)/obj/app/utc_clock.o $(OUT)/obj/app/qso_ntp.o: CFLAGS += -DFUSION_CLOCK=1
+$(OUT)/obj/wifi/fusion_ntp.o: CFLAGS += -Iwifi/port -I$(SIMPLELINK) -Iapp
 # Fusion P2.2: power key and the DC jack can exit deep standby from
 # the radio and *every* SD app. Leave the recovery BOOT image alone.
 APP_SRC := $(subst drivers/power.c,drivers/power_dc.c,$(APP_SRC))
@@ -1483,7 +1485,7 @@ export TEST_SRC_preset := $(LANG_SRC) drivers/tx_guard.c \
 export TEST_SRC_dstar_pos := $(TEST_SRC_dv_area)
 # test_dstar_msg: D-STAR's TX message in the slow data, heard back by our own receiver (#123)
 TESTS += dstar_msg
-export TEST_SRC_dstar_msg := $(TEST_SRC_dv_area)
+export TEST_SRC_dstar_msg := $(TEST_SRC_dv_area) app/dv_set.c
 export TEST_SRC_scout := app/world_map.c app/sun.c $(LANG_SRC)
 export TEST_SRC_replay := $(LANG_SRC)
 export TEST_SRC_chirp_csv := $(LANG_SRC) drivers/tone_sql.c
@@ -1890,7 +1892,16 @@ export TEST_SRC_ardop := drivers/tx_guard.c app/sstv_pic.c
 # FUSION_REFERENCE=1 adds external sstv and PySSTV cross-checks.
 .PHONY: fusion-check fusion-core
 FUSION_OUT := $(OUT)/fusion
-FUSION_CORE := st4001 sstv_rx sstv_tx propagation_net wx_fetch tx_guard panel_if duplex txfreq charger fpga_choice settings
+export TEST_SRC_p2_clock := -Itests/host/sl_stub -DFUSION_CLOCK=1 app/p2_clock.c wifi/fusion_ntp.c app/qso_ntp.c $(SBX_MODES_HOST_LIB) -lpthread -ldl
+# These host tests include rxopt.c and filt.c directly. Resolve the
+# additional 0x5D04 option through the same filter as the radio.
+export TEST_SRC_mon := dsp/notch.c
+export TEST_SRC_tpf := dsp/notch.c
+export TEST_SRC_wfm_deemph := dsp/notch.c
+export TEST_SRC_p2_notch := drivers/rx_dsp.c drivers/panel_if.c drivers/passband.c drivers/filpreset.c dsp/notch.c dsp/filt.c
+export TEST_SRC_p2_cw_align := app/p2_cw_align.c app/audio_spec.c
+export TEST_SRC_p2_edges := app/p2_edges.c
+FUSION_CORE := p2_edges p2_cw_align p2_notch p2_clock st4001 sstv_rx sstv_tx propagation_net wx_fetch tx_guard panel_if duplex txfreq charger fpga_choice settings
 FUSION_LINK := $(SBX_MODES_HOST_LIB) -lm -ldl -lpthread
 FUSION_CC := $(HOSTCC) -O2 -Wall -Wextra -Werror -Iapp -Iinclude
 

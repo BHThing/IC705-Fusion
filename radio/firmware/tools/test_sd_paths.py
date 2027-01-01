@@ -88,6 +88,7 @@ NAME83 = re.compile(r"^[A-Z0-9_~$-]{1,8}\.[A-Z][A-Z0-9_~$-]{0,2}$")
 HOME = re.compile(r"(^SHACKBOX$)|\\(IC-705|SHACKBOX)\b|::(IC-705|SHACKBOX)\b|\b(IC-705|SHACKBOX)/", re.I)
 # literals shaped like a file name that are not one
 NOT_NAMES = {
+    "D.SQL",                            # radio_ui.c: D-STAR digital squelch button
     "P.AMP",                            # radio_ui.c: the power amplifier's button
 }
 # literals that are the program's name, not the folder (as "IC-705" alone
@@ -146,6 +147,8 @@ def self_test():
     ok(problems('c = "mmd -i x ::IC-705";'), "an mtools path is found")
     ok(problems('fat_find_in(0, "IC-705", 1, &d, &s);'), "the old folder's name is found where it is a folder")
     ok(problems('n = "SHACKBOX";'), "the new folder's name alone is found")
+    ok(not problems('n = "D.SQL";'), "digital squelch button is a caption")
+    ok(problems('fat_find_in(d, "D.SQL", 1, &c, &s);'), "digital squelch text is still forbidden as a path")
     ok(not problems('n = "P.AMP";'), "a button's label shaped like a name passes")
     ok(not problems('field(&o, "PROGRAMID", "ShackBox");'), "the program's name in a file's text passes")
     ok(problems('fat_mkdir(d, "ShackBox", 0, 0, &n);'), "... but not as a folder in a fat_ call")

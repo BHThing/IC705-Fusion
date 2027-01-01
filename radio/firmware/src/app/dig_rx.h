@@ -68,5 +68,7 @@ void dig_rx_status(struct dig_rx_status *out);
 uint32_t dig_rx_text(char *out, int cap, uint32_t seen);
 /* the newest @n samples of the 8 kHz audio (n <= 1024), oldest first */
 void dig_rx_audio(int16_t *out, int n);
+uint32_t dig_rx_position(void);
+int dig_rx_snapshot(uint32_t *seen,int16_t *out,unsigned n);
 
 #endif

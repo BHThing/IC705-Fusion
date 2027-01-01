@@ -419,9 +419,16 @@ def main():
        "radio_ui.c key_xfc(): only the XFC request (receive only), no longer refused as a transmit key")
     for p, s in files.items():
         rel = p.relative_to(root).as_posix()
+        if rel=="app/display_ui.c":
+            display_guard="if (!wake && (radio_tx.on || touched || pressed || radio_want_xfc)) return;"
+            ok(display_guard in body(s, "display_ui_power"),"blank screen must refuse a held XFC")
+            s=s.replace(display_guard,"",1)    # One exact read allowed. No assignment.
         if rel not in ("drivers/radio.c", "app/radio_ui.c") and "sim" not in p.parts:
             ok(not re.search(r"\bradio_want_xfc\b", s), "%s sets XFC (the screen's key only)" % rel)
 
+    sq=body(radio,"squelch")
+    ok(0 < sq.find("air_open = open;") < sq.find("if (panel_monitoring()) open=1;"),
+       "XFC never substitutes unmuted audio for the raw channel lockout")
     # -- Transmit OFF in the transmit code itself
     chain = tx_poll[tx_poll.find("if (want >= 0)"):]
     first_if = re.search(r"if\s*\(([^{]*)\)\s*\{", chain[chain.find("{") + 1:])
@@ -1749,8 +1756,21 @@ def main():
        "radio.c radio_replay_audio(): the 65 word and nothing else (69 is upstream's keyer's)")
     for p, s in files.items():
         rel = p.relative_to(root).as_posix()
-        if rel not in ("app/replay.c", "app/vmem.c", "app/morse_play.c", "drivers/radio.c") and "sim" not in p.parts:
+        if rel not in ("app/replay.c", "app/vmem.c", "app/morse_play.c", "app/p2_voice.c", "drivers/radio.c") and "sim" not in p.parts:
             ok(not re.search(r"\bradio_replay_audio\(", s), "%s sends the replay's 65 word" % rel)
+    voice=files.get(root/"app/p2_voice.c","")
+    allow=body(voice,"available")
+    play=body(voice,"p2_voice_poll")
+    ok(all(x in allow for x in ("!dsp_from_sd","!radio.rx","radio_tx.on","radio_ptt_held()",
+                                 "gen_tx_state()!=GEN_TX_IDLE","replay_playing()","RADIO_MODE_DV",
+                                 "RADIO_MODE_FDV","mem.state==VM_NONE","morse_play_busy()"))
+       and "if (state==STOP || !available()) { finish(); return; }" in play
+       and "if (v.state==STOP || radio_tx.on)" in play and "play_audio_put(" in play
+       and play.find("!available()") < play.find("radio_replay_audio(1);")
+       and "radio_replay_audio(0);" in body(voice,"finish")
+       and len(re.findall(r"\bradio_replay_audio\(",voice))==2
+       and not re.search(r"\b(radio_tx_\w+|tx_on|tx_retune|radio_request|radio_want_tx|gen_tx_(?!state)\w+|tx_guard_set_enabled)\b",voice),
+       "SPEECH owns the replay line only on idle analogue RX and stops on PTT or a competing owner")
     # voice memories play through the same line (app/vmem.c): the same
     # rules as replay.c's, refused and ended while transmitting
     vm = strip_comments((root / "app/vmem.c").read_text())
@@ -2427,8 +2447,17 @@ def main():
        and "txfreq_set_split(func_state[i]);" in ft
        and re.search(r"tx_guard_band_of\(target,target\)!=band.*?not_now\(cp_tune_stay\(\)\).*?txfreq_set_split_hz\(target\)\)return 0;\s*txfreq_set_split\(1\);",
                      body(ru,"p2_try_split"),flags=re.S)
-       and re.search(r"if\(radio_tx.on\)return;.*?if\(txfreq_split\(\) && !not_now\(cp_tune_stay\(\)\)\) \{\s*txfreq_set_split\(0\);",
-                     body(ru,"vfo_choose"),flags=re.S),
+       and "(!func_state[i] && !split_prepare(0))" in ft
+       and re.search(r"!cp_tune_keying\(\) && tx_guard_cp_vfo\(\) && split_prepare\(1\)\).*?txfreq_set_split\(1\);",
+                     body(ru,"func_held"),flags=re.S)
+       and all(rule in body(ru,"split_prepare") for rule in
+               ("radio_tx.on","p2_is_mem()","!tx_guard_cp_vfo()","cp_tune_keying()","hotspot_tuned()",
+                "band<0","not_now(cp_tune_stay())","tx_guard_band_of(to,to)!=band",
+                "other.mode!=m","!radio_mode_ok(m,to)","txfreq_set_split_hz(to)"))
+       and all("tx_guard_band_of(" in body(ru,fn) and "cp_tune_stay()" in body(ru,fn)
+               and "radio_tx.on" in body(ru,fn) and "tx_guard_cp_vfo()" in body(ru,fn)
+               for fn in ("match_ab","p2_try_split","split_prepare","split_by"))
+       and len(re.findall(r"\btxfreq_set_split_hz\(",ru))==4,
        "radio_ui.c: SPLIT the same")
     ok(re.search(r"if\s*\(!not_now\(cp_tune_stay\(\)\)\)\s*\{\s*txfreq_set_dtx\(!txfreq_dtx\(\)\);\s*txfreq_keep\(\);", ru) is not None
        and len(re.findall(r"\btxfreq_set_dtx\(", ru)) == 1, "radio_ui.c: dTX the same")
@@ -2471,7 +2500,7 @@ def main():
     ok(re.search(r"if\s*\(tx_guard_cp_vfo\(\) && !hotspot_tuned\(\)\)\s*radio_ui_remember\(s\);", body(mainc, "put_dials")) is not None
        and len(re.findall(r"\bradio_ui_remember\(", mainc)) == 1,
        "main.c put_dials(): a channel's frequency, or the hotspot's (RF MODE AUTO), never saved as the operator's VFO")
-    ok("tx_guard_cp_vfo() && !hotspot_tuned() && (" in body(mainc, "dsp_task"),
+    ok("tx_guard_cp_vfo() && !hotspot_tuned() && !p2_is_mem() && (" in body(mainc, "dsp_task"),
        "main.c dsp_task(): nor a save asked for because of it")
     # the receiver's own values saved alone (settings_update), never an
     # older copy of the settings over what a pick has just saved
@@ -4541,10 +4570,13 @@ def duplex_paths(root, files, radio):
             continue
         if rel=="app/radio_ui.c":
             prev=body(s,"func_preview")
-            call="duplex_plan(TXG_SRC_MIC,m,hz,hz,&d);"
-            ok(s.count(call)==prev.count(call)==1 and "txfreq_plan(" in prev and "tx_guard_freq(" in prev
-               and not re.search(r"\b(radio_tx_\w+|tx_on|tx_retune|radio_request|radio_want_tx|duplex_set\w*)\b",prev),
-               "FUNCTION reads the predicted TX frequency and checks it for display only")
+            plan=body(s,"preview_plan")
+            call="duplex_plan(TXG_SRC_MIC,m,hz,hz,d);"
+            ok(s.count(call)==plan.count(call)==1 and "txfreq_plan(" in plan and "tx_guard_freq(" in prev
+               and s.count("preview_plan(")==3 and prev.count("preview_plan(")==1
+               and "if (!preview_plan(hz,tuned_mode(),&d,&tx)) tx=0;" in body(s,"radio_ui_update")
+               and not re.search(r"\b(radio_tx_\w+|tx_on|tx_retune|radio_request|radio_want_tx|duplex_set\w*)\b",prev+plan),
+               "FUNCTION and the scope marker use a read-only TX frequency prediction")
             s=s.replace(call,"",1)
         ok(not re.search(r"\bduplex_plan\(", s), "%s asks duplex_plan() outside TX or display preview" % rel)
     ok(not re.search(r"\bduplex_(?:set|set_offset|set_auto|load|init)\(", radio),

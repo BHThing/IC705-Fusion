@@ -2,7 +2,7 @@
  * that have something behind them, the rest greyed with the reason.
  *
  *                              DV SET
- *   Digital SQL     [ OFF ] [ CSQL ] [ CODE ]        CODE: not yet
+ *   Digital SQL     [ OFF ] [ DSQL ] [ CSQL ]  hold D.SQL in FUNCTION to set code
  *   MY call         N0CALL (SET > My Station)
  *   RX History      [ ALL ] [ LATEST ]   one line a caller
  *   Received        headers 12, last flags 00  BK 0  EMR 0  kept quiet 1
@@ -12,7 +12,7 @@
  *   DV Fast Data    not yet
  *   BK, EMR, DV Data TX, TX Call Sign: TX locked (bench check first)  [return]
  *
- * CSQL (app/dv_set.h): a call is played only when its UR is our call, or
+ * DSQL (app/dv_set.h): a call is played only when its UR is our call, or
  * it carries BK or EMR. RX History LATEST: the RX HISTORY keeps a
  * caller's newest call only. Both kept in the settings (dv_dsql,
  * dv_rx_latest). */

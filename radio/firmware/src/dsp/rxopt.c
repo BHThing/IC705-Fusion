@@ -5,6 +5,7 @@
 #include "rxopt.h"
 #include "mon.h"
 #include "tpf.h"
+#include "notch.h"
 
 void rxopt_word(int w)
 {
@@ -16,4 +17,6 @@ void rxopt_word(int w)
     tpf_word(v);
   else if (kk == RXOPT_MON)
     mon_word(v);
+  else if (kk == RXOPT_NOTCH)
+    notch_word(v);
 }

@@ -19,6 +19,10 @@ from pathlib import Path
 
 ALLOWED = {
     "app/utc_clock.c": "it is here",
+    "app/p2_clock_ui.c": "source shown above station local and UTC clocks; manual input is explicit",
+    "app/p2_charge.c": "read-only time source/status telemetry on USB",
+    "app/p2_tools.c": "weather display and satellite preview only, no raw RTC for predictions, no TRACK",
+    "wifi/fusion_ntp.c": "SNTP originate echo, neither a certificate date nor an authentication clock",
     "app/main.c": "utc_clock_poll, the gui task's",
     "app/menu_ui.c": "SET > Time Set: shown, with where it is from",
     "app/setup_ui.c": "the setup wizard's clock page: shown",
@@ -76,6 +80,10 @@ def main():
         text = (src / f).read_text(encoding="utf-8", errors="replace")
         ok(f not in ALLOWED and "utc_clock" not in text, f + " must ask the GPS alone")
         ok(re.search(asks, text), f + " no longer asks the GPS as this test knows it: look again")
+    sat=(src/"apps/sat/sat_trk.c").read_text()
+    ok("!st.preview && st.state == SAT_ST_OK" in sat, "no arming TRACK on estimates")
+    ok("o->track = !o->preview &&" in sat and "if (!o->track || o->preview)" in sat, "TRACK requires GPS")
+    ok("if (c->session==session) want.track=0;" in sat, "lost GPS disarms the current session")
     ok(USE.search("    if (utc_clock_unix())"), "the checker finds a use")
     ok(not USE.search("    utc_clock_poll();"), "the poll alone is no use of the time")
     print("test_utc_users: %d checks, %d failed" % (checks, failed))

@@ -6,6 +6,7 @@
 #include <string.h>
 #include "host.h"
 #include "../ui/meter.c"
+#include "src/core/lv_obj_private.h"
 
 /* a sanitizer's report ends the test with a status the test loop counts
  * as a failure (src/Makefile: above 1; its default, 1, is not) */
@@ -60,6 +61,25 @@ int32_t lv_area_get_width(const lv_area_t *a)
 {
     return a->x2 - a->x1 + 1;
 }
+
+/* A home meter replaces the click-only handler with the same two-length
+ * press binding as the other home touch targets. */
+static lv_obj_t *removed_from, *bound_to;
+static lv_event_cb_t removed_cb, bound_cb;
+static int binding;
+bool lv_obj_remove_event_cb(lv_obj_t *o, lv_event_cb_t cb)
+{
+    removed_from = o;
+    removed_cb = cb;
+    return true;
+}
+void ui_press_bind(lv_obj_t *o, lv_event_cb_t cb, int id)
+{
+    bound_to = o;
+    bound_cb = cb;
+    binding = id;
+}
+static void panel_meter(lv_event_t *e) { (void)e; }
 
 /* the rest meter.c calls, never reached here */
 void *lv_event_get_target(lv_event_t *e) { (void)e; return 0; }
@@ -128,5 +148,33 @@ int main(void)
         draw_scale(&lower[k], true);
         CHECK(n_drawn >= 2);
     }
+    /* Leave at least one valid scale enabled. Also exercise recovery from
+     * invalid or empty masks and masks whose current scale has vanished. */
+    ui_meter_settings(-1, 0);
+    CHECK(ui_meter_mask() == ALL_SCALES);
+    CHECK(ui_meter_scale() == UI_METER_PO);
+    for (unsigned m = 1; m <= ALL_SCALES; m++) {
+        for (int k = 0; k < UI_METER_LOWER_COUNT; ++k) {
+            ui_meter_settings(k, m | (1u << 12));
+            CHECK(ui_meter_mask() == m);
+            int i = k;
+            while (!(m & (1u << i))) i = (i + 1) % UI_METER_LOWER_COUNT;
+            CHECK(ui_meter_scale() == i);
+            on_click(0);
+            do i = (i + 1) % UI_METER_LOWER_COUNT; while (!(m & (1u << i)));
+            CHECK(ui_meter_scale() == i);
+            CHECK(ui_meter_toggle(i) == (m != (1u << i)));
+            CHECK(ui_meter_mask() == (m == (1u << i) ? m : m ^ (1u << i)));
+            CHECK(ui_meter_mask() & (1u << ui_meter_scale()));
+        }
+    }
+    CHECK(!ui_meter_toggle(-1));
+    CHECK(!ui_meter_toggle(UI_METER_LOWER_COUNT));
+    ui_meter_actions(0, panel_meter);
+    CHECK(!removed_cb && !bound_cb);
+    static lv_obj_t test_meter;
+    ui_meter_actions(&test_meter, panel_meter);
+    CHECK(removed_from == &test_meter && removed_cb == on_click);
+    CHECK(bound_to == &test_meter && bound_cb == panel_meter && !binding);
     return check_done("test_meter_draw");
 }

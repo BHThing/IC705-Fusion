@@ -86,7 +86,7 @@ void settings_update(int (*fn)(struct settings *s, void *arg), void *arg) { save
 int settings_ready(void) { return set_ready; }
 int settings_held(void) { return held_set; }
 int tz_clock_known(void) { return tz_known; }
-int tz_clock_offset_q(void) { return offset_q; }
+int tz_clock_offset_min(void) { return offset_q * 15; }
 
 /* a second goes by: the GPS's sentence (@gps_run), then the gui task's poll */
 static void second(void)

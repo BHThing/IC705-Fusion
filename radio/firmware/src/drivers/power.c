@@ -71,7 +71,7 @@ uint32_t power_rails_on_ms(void)
 #ifdef FUSION_DC_WAKE
 /* IC-705 DCIN (P7_8) goes LOW when a live DC supply is inserted.
  * This is a sense input. Never drive this pin. P3_9 is USB, not DC.
- * See docs/FUSION-P22-POWER.md and R01UH0403EJ0700 section 55.2.27-29. */
+ * See docs/FUSION-P23-POWER.md and R01UH0403EJ0700 section 55.2.27-29. */
 #define DCIN (1u << 8)
 int power_dc_present(void)
 {
@@ -112,6 +112,86 @@ void power_led(int on)
     PM10 &= ~PWRDS;                     /* output */
 }
 
+#ifdef FUSION_DC_WAKE
+/* A powered DC plug may predate the entire Fusion session. No new falling
+ * edge will occur in that case. Once shutdown is complete we ask for one
+ * on-chip reset, with POWER physically released and its old flag cleared.
+ * As documented in wdt.h, a non-POWER start normally goes to the installed
+ * firmware. This is a request, not evidence that it accepted the handoff.
+ * No flash access, jump, fake keypress, charger programming or lamp here.
+ *
+ * R01UH0403EJ0700 sections 12.3.2-4, 12.4.2, 12.5.2 and 12.5.5.
+ * Only APP and the 42 card programs link this path. BOOT stays unchanged. */
+#define DC_WTCSR  0xFCFE0000u
+#define DC_WTCNT  0xFCFE0002u
+#define DC_WRCSR  0xFCFE0004u
+#define DC_WT_OFF 0x5Eu    /* watchdog, reserved bits 4:3 set, P0/4096 */
+#define DC_TME    0x20u
+#define DC_WOVF   0x80u
+#define DC_RSTE   0x40u
+#define DC_WR_OFF 0x1Fu    /* bit 5 zero, reserved bits 4:0 set */
+
+static void dc_disarm(void)
+{
+    REG16(DC_WTCSR) = 0xA500u | DC_WT_OFF;
+    (void)REG8(DC_WTCSR);
+    REG16(DC_WRCSR) = 0x5A00u | DC_WR_OFF;
+    (void)REG8(DC_WRCSR);
+    __asm__ volatile("dsb" ::: "memory");
+}
+
+static int dc_ready(void)
+{
+    return power_dc_present() && !power_key() && !(DSFR & DSFR_PWRK);
+}
+
+static void __attribute__((noinline)) dc_handoff(void)
+{
+    /* A falling edge is already armed. Nothing plugged in? No timer or
+     * polling during standby. Otherwise require a stable level for 16 ms.
+     * Abort on an actual new press; never synthesize a wake flag. */
+    if (!dc_ready())
+        return;
+    uint32_t start = ticks();
+    for (unsigned i = 0; i < 8; ++i) {
+        delay_ms(2);
+        if (!dc_ready())
+            return;
+    }
+    if (ticks() - start < 16u * TICKS_PER_MS)
+        return;                         /* cycle counter stopped */
+
+    /* wdt_stop() has stopped the run-time watchdog. Only change the
+     * prescaler while stopped. An old WOVF prevents any internal reset.
+     * Clearing WOVF is a special exact A500 write, not a RSTE write. */
+    if (REG8(DC_WTCSR) & DC_TME)
+        return;
+    dc_disarm();
+    if (REG8(DC_WRCSR) & DC_WOVF)
+        REG16(DC_WRCSR) = 0xA500u;
+    if ((REG8(DC_WRCSR) & (DC_WOVF | DC_RSTE)) ||
+        (REG8(DC_WTCSR) & 0x67u) != (DC_WT_OFF & 0x67u))
+        return;
+    REG16(DC_WTCNT) = 0x5A00u;          /* from zero, never set to FF */
+    if (REG8(DC_WTCNT))
+        return;
+    REG16(DC_WRCSR) = 0x5A00u | DC_WR_OFF | DC_RSTE;
+    if ((REG8(DC_WRCSR) & (DC_WOVF | DC_RSTE)) == DC_RSTE && dc_ready()) {
+        __asm__ volatile("dsb" ::: "memory");
+        REG16(DC_WTCSR) = 0xA500u | DC_WT_OFF | DC_TME;
+        if (REG8(DC_WTCSR) & DC_TME) {
+            /* 256 ticks at P0=32 MHz / 4096 take ~33 ms. Stay awake.
+             * If DC disappears, POWER is pressed, or no reset occurs,
+             * disable both counting and reset before falling back to
+             * the original edge wake. No second attempt or boot loop. */
+            for (unsigned ms = 0; ms < 80 && dc_ready(); ++ms)
+                delay_ms(1);
+        }
+    }
+    dc_disarm();
+}
+#endif
+
 void power_off(void)
 {
     radio_tx_force_off(0);              /* never switch off transmitting */
@@ -122,10 +202,9 @@ void power_off(void)
     P11 &= ~SDPWS;
     P7 &= ~PWRS;
 #ifdef FUSION_DC_WAKE
-    /* The CPU does not poll the charger while off. No grant, timer,
-     * RAM resume, forced reset, or jump into another image. Configure
-     * only the two falling edges used for a normal cold wake. DC alone
-     * has no PWRK flag and is left to the installed stock start path. */
+    /* Arm both real edges before the last DC level check. Cancel
+     * sources latched after DSSSR is set survive up to WFI when no
+     * ICCIAR read intervenes (section 55.3.4). */
     __asm__ volatile("cpsid if" ::: "memory");
     power_init();
     wdt_stop();
@@ -146,6 +225,7 @@ void power_off(void)
     (void)DSFR;
     ICCICR = 0;
     (void)ICCICR;
+    dc_handoff();
 #else
     L2_POWER_CTRL = 1;                  /* L2 cache controller: standby mode */
     (void)L2_POWER_CTRL;

@@ -34,6 +34,14 @@ uint32_t rx_dsp_nr_word(int level)
     return RX_DSP_NR_WORD << 24 | clip(level, 0, 15);
 }
 
+uint32_t rx_dsp_notch_word(int kind, int width, int hz)
+{
+    uint32_t w=RX_DSP_WORD << 24 | RX_DSP_NOTCH << 16;
+    if (kind==1) return w | 0x4000u;
+    if (kind!=2 || width<0 || width>2 || hz<100 || hz>5000) return w;
+    return w | 0x8000u | (uint32_t)width<<12 | (uint32_t)(hz+5)/10u;
+}
+
 uint32_t rx_dsp_tpf_word(int on, int shift_hz)
 {
     return RX_DSP_WORD << 24 | RX_DSP_TPF << 16 | (on ? 0x8000u : 0u) | clip(shift_hz, 0, 0xFFF);

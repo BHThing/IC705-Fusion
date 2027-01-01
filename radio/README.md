@@ -1,4 +1,4 @@
-> **IC-705 Fusion P2.2** · [中文版说明](FUSION-README-zh.md) · [构建与测试](firmware/docs/FUSION-BUILD.zh.md)
+> **IC-705 Fusion P2.3** · [中文版说明](FUSION-README-zh.md) · [构建与测试](firmware/docs/FUSION-BUILD.zh.md)
 >
 > Below is the historical ShackBox README. Its releases and installation instructions are not the Fusion distribution.
 

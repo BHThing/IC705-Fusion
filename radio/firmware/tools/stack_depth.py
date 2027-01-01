@@ -396,7 +396,7 @@ def sources(src):
     for top, dirs, names in os.walk(src):
         dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS)
         for n in sorted(names):
-            if n.endswith(".c"):
+            if n.endswith(".c") or n in ("p2_scope.inc", "p2_adjust.inc"):
                 with open(os.path.join(top, n), errors="replace") as f:
                     out.append(f.read())
     return out

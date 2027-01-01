@@ -377,7 +377,7 @@ func classify(name, label, hardware, instance string) Port {
 		p.Blocked = true
 		p.Kind = "非 CI-V 端口"
 		if p.Console {
-			p.Kind = "候选 P2.2 控制台"
+			p.Kind = "候选 P2.3 控制台"
 		}
 	case portARE.MatchString(label):
 		p.Auto = true
@@ -386,7 +386,7 @@ func classify(name, label, hardware, instance string) Port {
 		p.Auto = true
 		p.Kind = "ShackBox CI-V"
 	case shared && strings.Contains(hardware, "MI_02"):
-		p.Kind = "可能为 P2.2，核对 MI_02"
+		p.Kind = "可能为 P2.3，核对 MI_02"
 	}
 	return p
 }

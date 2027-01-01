@@ -2,6 +2,8 @@
  * Only explicit actions commit a choice. Drawing or turning the dial never
  * changes the radio. The card apps get typed launch arguments, never PTT. */
 #include "p2.h"
+#include "p2_filter.h"
+#include "press.h"
 #include "menu_ui.h"
 #include "radio_ui.h"
 #include "radio.h"
@@ -34,6 +36,8 @@ const char *p2_mode_name(int m)
     static const char *const names[RADIO_MODES] = {
         "LSB","USB","CW","CW-R","RTTY","AM","FM","WFM","D-STAR","DMR","C4FM",
         "P25","M17","NXDN48","NXDN96","RTTY-R","FreeDV" };
+    if(panel_data_on(m))
+        return m==RADIO_LSB?"LSB-D":m==RADIO_USB?"USB-D":m==RADIO_AM?"AM-D":"FM-D";
     return m>=0&&m<RADIO_MODES ? names[m] : "--";
 }
 static int is_audio(int m) { return m==RADIO_USB||m==RADIO_LSB||m==RADIO_AM||m==RADIO_FM; }
@@ -95,7 +99,13 @@ static void choose(int op)
     case DPMR_TILE:leave();menu_ui_launch(P_DPMR,0);break;
     case FT_TILE:leave();menu_ui_launch(P_FT8,0);break;
     case GPS_TILE:leave();menu_ui_launch(P_GPS,0);break;
-    case DATA_TILE:leave();menu_ui_launch(P_CONN,0);break;
+    case DATA_TILE: {
+        int result=p2_filter_data();
+        leave();
+        if(result<0) menu_ui_note(P2("请先返回模拟 VFO 接收","Return to analog VFO reception"));
+        else if(result && (mode()==RADIO_USB || mode()==RADIO_LSB)) menu_ui_note(P2("数据接收 · 长按 DATA 进入电脑发射","DATA RX  ·  Hold DATA for PC TX"));
+        break;
+    }
     case FDV_D: case FDV_E: case FDV_16:
 #ifdef SBX_FREEDV
         if(apply(RADIO_FDV)) {
@@ -120,11 +130,25 @@ static void align_text(const char *text, int px, int rgb, int side, int x, int y
     lv_obj_t *t=p2_label(sh.card,text,px,rgb,0,0);
     lv_obj_align(t,side?LV_ALIGN_TOP_RIGHT:LV_ALIGN_TOP_LEFT,x,y);
 }
+static void data_touch(lv_event_t *e)
+{
+    int action=ui_press(e);
+    if (!sh.id || sh.id!=ui_popup_id()) return;
+    if (action==UI_PRESS_HOLD) {
+        int ssb_mode=mode()==RADIO_USB || mode()==RADIO_LSB;
+        leave(); menu_ui_launch(ssb_mode?P_PCTX:P_CONN,0);
+    }
+    else if (action==UI_PRESS_TAP) choose(DATA_TILE);
+}
 static lv_obj_t *tile(int x,int y,int w,int h,int op,const char *label,const char *sub,int active,int px)
 {
     int i=sh.n++;
     int ok=op>=RADIO_MODES || radio_mode_ok(op,hz_now());
-    lv_obj_t *k=p2_button(sh.card,x,y,w,h,active?F_DEEP:F_BTN,0,0,0,press,op);
+    lv_obj_t *k=p2_button(sh.card,x,y,w,h,active?F_DEEP:F_BTN,0,0,0,op==DATA_TILE?0:press,op);
+    if(op==DATA_TILE) {
+        lv_obj_add_flag(k,LV_OBJ_FLAG_CLICKABLE);
+        ui_press_bind(k,data_touch,op);
+    }
     sh.key[i]=k;sh.op[i]=op;sh.live[i]=active;
     if(active) {
         p2_edge(k,F_ACC);
@@ -156,7 +180,7 @@ static void modes(int m)
               r?(fsk==RADIO_RTTY?RADIO_RTTYR:RADIO_RTTY):fsk,RADIO_AM,FT_TILE,
               RADIO_FM,DV_TILE,RADIO_WFM,dv?GPS_TILE:DATA_TILE,BACK};
     const char *labels[]={"SSB","CW","RTTY","AM","FT8/FT4","FM","DV","WFM",dv?"GPS":"DATA",0};
-    int active[]={s,c,r,m==RADIO_AM,0,m==RADIO_FM,dv,m==RADIO_WFM,0,0};
+    int active[]={s,c,r,m==RADIO_AM,0,m==RADIO_FM,dv,m==RADIO_WFM,panel_data_on(m),0};
     p2_label(sh.card,"MODE",18,F_TXT,0,18-sh.h/2);
     for(int i=0;i<10;i++) {
         if(i==8 && !dv && !is_audio(m))continue;

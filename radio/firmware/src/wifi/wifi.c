@@ -28,6 +28,9 @@
 #include "udp_peer.h"
 #include "udp_bcast.h"
 #include "udp_psk.h"
+/* Only the main image links the network clock. The Wi-Fi task remains
+ * the sole owner of the TI socket API. -1 = the module has stopped. */
+extern void p2_time_wifi(int connected,uint32_t ms) __attribute__((weak));
 #include "tcp_client.h"
 #include "tcp_stream.h"
 #include "wifi_roots.h"
@@ -228,6 +231,7 @@ static void stop(int keep_power)
     udp_peer_lost();
     udp_bcast_lost();
     udp_psk_lost();
+    if (p2_time_wifi) p2_time_wifi(-1,now_ms());
     tcp_client_lost();
     tcp_stream_lost();
     wifi_roots_lost();
@@ -610,6 +614,7 @@ static void wifi_task(void *arg)
         busy = netcon_poll(st.state == WIFI_CONNECTED);
         busy |= udp_peer_poll(st.state == WIFI_CONNECTED);      /* the hotspot (udp_peer.h) */
         busy |= udp_bcast_poll(st.state == WIFI_CONNECTED);     /* MENU > DIGITAL > FIELD DAY (udp_bcast.h) */
+        if (p2_time_wifi) p2_time_wifi(st.state==WIFI_CONNECTED,now_ms());
         busy |= udp_psk_poll(st.state == WIFI_CONNECTED);       /* PSKReporter's spots (udp_psk.h, app/pskrep.h) */
         busy |= tcp_client_poll(st.state == WIFI_CONNECTED);    /* MENU > DIGITAL > HOME (tcp_client.h) */
         busy |= tcp_stream_poll(st.state == WIFI_CONNECTED);   /* Winlink: the CMS and the gateway list (tcp_stream.h) */

@@ -112,7 +112,6 @@ uint32_t qso_net_time(uint32_t now_ms)
     return 0;                           /* no network time in the simulator */
 }
 
-void qso_ntp_poll(void) {}
 
 /* More logbook FFI (crates/logbook, not linked by the simulator). AWARDS's
  * engine (awards_work.c) uses these for the cross-file "count once"

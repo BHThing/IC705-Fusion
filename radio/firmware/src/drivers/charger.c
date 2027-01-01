@@ -13,7 +13,8 @@
  * - Charging on: ChargeOption0 0x060E (inhibit off, low-power mode off so
  *   the ADC works, watchdog off), MaxChargeVoltage 8.384 V (2 cells).
  *   Off: 0x060F. The host must terminate charging (TI SLUSD83C 9.4.1.2).
- *   On DC insertion after standby the normal stock start owns charging.
+ *   Both DC routes request stock handling after shutdown (power.c).
+ *   Do not assume a handoff proves the pack is charging.
  *
  * BQ25713 registers (TI SLUSD83C): 0x00 ChargeOption0, 0x02 ChargeCurrent
  * (bits 12:6, 64 mA), 0x04 MaxChargeVoltage (bits 14:3, 8 mV), 0x0E

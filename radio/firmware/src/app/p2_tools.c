@@ -49,6 +49,19 @@ void wx_host_net(int *on,int *joined,int *checked)
     *checked = roots.result != WIFI_ROOTS_DISABLED;
 }
 uint32_t wx_host_utc(void) { return utc_clock_unix(); }
+
+/* One-way handoff for pass estimates. Never treat a raw RTC or an aged
+ * network sample as a current fix. Position and the TRACK clock stay
+ * independent of this estimate. */
+uint32_t sat_preview_utc(int *source)
+{
+    struct utc_now u;
+    enum utc_src s=utc_clock_get(&u);
+    *source=SAT_TIME_LIVE;
+    if (s==UTC_NETWORK) *source=SAT_TIME_NTP;
+    if (s==UTC_MANUAL) *source=SAT_TIME_MANUAL;
+    return *source?u.unix_s:0;
+}
 const char *wx_host_tab(void) { return tab; }
 void wx_host_note(const char *text) { menu_ui_note(text); }
 

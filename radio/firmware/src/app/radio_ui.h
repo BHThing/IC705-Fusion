@@ -12,6 +12,12 @@
 /* the station to start on: the one saved (SETTINGS.BIN) if the radio
  * covers it, else RADIO_UI_START_HZ; shown until the receiver is up. Any
  * task. */
+void radio_ui_volume_only(int steps);
+struct radio_ui_report {
+    int vfo, lock, scale, memory, call, fine, quarter, scope, speed, marker, ref2;
+    int agc, notch, pos, width, nb, depth, blank, nr, level;
+};
+void radio_ui_report(struct radio_ui_report *out);
 uint32_t radio_ui_start_hz(void);
 int radio_ui_start_mode(void);          /* ... and its mode (RADIO_*) */
 /* the band key (ui/band_popup.h) whose range @hz is in; GENE outside them */
@@ -56,6 +62,8 @@ int radio_ui_shown(void);
  * Returns 1 if it was used. */
 int radio_ui_input(const struct input_event *e);
 const char *radio_ui_multi_role(void);
+void radio_ui_scope(void);
+void radio_ui_meter_options(void);
 void radio_ui_flush(void);              /* a touch action, after lv_timer_handler */
 void radio_ui_update(void);             /* every 100 ms: the radio's state onto the screen */
 void radio_ui_demo(int on);             /* made-up scope lines and spots, for screenshots */

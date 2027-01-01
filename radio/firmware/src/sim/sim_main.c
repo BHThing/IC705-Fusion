@@ -79,6 +79,7 @@
 #include "fat.h"
 #include "rec.h"
 #include "replay.h"
+#include "p2_voice.h"
 #include "rpt_file.h"
 #include "rptdir_file.h"
 #include "aprs_map_card.h"
@@ -92,6 +93,12 @@ extern const char *wx_panel_tab(void);
 #include "p2_place_ui.h"
 #include "p2_coord.h"
 #include "p2_charge.h"
+#include "p2_clock.h"
+#include "sat_trk.h"
+#include "tz_clock.h"
+#include "panel_if.h"
+#include "dv_set.h"
+#include "dstar.h"
 #include "power.h"
 #include "charger.h"
 #include "p2_return.h"
@@ -364,6 +371,7 @@ void sim_step(void)
 
         sim_radio_poll();
         settings_get(&set);
+        p2_voice_poll();
         replay_poll(set.replay_len);    /* as main.c's dsp_task */
         morse_play_poll();
         vmem_poll();
@@ -558,6 +566,33 @@ int sim_command(char *line)
         charger.sample_valid=charger.ok;
         sim_usb_cable(argc==4?atoi(argv[3]):charger.source && charger.vbus_mv<=CHARGER_DC_MV);
         charger.polls+=2;
+        return 0;
+    }
+    /* Read-only simulator diagnostics. Not in the radio or its USB
+     * console. No network or register emulation in the GUI tests. */
+    if (same_text(argv[0],"p23sample") && argc==3) {
+        /* Simulator fixture for switching clocks during pass estimation.
+         * The ARM integration test covers actual UDP data and validation. */
+        uint32_t now=(uint32_t)xTaskGetTickCount()*portTICK_PERIOD_MS;
+        uint32_t utc=(uint32_t)strtoul(argv[2],0,10);
+        if (same_text(argv[1],"manual")) return p2_clock_manual(now,utc)?0:-1;
+        struct p2_query q;
+        if (!same_text(argv[1],"ntp") || !p2_clock_begin(1,now,&q)) return -1;
+        p2_clock_finish(&q,now,CT_OK,utc,0,20);
+        return 0;
+    }
+    if (same_text(argv[0],"p23diag") && argc==1) {
+        struct p2_time_info z;
+        struct sat_status orbit;
+        sat_trk_get(&orbit);
+        struct utc_now u;
+        p2_clock_info(&z,(uint32_t)xTaskGetTickCount()*portTICK_PERIOD_MS);
+        utc_clock_get(&u);
+        printf("P23 auto=%d gps=%d source=%d ntp=%s zone=%d utc=%u dsql=%u code=%u data=%d hz=%u fix=%d lo=%u hi=%u span=%d preview=%d passes=%d tracking=%d tuning=%d\n",
+               z.cfg.automatic,z.cfg.gps,(int)u.src,z.cfg.host,tz_clock_offset_min(),
+               (unsigned)u.unix_s,(unsigned)dv_rx_cfg.dsql,(unsigned)dstar_csql_code,
+               panel_data_on(radio.mode),(unsigned)radio.hz,radio.scope_fix,(unsigned)radio.scope_lo,
+               (unsigned)radio.scope_hi,radio.scope_khz,orbit.preview,orbit.n_rows,orbit.track,orbit.tuning);
         return 0;
     }
     if (same_text(argv[0],"p21live") && argc==1) {

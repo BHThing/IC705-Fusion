@@ -243,3 +243,15 @@ void dig_rx_audio(int16_t *out, int n)
     for (int i = 0; i < n; i++)
         out[i] = wf[(w - (uint32_t)n + (uint32_t)i) % WF_N];
 }
+
+/* One independent 16 kHz block for the front-panel CW zero-beat key.
+ * A new request never reads data left in high RAM before boot. */
+uint32_t dig_rx_position(void) { return ring_w; }
+int dig_rx_snapshot(uint32_t *seen,int16_t *out,unsigned n)
+{
+    uint32_t w=ring_w;
+    if (!n || n>KEEP_N || w-*seen<n) return 0;
+    for (unsigned i=0;i<n;i++) out[i]=ring[(w-n+i)%RING_N];
+    *seen=w;
+    return ring_w-w<RING_N-n;
+}

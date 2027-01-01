@@ -7,17 +7,17 @@ import (
 )
 
 // LiveSample is a display-only record from the on-state info command.
-// USB is gone during the monitored shutdown. It must never pass M13.
+// USB is gone during the monitored shutdown. It must never pass M13 or M17.
 // The protocol carries NO callsign, Maidenhead grid or coordinates.
 type LiveSample struct {
-	DC, USB, Wake                    string
+	DC, USB, Wake, KeepDC            string
 	Ready, Enabled, Charging         bool
 	Source, Language, Page, Position string
 	InputMV, PackMV, ChargeMA        int64
 	Summary                          string
 }
 
-var liveLine = regexp.MustCompile(`^Fusion live: ready=([01]) src=(BAT|DC|USB|NA) input=([0-9]{1,5}) pack=([0-9]{1,5}) ichg=([0-9]{1,4}) on=([01]) charging=([01]) lang=(EN|ZH|NA) page=(WEATHER|SAT|MAP|CHARGE|OTHER) site=(GPS|FIXED|NONE|NA) dcin=(-1|0|1) usb=(-1|0|1) wake=([0-9a-fA-F]{4})$`)
+var liveLine = regexp.MustCompile(`^Fusion live: ready=([01]) src=(BAT|DC|USB|NA) input=([0-9]{1,5}) pack=([0-9]{1,5}) ichg=([0-9]{1,4}) on=([01]) charging=([01]) lang=(EN|ZH|NA) page=(WEATHER|SAT|MAP|CHARGE|OTHER) site=(GPS|FIXED|NONE|NA) dcin=(-1|0|1) usb=(-1|0|1) wake=([0-9a-fA-F]{4}) keep=([01])$`)
 
 func parseLive(text string) *LiveSample {
 	var m []string
@@ -37,7 +37,7 @@ func parseLive(text string) *LiveSample {
 	if m == nil {
 		return nil
 	}
-	x := &LiveSample{Ready: m[1] == "1", Source: m[2], InputMV: count64(m[3]), PackMV: count64(m[4]), ChargeMA: count64(m[5]), Enabled: m[6] == "1", Charging: m[7] == "1", Language: m[8], Page: m[9], Position: m[10], DC: m[11], USB: m[12], Wake: m[13]}
+	x := &LiveSample{Ready: m[1] == "1", Source: m[2], InputMV: count64(m[3]), PackMV: count64(m[4]), ChargeMA: count64(m[5]), Enabled: m[6] == "1", Charging: m[7] == "1", Language: m[8], Page: m[9], Position: m[10], DC: m[11], USB: m[12], Wake: m[13], KeepDC: m[14]}
 	if x.Ready {
 		if x.DC == "-1" || x.USB == "-1" || x.Source == "NA" || x.Language == "NA" || x.Position == "NA" ||
 			x.PackMV < 2880 || x.PackMV > 19200 || (x.PackMV-2880)%64 != 0 ||
@@ -82,8 +82,8 @@ func parseLive(text string) *LiveSample {
 	}
 	state := map[string]string{"0": "未连接", "1": "已接入", "-1": "未知"}
 	wake := "唤醒配置异常"
-	if x.Wake == "0408" {
-		wake = "已配置 POWER 和 DC 唤醒"
+	if x.Wake == "0408" && x.KeepDC == "1" {
+		wake = "已配置关机后插入和持续供电两种交接"
 	}
 	x.Summary = fmt.Sprintf("%s · %s · %s · %s · DC 检测%s · USB %s · %s", power, lang, page, loc, state[x.DC], state[x.USB], wake)
 	return x
@@ -94,7 +94,7 @@ func (x *Run) observeLive(v, previous *LiveSample) {
 		x.test("P06", "warn", "开机诊断记录缺失或格式无效")
 		return
 	}
-	if v.Wake != "0408" {
+	if v.Wake != "0408" || v.KeepDC != "1" {
 		x.test("P06", "warn", "DC 唤醒配置不匹配")
 		x.issue("warn", "POWER-WAKE", "开机监测", "DC 唤醒配置不匹配", v.Summary, "检查 SD 程序是否混装。请用原厂模式充电。", nil)
 		return

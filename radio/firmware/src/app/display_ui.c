@@ -10,6 +10,8 @@
 #include "popup.h"
 #include "p2.h"
 #include "radio.h"
+#include "radio_ui.h"
+#include "dials.h"
 #include "settings.h"
 #include "sleep.h"
 #include "sleep_run.h"
@@ -50,6 +52,10 @@ static struct {
 /* ------------------------------------------------------- the backlight */
 
 static struct display_saver saver;
+/* Manual blanking is distinct from the timer. Neither short POWER
+ * press changes the charging state. No synthetic touch or button release. */
+static int manual_dark, touched, drop_touch;
+static unsigned pressed, ignored;
 static int auto_lit = 1;                /* lcd_on() started the automatic backlight */
 
 static uint32_t now_ms(void)
@@ -57,6 +63,25 @@ static uint32_t now_ms(void)
     return (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
 }
 
+int display_ui_dark(void) { return manual_dark; }
+void display_ui_power(void)
+{
+    /* Never strand a held key (especially XFC) or a touch in LVGL.
+     * Do not blank on an active transmitter or a competing key. */
+    int wake=manual_dark || saver.dark;
+    if (!wake && (radio_tx.on || touched || pressed || radio_want_xfc)) return;
+    manual_dark=!wake;
+    saver.dark=0;
+    saver.last=now_ms();
+    if (manual_dark) {
+        lcd_backlight(0);
+        auto_lit=0;
+    } else {
+        /* Wake the power saver too, without dispatching a key to a menu. */
+        const struct input_event knob={.type=INPUT_DIAL,.id=DIAL_AF};
+        sleep_run_input(&knob);
+    }
+}
 void display_ui_tick(void)
 {
     static int sleep_was;
@@ -68,7 +93,8 @@ void display_ui_tick(void)
         saver.last = now_ms();
     }
     sleep_was = sleep;
-    if (display_saver_dark(&saver, display_saver_min, radio_tx.on, now_ms()) || sleep == SLEEP_ASLEEP) {
+    if (manual_dark && radio_tx.on) display_ui_power();
+    if (manual_dark || display_saver_dark(&saver, display_saver_min, radio_tx.on, now_ms()) || sleep == SLEEP_ASLEEP) {
         if (lcd_backlight_level())
             lcd_backlight(0);
         auto_lit = 0;
@@ -94,6 +120,28 @@ void display_ui_tick(void)
 
 int display_ui_input(const struct input_event *e)
 {
+    if (e->type==INPUT_KEY && e->id<32) {
+        unsigned mask=1u<<e->id;
+        int skip=manual_dark || (ignored & mask);
+        if (!e->value) { pressed&=~mask; ignored&=~mask; }
+        else if (!e->from_start) {
+            pressed|=mask;
+            if (skip) ignored|=mask;
+        }
+        if (skip) return 1;
+    } else if (e->type==INPUT_TOUCH) {
+        int skip=manual_dark || drop_touch;
+        touched=e->id!=TOUCH_UP;
+        drop_touch=skip && touched;
+        if (skip) return 1;
+    }
+    if (manual_dark) {
+        if (e->type==INPUT_DIAL && e->id==DIAL_AF) {
+            sleep_run_input(e);
+            radio_ui_volume_only(e->value);
+        }
+        return 1;
+    }
     int saver_ate = display_saver_input(&saver, e, now_ms());
     int sleep_ate = sleep_run_input(e); /* both see every input: each counts from it */
 

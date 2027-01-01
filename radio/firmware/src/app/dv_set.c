@@ -60,11 +60,10 @@ int dv_to_me(const char *ur, const char *my)
 
 int dv_sql_open(int dsql, const char *ur, const char *my, int flag1)
 {
-    if (dsql != DV_DSQL_CSQL)
-        return 1;
     if (flag1 & (DV_FLAG_BK | DV_FLAG_EMR))
         return 1;
-    return dv_to_me(ur, my);
+    if (dsql == DV_DSQL_CODE) return 0;
+    return dsql != DV_DSQL_CALLSIGN || dv_to_me(ur, my);
 }
 
 static int by_text(int mode)

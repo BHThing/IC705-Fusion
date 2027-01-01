@@ -41,10 +41,12 @@
           "look": "key", "id": "filter_chip", "bind": "filter", "tap": "filter", "hold": "filter_panel" },
 
         // the functions that are on, each in its own place, as stock
-        { "type": "label", "style": "tag", "x": 192, "y": 29, "bind": "tag_pamp" },
-        { "type": "label", "style": "tag", "x": 248, "y": 29, "bind": "tag_nb" },
-        { "type": "label", "style": "tag", "x": 276, "y": 29, "bind": "tag_nr" },
-        { "type": "label", "style": "tag", "x": 304, "y": 29, "bind": "tag_att" },
+        { "type": "label", "style": "tag", "x": 174, "y": 29, "bind": "tag_pamp" },
+        { "type": "label", "style": "tag", "x": 229, "y": 29, "bind": "tag_nb" },
+        { "type": "label", "style": "tag", "x": 255, "y": 29, "bind": "tag_nr" },
+        { "type": "label", "style": "tag", "x": 174, "y": 29, "bind": "tag_att" },
+        { "type": "label", "style": "tag", "x": 280, "y": 29, "bind": "tag_notch" },
+        { "type": "label", "style": "tag", "x": 307, "y": 29, "bind": "tag_aux" },
         { "type": "label", "style": "tag", "x": 338, "y": 29, "bind": "tag_agc" },
         { "type": "label", "style": "tag", "x": 386, "y": 29, "bind": "tag_split", "tap": "dup_offset" },
         // FM's tone squelch ("TSQL 88.5"): FM only, where AGC's tag is in
@@ -62,7 +64,7 @@
         { "type": "label", "font": "semi_14", "color": "amber", "align": "top_right",
           "x": -6, "y": 29, "bind": "rit" },
 
-        // The native VFO, TS, propagation and scope controls in p2_home.inc
+        // The native VFO, TS, propagation and scope controls in radio_ui.c
         // are attached only to this built-in layout.
 
         // the scope at its normal size: the frequency and the meter
@@ -75,7 +77,7 @@
 
             // the meter's scale from the frequency's left end to between its 10 and
             // 1 kHz digits (its tag before it)
-            { "type": "meter", "x": 38, "y": 67, "w": 249, "bind": "meter" },
+            { "type": "meter", "id": "meter_main", "x": 6, "y": 66, "w": 285, "bind": "meter" },
 
             // while transmitting: the meters in figures, beside the meter;
             // the figures right-aligned in two columns (their units in line,
@@ -102,7 +104,7 @@
           "children": [
             // the small meter, as stock's: "S/SWR" before a bar, S over it
             // (the lower scale while transmitting; a touch switches it)
-            { "type": "meter", "x": 4, "y": 11, "w": 144, "compact": 1, "bind": "meter" },
+            { "type": "meter", "id": "meter_small", "x": 4, "y": 11, "w": 144, "compact": 1, "bind": "meter" },
             // its right end where the large digits' is
             { "type": "label", "id": "freq_line", "font": "freq_36", "color": "fg", "align": "top_right",
               "x": -100, "y": 8, "bind": "freq_text" },

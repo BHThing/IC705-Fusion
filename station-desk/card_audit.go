@@ -35,12 +35,12 @@ func (s *Storage) finalCheck(v Volume, d disk, p *Plan) (CardVerification, error
 		ver.Next = "安全弹出后，按 Icom 官方说明在电台确认更新，重启后核对 Version。"
 	case "install", "provision", "resume":
 		if c.State != "fusion" || len(c.ExistingDAT) != 0 {
-			return ver, errors.New("卡上 P2.2 状态或 DAT 数量异常，请勿启动")
+			return ver, errors.New("卡上 P2.3 状态或 DAT 数量异常，请勿启动")
 		}
-		ver.Next = "在已验证的兼容电台上冷启动，核对 P2.2 标题、应用和接收功能。"
+		ver.Next = "在已验证的兼容电台上冷启动，核对 P2.3 标题、应用和接收功能。"
 	case "stock":
 		if c.State != "off" {
-			return ver, errors.New("P2.2 未停用")
+			return ver, errors.New("P2.3 未停用")
 		}
 		ver.Next = "已停用 SD 启动，确认原厂路径可用后冷启动，检查实际系统。"
 	case "restore":
@@ -105,14 +105,14 @@ func (s *Storage) audit(req auditRequest, progress Progress) (CardAudit, error) 
 					k = holdFile
 				}
 			}
-			progress("复核 P2.2 程序与资源", i+1, len(paths))
+			progress("复核 P2.3 程序与资源", i+1, len(paths))
 			b, e := d.read(k)
 			if e != nil {
 				return CardAudit{}, e
 			}
 			read += int64(len(b))
 			if read > 128<<20 {
-				return CardAudit{}, errors.New("卡上程序总量超出 P2.2 范围，已停止读取")
+				return CardAudit{}, errors.New("卡上程序总量超出 P2.3 范围，已停止读取")
 			}
 			r := AuditFile{Path: k, Bytes: len(b), SHA256: fileHash(b)}
 			switch {

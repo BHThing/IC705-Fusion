@@ -9,7 +9,8 @@ int tz_clock_auto(void);                /* 1: UTC Offset Mode is Auto (GPS) */
 void tz_clock_set_auto(int on);         /* ... set (saved with the settings) */
 /* the offset to use now, quarter hours: Manual's, or Auto's once a fix
  * has given a zone (Manual's until then) */
-int tz_clock_offset_q(void);
+int tz_clock_offset_q(void);             /* legacy startup date guard */
+int tz_clock_offset_min(void);           /* 5-minute steps, IM 13-20 */
 /* 1: that offset is the operator's own or from a fix; 0: Auto, no fix yet */
 int tz_clock_known(void);
 /* Auto's pick for SET > Time Set: "America/New_York DST", "Sea UTC-3

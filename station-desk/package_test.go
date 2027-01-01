@@ -21,7 +21,7 @@ func packageFixture(t *testing.T, variable string) *Package {
 	t.Helper()
 	fn := os.Getenv(variable)
 	if fn == "" {
-		t.Skip("Set " + variable + " to the original P2.2 zip for this integration test")
+		t.Skip("Set " + variable + " to the original P2.3 zip for this integration test")
 	}
 	b, e := os.ReadFile(fn)
 	must(t, e)
@@ -31,16 +31,16 @@ func packageFixture(t *testing.T, variable string) *Package {
 }
 func TestP2Full(t *testing.T) {
 	p := packageFixture(t, "FULLZIP")
-	if len(p.View.Files) != 48 || p.View.Meta.Version != "P2.2" {
+	if len(p.View.Files) != 48 || p.View.Meta.Version != "P2.3" {
 		t.Fatal("full package")
 	}
 }
 func TestP2Metadata(t *testing.T) {
 	p := packageFixture(t, "SDZIP")
-	if p.View.Meta.Version != "P2.2" || p.View.Changes != 0 || len(p.data) != 48 || len(p.docs) != 16 {
+	if p.View.Meta.Version != "P2.3" || p.View.Changes != 0 || len(p.data) != 48 || len(p.docs) != 16 {
 		t.Fatal(p.View.Meta, p.View.Changes)
 	}
-	ed := EditRequest{p.View.ID, Metadata{"P2.2-DEV", "Operator", "SD 测试\n校验 42 个条目"}, map[string]string{}}
+	ed := EditRequest{p.View.ID, Metadata{"P2.3-DEV", "Operator", "SD 测试\n校验 42 个条目"}, map[string]string{}}
 	for rel := range p.data {
 		if isApp(rel) {
 			ed.Versions[rel] = "0.2-rc1"
@@ -48,7 +48,7 @@ func TestP2Metadata(t *testing.T) {
 	}
 	q, e := p.edit(ed)
 	must(t, e)
-	if q.View.Changes != 43 || q.View.ID == p.View.ID || getTitle(q.data[langFile]) != ed.Meta.Version || getTitle(p.data[langFile]) != "P2.2" {
+	if q.View.Changes != 43 || q.View.ID == p.View.ID || getTitle(q.data[langFile]) != ed.Meta.Version || getTitle(p.data[langFile]) != "P2.3" {
 		t.Fatal("edit")
 	}
 	for rel, b := range q.data {

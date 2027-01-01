@@ -168,6 +168,8 @@ void sat_file_poll(void)
 
 /* ------------------------------------------------- satellite task */
 
+extern uint32_t sat_preview_utc(int *source) __attribute__((weak));
+
 static int64_t utc_now(void)
 {
     uint32_t now = (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS, at;
@@ -363,13 +365,13 @@ static void chosen(struct ctx *c, int64_t now)
     }
     /* TRACK: the receive frequency only */
     taskENTER_CRITICAL();
-    o->track = want.open && want.track && want.sel == s;
+    o->track = !o->preview && want.open && want.track && want.sel == s;
     taskEXIT_CRITICAL();
     if (!o->track || c->track_for != s) {
         c->tracking = 0;
         c->track_for = s;
     }
-    if (!o->track)
+    if (!o->track || o->preview)
         return;
     if (!e->down_hz) {
         o->note = SAT_NOTE_NO_DOWNLINK;
@@ -464,6 +466,21 @@ static void step(struct ctx *c)
         return;
     }
     now = utc_now();
+    int preview=SAT_TIME_LIVE;
+    if (now<0) {
+        /* Loss of the real GPS time disarms tracking before using any
+         * estimate. A new press is required after GPS becomes valid. */
+        taskENTER_CRITICAL();
+        if (c->session==session) want.track=0;
+        taskEXIT_CRITICAL();
+        o->track=c->tracking=0;
+        if (sat_preview_utc) {
+            uint32_t estimate=sat_preview_utc(&preview);
+            if (estimate && preview) now=(int64_t)estimate*1000;
+        }
+    }
+    if (preview!=o->preview || now<0) c->have_obs=0;
+    o->preview=preview;
     o->now_ms = now;
     if (now < 0) {
         o->state = SAT_ST_NOTIME;
@@ -620,7 +637,7 @@ void sat_trk_track(int on, int displayed)
     taskENTER_CRITICAL();
     if (!on)
         want.track = 0;
-    else if (want.open && st.state == SAT_ST_OK && st.have_now && st.sel == displayed &&
+    else if (want.open && !st.preview && st.state == SAT_ST_OK && st.have_now && st.sel == displayed &&
              displayed >= 0 && displayed < st.loaded && (want.sel < 0 || want.sel == displayed)) {
         want.sel = displayed;
         want.track = 1;

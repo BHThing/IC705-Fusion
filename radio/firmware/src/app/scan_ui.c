@@ -67,13 +67,18 @@ static int prog_range(uint32_t *lo, uint32_t *hi)
     return 0;
 }
 
+#include "p2_band.h"
+static int selected_get(int ch,struct mem_ch *c)
+{
+    return p2_memory_accept(ch)&&memory_get(ch,c);
+}
 static int mem_count(void)
 {
     struct mem_ch c;
     int n = 0;
 
     for (int i = 0; i < MEM_N; i++)
-        n += memory_get(i, &c);
+        n += selected_get(i, &c);
     return n;
 }
 
@@ -111,7 +116,7 @@ static void start(enum scan_kind kind)
     scanner_ui_stop();                  /* one scan at a time */
     c.kind = kind;
     c.resume = !hold();
-    c.get = memory_get;
+    c.get = selected_get;
     c.ok = radio_mode_ok;               /* refused channels skipped (radio.h) */
     if (kind == SCAN_PROG) {
         if (!prog_range(&c.lo, &c.hi)) {

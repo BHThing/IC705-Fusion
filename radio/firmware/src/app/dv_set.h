@@ -3,13 +3,13 @@
  * and the pages' tests of a call. No OS, no hardware: host tested
  * (tests/test_dv_set.c).
  *
- * Digital squelch, CSQL (call sign squelch): a call is heard only when
+ * Digital squelch, DSQL (call sign squelch): a call is heard only when
  * its header's UR is our call (SET > My Station), as the Icom manuals
  * describe it; a call with the BK (break-in) or EMR (emergency) flag is
  * heard whatever its UR. The flags are flag byte 1's bits of the radio
  * header in JARL's D-STAR standard: bit 5 interruption (BK), bit 3
- * emergency (EMR). Code squelch (a 2-digit code) is not here: where the
- * code travels in a call is not confirmed.
+ * emergency (EMR). Code squelch (CSQL) also accepts BK/EMR. Ordinary
+ * CSQL audio waits for the slow-data code in modes/dstar.c.
  *
  * Nothing here transmits. */
 #ifndef DV_SET_H
@@ -22,7 +22,7 @@
 #define DV_FLAG_EMR 0x08                /* flag 1: emergency */
 #define DV_CALL_LEN 8                   /* a D-STAR callsign field */
 
-enum { DV_DSQL_OFF, DV_DSQL_CSQL, DV_DSQL_N };
+enum { DV_DSQL_OFF, DV_DSQL_CALLSIGN, DV_DSQL_CODE, DV_DSQL_N };
 enum { DV_REPLY_OFF, DV_REPLY_ON, DV_REPLY_VOICE, DV_REPLY_POS, DV_REPLY_N };
 
 /* 1 if @ur (a header's UR, trailing spaces ignored) is @my: our call as

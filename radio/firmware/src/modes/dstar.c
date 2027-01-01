@@ -58,9 +58,9 @@ static int header_seen;         /* this transmission's header received */
 static uint32_t now;            /* samples since the start */
 static uint32_t last_frame;     /* now at the call's last frame */
 static char sent[6][DSTAR_MSG_LEN + 1]; /* the fields sent, DV_T_SRC .. DV_T_MSG */
-/* SET > DV Set's digital squelch (app/dv_set.h): 1 the call's voice
- * frames are played; with CSQL 0 until a header says the call is for us */
-static int open_sql;
+/* Audio gate only. Received text, headers and position data remain visible. */
+volatile uint8_t dstar_csql_code, dstar_monitor, dstar_active_flags;
+static int last_code, counted_muted;
 static int flags_seen;          /* this call's BK, EMR counted */
 /* [ShackBox] positions in the slow data (dprs.h): the receiver, the gaps
  * it was told of, the ring (dstar.h) */
@@ -151,17 +151,21 @@ static void header_call(char out[DPRS_CALL])
     out[i] = 0;
 }
 
-/* the digital squelch for a header's UR @ur, flag byte 1 @f1 (@ur NULL:
- * none read yet) */
-static int sql_open(const char *ur, int f1)
+static int sql_open(void)
 {
-    int dsql;
     char my[16];
-
+    int dsql;
     dv_set_read(&dsql, my);
-    if (dsql == DV_DSQL_OFF)
-        return 1;
-    return ur && dv_sql_open(dsql, ur, my, f1);
+    if (dsql == DV_DSQL_OFF || dstar_monitor) return 1;
+    if (flags_seen & (DV_FLAG_BK | DV_FLAG_EMR)) return 1;
+    if (dsql == DV_DSQL_CODE) return last_code >= 0 && last_code == dstar_csql_code;
+    return dv_sql_open(dsql, sent[DV_T_DST - DV_T_SRC], my, flags_seen);
+}
+
+static void uncount(void)
+{
+    if (counted_muted && dv_rx_seen.muted_calls) dv_rx_seen.muted_calls--;
+    counted_muted = 0;
 }
 
 static void call_begin(void)
@@ -170,10 +174,10 @@ static void call_begin(void)
         active = 1;
         dstar_stats.calls++;
         memset(sent, 0, sizeof sent);
-        open_sql = sql_open(0, 0);      /* CSQL: shut until a header is read */
-        if (!open_sql)
-            dv_rx_seen.muted_calls++;   /* taken back if it opens */
-        flags_seen = 0;
+        dstar_active_flags = flags_seen = 0;
+        last_code = -1;
+        counted_muted = !sql_open();
+        if (counted_muted) dv_rx_seen.muted_calls++;
         dv_call_begin(DV_MODE_DSTAR);
         if (dstar_tap)
             dstar_tap(DSTAR_TAP_BEGIN, 0, 0);
@@ -185,6 +189,7 @@ static void call_end(void)
 {
     if (active) {
         active = 0;
+        dstar_active_flags = 0;
         dv_call_end();
         if (dstar_tap)
             dstar_tap(DSTAR_TAP_END, 0, 0);
@@ -222,14 +227,7 @@ static void take_header(void)
     if (!(flags_seen & DV_FLAG_EMR) && (f1 & DV_FLAG_EMR))
         dv_rx_seen.emr++;
     flags_seen |= f1 & (DV_FLAG_BK | DV_FLAG_EMR);
-    if (!open_sql) {
-        dstar_field(&drx.header[DSTAR_H_YOUR], 8, c);
-        if (sql_open(c, f1)) {
-            open_sql = 1;
-            if (dv_rx_seen.muted_calls)
-                dv_rx_seen.muted_calls--;       /* not kept quiet after all */
-        }
-    }
+    dstar_active_flags = (uint8_t)flags_seen;
     if (dstar_tap) {
         uint8_t h[1 + DSTAR_HEADER_BYTES];
 
@@ -243,6 +241,7 @@ static void take_header(void)
     field(DV_T_SFX, c);
     dstar_field(&drx.header[DSTAR_H_YOUR], 8, c);
     field(DV_T_DST, c);
+    if (sql_open()) uncount();
     dstar_field(&drx.header[DSTAR_H_RPT1], 8, c);
     field(DV_T_RPT1, c);
     dstar_field(&drx.header[DSTAR_H_RPT2], 8, c);
@@ -255,6 +254,7 @@ static void on_voice(void)
 
     if (drx.gaps != gaps_seen) {        /* frames lost: the slow data has a hole */
         gaps_seen = drx.gaps;
+        last_code = -1;
         dprs_gap(&dprs);
     }
     if (!active) {
@@ -282,10 +282,14 @@ static void on_voice(void)
         memcpy(&f[1], drx.buf, DSTAR_FRAME_BITS / 8);
         dstar_tap(DSTAR_TAP_FRAME, f, sizeof f);
     }
-    if (!open_sql)
-        dv_rx_seen.muted_frames++;      /* CSQL shut: not played */
-    else if (dv_voice)
-        dv_voice(2, drx.voice, 9);
+    if (drx.block_new && drx.block[0] == 0xc2)
+        last_code = dstar_csql_of(drx.block);
+    if (!sql_open())
+        dv_rx_seen.muted_frames++;
+    else {
+        uncount();
+        if (dv_voice) dv_voice(2, drx.voice, 9);
+    }
     dstar_stats.voice++;
     if (drx.header_resent)
         take_header();
@@ -306,12 +310,14 @@ static void on_bit(void *ctx, int bit)
     (void)ctx;
     if (bit == DSTAR_DEMOD_LOST) {
         dstar_rx_reset(&drx);
+        call_end();
         header_seen = 0;
         dprs_reset(&dprs);
         return;
     }
     switch (dstar_rx_bit(&drx, bit)) {
     case DSTAR_RX_HEADER:
+        call_end();                     /* no squelch state may leak to the next call */
         dprs_reset(&dprs);              /* a new transmission */
         dstar_stats.headers++;
         if (!drx.header_ok)
@@ -378,6 +384,7 @@ static int nin;
 static uint8_t queue[QN][9];
 static int q_rd, q_n;
 
+static int tx_code;
 static char tx_msg[DSTAR_TX_MSG_MAX + 1];  /* this transmission's message ("" none: dstar_tx_start) */
 
 void dstar_tx_msg_of(const char saved[DSTAR_TX_MSG_MAX], char out[DSTAR_TX_MSG_MAX + 1])
@@ -407,7 +414,7 @@ static void voice_frame(void)
         memcpy(f, silence, 9);
         dstar_stats.underruns++;
     }
-    dstar_tx_slow_data(header, tx_msg, frames, &f[9]);     /* SET > DV My Station > TX Message */
+    dstar_tx_slow_csql(header, tx_msg, frames, tx_code, &f[9]);     /* SET > DV My Station > TX Message */
     dstar_bits_of(f, 12, bits);
     bit_n = DSTAR_FRAME_BITS;
     bit_i = 0;
@@ -463,6 +470,7 @@ static void dstar_tx_start(void)
             dstar_tx_ur(ur);            /* a reply (app/dv_send.c): to the caller; RPT1/2 as DR has them */
         if (!sbx_dstar_header(s.my_call, s.my_note, ur, rpt1, rpt2, header))
             dstar_header_make(header, s.my_call, s.my_note, "CQCQCQ", "DIRECT", "DIRECT");
+        tx_code = !dv_feed && s.dv_dsql == DV_DSQL_CODE ? dstar_csql_code : -1;
         dstar_tx_msg_of(s.dstar_tx_msg, tx_msg);   /* the TX message, as saved now */
         if (dv_feed) {                  /* the hotspot (dv_feed.h): the network's caller, through us */
             dstar_header_make(header, dv_feed->my[0] ? dv_feed->my : s.my_call, dv_feed->my2, "CQCQCQ",

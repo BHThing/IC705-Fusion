@@ -98,6 +98,8 @@
 #include "timeset.h"
 #include "tz_clock.h"
 #include "utc_clock.h"
+#include "p2_clock_ui.h"
+#include "p2_clock.h"
 #include "tx_guard.h"
 #include "vox.h"
 #include "tx_enable.h"
@@ -1121,7 +1123,7 @@ static void act(const struct tile_def *d, const char *name)
     char t[40];
 
     switch (d->act) {
-    case A_SCOPE: p2_meters_set(0); close_all(); break;   /* the scope is on the main screen */
+    case A_SCOPE: close_all(); radio_ui_scope(); break;
     case A_SET: pg.sel = pg.top = 0; menu_ui_launch(P_SET, 0); break;
     case A_HISTORY: close_all(); call_ui_history_open(); break;
     case A_GPS: want(P_GPS); break;
@@ -2183,9 +2185,10 @@ static int func_row(int i, const char **name, char *t, int size)
         *name = tr(STR_MENU_REF_ADJUST_2);           /* the reference's trim */
         lv_snprintf(t, size, "%03X", radio_ref);
         return 0;
-    case F_AUTO_TS:                     /* TS off: ten times faster turned fast (radio_ui.c) */
+    case F_AUTO_TS:                     /* IM 13-6. High / OFF / Low. */
         *name = tr(STR_MENU_MAIN_DIAL_AUTO_TS);
-        lv_snprintf(t, size, "%s", s.dial_fast_off ? tr(STR_MENU_OFF) : tr(STR_MENU_ON));
+        lv_snprintf(t, size, "%s", s.dial_fast_off==1?tr(STR_MENU_OFF):
+                    s.dial_fast_off==2?P2("低","Low"):P2("高","High"));
         return 0;
     case F_APO:                         /* no input that long: off, as the POWER key (apo.h) */
         *name = tr(STR_MENU_AUTO_POWER_OFF);
@@ -2447,7 +2450,7 @@ static void func_open(int i)
         want(P_REF);
         break;
     case F_AUTO_TS:
-        s.dial_fast_off = !s.dial_fast_off;
+        s.dial_fast_off = s.dial_fast_off>=2?0:s.dial_fast_off+1;
         settings_set(&s);
         break;
     case F_APO:
@@ -2997,10 +3000,10 @@ static void list_open(int i)
         } else if (i == T_ZONE) {
             menu_ui_note(tz_clock_auto() ? tr(STR_MENU_FROM_THE_GPS_POSITION)
                                          : tr(STR_MENU_TIME_ZONE_WITH_AUTO));
-        } else if (i == T_NTP)
-            menu_ui_note(tr(STR_MENU_NTP_FUNCTION_NOT_YET));
-        else                            /* the clock's rows: read only */
-            menu_ui_note(tr(STR_MENU_FROM_THE_GPS_NOTHING));
+        } else {
+            pg.edit=0;
+            p2_time_open();
+        }
         return;
     }
     if (pg.at == P_FUNC) {
@@ -3035,6 +3038,17 @@ static void list_open(int i)
         menu_ui_note(t);
         return;
     }
+    if (pg.at==P_QUICK && i==pg.n-4) {
+        close_all();
+        if (replay_playing()) replay_stop();
+        else replay_play();
+        return;
+    }
+    if (pg.at==P_QUICK && i==pg.n-3) { close_all(); replay_save(); return; }
+    if (pg.at==P_QUICK && i==pg.n-2) {
+        close_all(); radio_ui_meter_options(); return;
+    }
+    if (pg.at==P_QUICK && i==pg.n-1) { want(P_GPS); return; }
     if (!pg.dv) {                       /* LSB, USB */
         quick_ssb_open(i);
         return;
@@ -3059,7 +3073,8 @@ static void on_row(lv_event_t *e)
             menu_ui_note(tr(STR_MENU_QUICK_NOT_YET_IN));
         return;
     }
-    if (i == pg.sel) {
+    if (i == pg.sel || pg.at==P_QUICK || pg.at==P_TIME) {
+        pg.sel=i;
         list_open(i);                   /* a second touch opens it */
     } else {
         pg.sel = i;
@@ -3090,7 +3105,7 @@ static void build_list(enum page p)
                        : p == P_DVM ? tr(STR_MENU_DV_MODES) : p == P_MYST ? tr(STR_MENU_DV_MY_STATION)
                        : p == P_AWARDSEL ? tr(STR_MENU_NEEDED_AWARDS)
                        : p == P_KEYSET ? tr(STR_MENU_KEYER_SET) : tr(STR_MENU_SET));
-    pg.n = p == P_QUICK ? (pg.dv ? Q_N : quick_ssb() ? SSBRX_ROWS : 0) : p == P_TIME ? T_N : p == P_FUNC ? F_N
+    pg.n = p == P_QUICK ? 4+(pg.dv ? Q_N : quick_ssb() ? SSBRX_ROWS : 0) : p == P_TIME ? T_N : p == P_FUNC ? F_N
            : p == P_DVM ? DVMODE_N + 1 : p == P_MYST ? MY_N
            : p == P_AWARDSEL ? SBX_NA_COUNT
            : p == P_KEYSET ? K_N : MENU_SET_N;
@@ -3130,27 +3145,22 @@ static void build_list(enum page p)
     ui_return_icon(key(pg.root, w + 6, LV_VER_RES - TOP - 42, 56, 38, on_return, 0));
 }
 
-/* the UTC offset, quarter hours, as "UTC-05:00" */
-static void offset_text(char *t, int size, int q)
+/* UTC -14:00 .. +14:00, one five-minute step per detent (IM 13-20). */
+static void offset_text(char *t,int size,int minutes)
 {
-    int m = q < 0 ? -q * 15 : q * 15;
-
-    lv_snprintf(t, size, "UTC%c%02d:%02d", q < 0 ? '-' : '+', m / 60, m % 60);
+    int m=minutes<0?-minutes:minutes;
+    lv_snprintf(t,size,"UTC%c%02d:%02d",minutes<0?'-':'+',m/60,m%60);
 }
-
-/* the MAIN dial while TIME SET's value is being changed: @steps quarter
- * hours (Manual's offset; in Auto it is not changed) */
+static int zone_move(struct settings *s,void *arg)
+{
+    if (s->utc_auto==1) return 0;
+    int old=settings_zone_min(s);
+    settings_zone_set(s,old+5*(*(const int *)arg));
+    return old!=settings_zone_min(s);
+}
 static void offset_move(int steps)
 {
-    struct settings s;
-    int q;
-
-    if (tz_clock_auto())
-        return;
-    settings_get(&s);
-    q = s.utc_offset_q + steps;
-    s.utc_offset_q = (int8_t)(q < -56 ? -56 : q > 56 ? 56 : q);    /* UTC-14:00 .. UTC+14:00 */
-    settings_set(&s);
+    settings_update(zone_move,&steps);
 }
 
 /* TIME SET's row @i: its name, its value into @t; 1 when it is greyed */
@@ -3165,7 +3175,7 @@ static int time_row(int i, const char **name, char *t, int size)
     switch (i) {
     case T_MODE:   lv_snprintf(t, size, "%s", tz_clock_auto() ? tr(STR_MENU_AUTO_GPS) : tr(STR_MENU_MANUAL)); return 0;
     case T_OFFSET:
-        offset_text(t, size, tz_clock_offset_q());
+        offset_text(t, size, tz_clock_offset_min());
         if (tz_clock_auto())
             lv_snprintf(t + lv_strlen(t), size - (int)lv_strlen(t), tr(STR_MENU_AUTO));
         return 0;
@@ -3173,8 +3183,9 @@ static int time_row(int i, const char **name, char *t, int size)
     case T_DATE:   utc_clock_date(t, size); return 0;
     case T_UTC:    utc_clock_utc(t, size); return 0;
     case T_LOCAL:  utc_clock_local(t, size); return 0;
-    case T_SYNC:   utc_clock_sync(t, size); return 0;
-    default:       lv_snprintf(t, size, tr(STR_MENU_NOT_YET_2)); return 1;     /* NTP: Wi-Fi has none yet */
+    case T_SYNC:  lv_snprintf(t,size,"%s",p2_clock_gps()?"AUTO":"OFF"); return 0;
+    case T_NTP:   p2_time_summary(t,size); return 0;
+    default:      *t=0; return 1;
     }
 }
 
@@ -3215,6 +3226,14 @@ static void list_update(void)
                 name = dvmode_ui_name(i);
                 dvmode_ui_summary(i, t, sizeof t);
                 value = t;
+            } else if (pg.at==P_QUICK && i==pg.n-4) {
+                name=P2("接收回放","Instant Replay");
+            } else if (pg.at==P_QUICK && i==pg.n-3) {
+                name=P2("保存回放","Save Replay");
+            } else if (pg.at==P_QUICK && i==pg.n-2) {
+                name=P2("仪表切换","Meter Select");
+            } else if (pg.at==P_QUICK && i==pg.n-1) {
+                name=P2("GPS 信息","GPS Information");
             } else if (!pg.dv) {        /* QUICK in LSB, USB */
                 grey = quick_ssb_row(i, &name, t, sizeof t);
                 value = t;

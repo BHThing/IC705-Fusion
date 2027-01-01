@@ -11,6 +11,7 @@ functions and a synthetic RGB565 display with an in-memory flush handler.
 from __future__ import annotations
 
 import argparse
+from functools import lru_cache
 import json
 from pathlib import Path
 import re
@@ -36,6 +37,25 @@ RETURN = 0x31FFF000
 REGS = [arm.UC_ARM_REG_R0, arm.UC_ARM_REG_R1, arm.UC_ARM_REG_R2, arm.UC_ARM_REG_R3]
 
 
+@lru_cache(maxsize=3)
+def _symbols(path, stamp, size, base):
+    """Reuse the symbol lookup only, never RAM or the checked payload."""
+    del stamp, size  # file identity is part of the cache key
+    with path.open("rb") as f:
+        elf=ELFFile(f)
+        assert elf['e_entry']==base
+        addr, sizes = {}, {}
+        for sym in elf.get_section_by_name('.symtab').iter_symbols():
+            if not sym.name or not sym['st_value']:
+                continue
+            if sym.name=='power_off' and sym['st_info']['bind']!='STB_GLOBAL':
+                continue  # Bluetooth also has a file-local power_off
+            addr[sym.name]=sym['st_value']
+            if sym.name in ('view','power_off','dc_handoff'):
+                sizes[sym.name]=sym['st_size']
+    return addr,sizes
+
+
 class Image:
     def __init__(self, name):
         self.name = name
@@ -46,19 +66,11 @@ class Image:
         body = data[512:]
         assert body == raw.read_bytes() and magic == b"IC705SDB" and version == 1
         assert size == len(body) and entry == base and zlib.crc32(body) == crc
-        with raw.with_suffix(".elf").open("rb") as f:
-            elf = ELFFile(f)
-            self.addr = {
-                sym.name: sym["st_value"]
-                for sym in elf.get_section_by_name(".symtab").iter_symbols()
-                if sym.name and sym["st_value"]
-            }
-            self.sizes = {
-                sym.name: sym["st_size"]
-                for sym in elf.get_section_by_name(".symtab").iter_symbols()
-                if name == "NWRSAME" and sym.name == "view"
-            }
-            assert elf["e_entry"] == base
+        symbols=raw.with_suffix(".elf")
+        stat=symbols.stat()
+        sym,sz=_symbols(symbols,stat.st_mtime_ns,stat.st_size,base)
+        self.addr=sym.copy()
+        self.sizes=sz.copy()
         self.cpu = c = Uc(UC_ARCH_ARM, UC_MODE_ARM)
         c.ctl_set_cpu_model(arm.UC_CPU_ARM_CORTEX_A9)
         c.mem_map(0x20000000, 0x1000000)

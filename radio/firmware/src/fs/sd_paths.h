@@ -11,6 +11,8 @@
 
 #define SDP_FUSION_REG_A "P2BANDA.BIN"
 #define SDP_FUSION_REG_B "P2BANDB.BIN"
+#define SDP_FUSION_EDGE_A "P3EDGEA.BIN"
+#define SDP_FUSION_EDGE_B "P3EDGEB.BIN"
 #define SDP_PIC_YSF_FMT  "YS%06u.JPG"     /* complete, checked C4FM pictures */
 #define SDP_PIC_YSF_TMP  "YS%06u.TMP"     /* renamed only after readback */
 

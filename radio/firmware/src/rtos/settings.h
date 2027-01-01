@@ -82,7 +82,7 @@ struct settings {
     uint8_t saver_min;                  /* ... the screen saver, minutes: 0 OFF, 15, 30, 60 */
     uint8_t ssb_hpf;                    /* SET > Tone Control/TBW: SSB RX HPF, Hz / 100, 0 OFF (drivers/passband.h) */
     uint8_t ssb_lpf;                    /* ... SSB RX LPF, Hz / 100, 0 OFF */
-    uint8_t dial_fast_off;              /* SET > Function > MAIN Dial Auto TS: 1 OFF; 0 ON, as at first */
+    uint8_t dial_fast_off;              /* SET > Function > MAIN Dial Auto TS: 1 OFF; 0 high (default), 2 low */
     uint8_t apo_min;                    /* ... Auto Power OFF, minutes: 0 OFF, 30, 60, 90, 120 (app/apo.h) */
     /* bytes 165..167 were the struct's padding after apo_min: files saved
      * then hold whatever it had there, so they are not used */
@@ -154,9 +154,11 @@ struct settings {
     /* SET > Display > Start screen: 1 OFF; 0 ON, the default, as files
      * before it read (app/splash.h) */
     uint8_t splash_off;
-    /* bytes 309..311: padding, named so files saved from now hold 0 there;
-     * a field added later may use them */
-    uint8_t pad309[3];
+    /* P2.3, JP IM 13-20. Bytes 309..311 were named zero padding.
+     * Keep quarter hours at 121 for older readers. Validate sub-quarter
+     * minutes against tag and base to avoid stale remainders. */
+    uint8_t tz_mark, tz_base;
+    int8_t tz_extra;
     /* SET > Function > FT8 in Background: 1 ON, FT8 / FT4 decoded with the
      * FT8 page closed (app/ft8_bg.h); 0 OFF, the default, as files before
      * it (312 bytes) read */
@@ -823,6 +825,24 @@ struct settings {
 
 };
 
+
+static inline int settings_zone_min(const struct settings *s)
+{
+    int q=s->utc_offset_q, d=s->tz_extra;
+    if (q < -56 || q > 56) return 0;
+    if (s->tz_mark==0x75 && s->tz_base==(uint8_t)(q+56) && d>=-2 && d<=2 &&
+        (q==0 || (q>0 ? d>=0 : d<=0)) && q>-56 && q<56) return q*15+d*5;
+    return q*15;
+}
+
+static inline void settings_zone_set(struct settings *s,int min)
+{
+    min=min < -840 ? -840 : min > 840 ? 840 : min;
+    s->utc_offset_q=(int8_t)(min/15);
+    s->tz_extra=(int8_t)((min%15)/5);
+    s->tz_mark=s->tz_extra?0x75:0;
+    s->tz_base=s->tz_extra?(uint8_t)(s->utc_offset_q+56):0;
+}
 
 /* the chip's watchdog asked for: byte 349 exactly 1, like Transmit (byte
  * 344); any other value (a damaged byte) leaves it off, so it cannot

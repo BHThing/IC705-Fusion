@@ -158,6 +158,7 @@ extern volatile int radio_sub_readings;    /* 0 auto, 1 speaker, 2 BT headset, 3
 extern volatile int radio_want_rf_gain;
 extern volatile int radio_want_scope_khz;   /* the band scope's span, kHz across */
 extern volatile uint32_t radio_want_scope_lo, radio_want_scope_hi;  /* FIX edges by hand */
+extern volatile int radio_want_scope_clear;
 extern volatile int radio_want_scope_fix;   /* 0 CENTER, 1 FIX; -1 nothing asked */
 extern volatile int radio_want_rit_on;      /* 0/1; -1 nothing asked */
 /* XFC held (radio_ui.c): 1, the receiver on the transmit frequency
@@ -200,6 +201,7 @@ extern volatile int radio_want_audio;
 #define RADIO_AUDIO_VMEM 131072         /* a voice memory being recorded (app/vmem.c) */
 #define RADIO_AUDIO_ARDOP 262144        /* ARDOP's demodulator, while its page is open (app/ardop.c) */
 #define RADIO_AUDIO_XARA 524288         /* XARA's demodulator (XARA.BIN, apps/xara/xara.c) */
+#define RADIO_AUDIO_ALIGN 2097152       /* CW panel AUTO TUNE: temporary receive feed */
 #define RADIO_AUDIO_RXAPP 1048576       /* a receive-only card app's decoder (CWSKIM, WEFAX, JT9.BIN: apps/rxkit/rx_feed.h) */
 void radio_audio_use(int who, int on);
 /* Instant replay (app/replay.h): 1 has the DSP play the ARM's sound
@@ -402,6 +404,11 @@ void radio_scope_span(int khz);
 void radio_scope_fix(int fix);          /* CENTER (0) or FIX (1); the RSPI3 task */
 /* the window's centre for a station at @hz, with the span and mode now */
 uint32_t radio_scope_centre(uint32_t hz);
+/* The centre delta in stock FPGA command 12 is signed 24 bits. */
+static inline int scope_delta_ok(uint32_t c,uint32_t hz)
+{
+    return c>=hz ? c-hz<=8388607u : hz-c<=8388608u;
+}
 #include "fpga_link.h"                  /* radio_fpga_ours: Open705's FPGA runs */
 int radio_scope_max_khz(void);           /* the widest span now */
 /* the app: what @mode would send that is not set ("MY CALL"), 0 nothing,

@@ -63,17 +63,22 @@ int tz_clock_known(void)
     return copy().have != 0;
 }
 
-int tz_clock_offset_q(void)
+int tz_clock_offset_min(void)
 {
     struct settings s;
     struct tz_auto a;
 
     settings_get(&s);
     if (s.utc_auto != 1)
-        return s.utc_offset_q;
+        return settings_zone_min(&s);
     step();
     a = copy();
-    return tz_use_q(&a, 1, s.utc_offset_q);
+    return a.have ? a.offset_q*15 : settings_zone_min(&s);
+}
+
+int tz_clock_offset_q(void)
+{
+    return tz_clock_offset_min()/15;
 }
 
 void tz_clock_zone(char *out, int size)
@@ -92,7 +97,7 @@ void tz_clock_zone(char *out, int size)
 /* "-5", "+5:30", "+12:45" */
 static void short_offset(char *out, int size, int q)
 {
-    int m = q < 0 ? -q * 15 : q * 15;
+    int m = q < 0 ? -q : q;
 
     if (m % 60)
         format(out, size, "%c%d:%02d", q < 0 ? '-' : '+', m / 60, m % 60);
@@ -109,7 +114,7 @@ void tz_clock_short(char *out, int size)
 
     settings_get(&s);
     if (s.utc_auto != 1) {
-        short_offset(o, sizeof o, s.utc_offset_q);
+        short_offset(o, sizeof o, settings_zone_min(&s));
         format(out, size, "manual UTC%s", o);
         return;
     }
@@ -119,7 +124,7 @@ void tz_clock_short(char *out, int size)
         format(out, size, "auto: no fix yet");
         return;
     }
-    short_offset(o, sizeof o, a.offset_q);
+    short_offset(o, sizeof o, a.offset_q*15);
     if (a.zone < 0) {
         format(out, size, "auto %s sea (approx.)", o);
         return;

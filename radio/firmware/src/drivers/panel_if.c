@@ -4,6 +4,127 @@
 
 volatile int panel_pbt2[RADIO_MODES];
 
+/* IM 13-6. Preserve legacy 0 (high) and 1 (disabled).
+ * Multiply the count so 8.33 kHz remains the exact 25/3 kHz grid. */
+int panel_step_factor(int setting,unsigned step,int fast)
+{
+    if (!fast || setting==1 || !step) return 1;
+    return setting==2 || step>=5000u?2:5;
+}
+
+int panel_monitor(int mode,int held,int rx,int tx,int rit,int dtx,int split,int duplex)
+{
+    if (!held || !rx || tx || mode<0 || mode>=RADIO_MODES ||
+        RADIO_MODE_DV(mode) || RADIO_MODE_FDV(mode)) return 0;
+    return rit || (!dtx && !split && !duplex);
+}
+
+/* DATA is a receive profile for each analogue voice mode. It is not a
+ * source of PTT: generated audio and PC audio retain their own explicit
+ * arming, source ownership, input-level limits and stop conditions. */
+static const int data_modes[PANEL_DATA_N]={RADIO_LSB,RADIO_USB,RADIO_AM,RADIO_FM};
+static volatile uint8_t data_on[PANEL_DATA_N],data_code[PANEL_DATA_N][3];
+int panel_data_bank(int mode)
+{
+    for (int i=0;i<PANEL_DATA_N;i++) if (data_modes[i]==mode) return i;
+    return -1;
+}
+int panel_data_on(int mode)
+{
+    int i=panel_data_bank(mode);
+    return i>=0 && data_on[i];
+}
+int panel_data_toggle(int mode)
+{
+    int i=panel_data_bank(mode);
+    if (i<0) return -1;
+    return data_on[i]=!data_on[i];
+}
+int panel_data_nominal(int mode,int slot)
+{
+    static const int hz[3]={3000,1200,500};
+    return (mode==RADIO_USB || mode==RADIO_LSB) && slot>=0 && slot<3 &&
+           panel_data_on(mode)?hz[slot]:0;
+}
+int panel_data_code(int mode,int slot,int ordinary)
+{
+    int i=panel_data_bank(mode);
+    if (i<0 || !data_on[i] || slot<0 || slot>=3) return ordinary;
+    int chosen=data_code[i][slot], hz=panel_data_nominal(mode,slot);
+    return chosen?chosen:hz?panel_if_code(mode,hz):0;
+}
+int panel_data_change(int mode,int slot,int code)
+{
+    int i=panel_data_bank(mode);
+    if (i<0 || !data_on[i] || slot<0 || slot>=3 || code<0 || code>255 ||
+        (code && !panel_if_decode(mode,code))) return 0;
+    data_code[i][slot]=(uint8_t)code;
+    return 1;
+}
+void panel_data_restore(int i,int on,const uint8_t code[3])
+{
+    if (i<0 || i>=PANEL_DATA_N) return;
+    data_on[i]=on==1;
+    for (int k=0;k<3;k++)
+        data_code[i][k]=panel_if_decode(data_modes[i],code[k])?code[k]:0;
+}
+int panel_data_export(int i,uint8_t code[3])
+{
+    if (i<0 || i>=PANEL_DATA_N) return 0;
+    for (int k=0;k<3;k++) code[k]=data_code[i][k];
+    return data_on[i];
+}
+
+volatile int panel_notch_preferred=1, panel_notch_hz=1000, panel_notch_width=1;
+int panel_notch_modes(int mode)
+{
+    switch (mode) {
+    case RADIO_LSB: case RADIO_USB: case RADIO_AM: return 3;
+    case RADIO_CW: case RADIO_CWR: case RADIO_RTTY: case RADIO_RTTYR: return 2;
+    case RADIO_FM: return 1;
+    default: return 0;
+    }
+}
+int panel_notch_kind(int mode,int on)
+{
+    if (!on) return 0;
+    int mask=panel_notch_modes(mode);
+    return mask==3 ? (panel_notch_preferred==2?2:1):mask;
+}
+
+/* IM 4-5. Storage 0=default, 1=OFF, 2..16=0.1..8 seconds.
+ * The 23 word to our DSP carries the zero-based time index or 0xff. */
+volatile uint8_t panel_agc_value[PANEL_AGC_BANKS][3];
+int panel_agc_bank(int m)
+{
+    switch(m) {
+    case RADIO_LSB: case RADIO_USB: return 0;
+    case RADIO_CW: case RADIO_CWR: return 1;
+    case RADIO_RTTY: case RADIO_RTTYR: return 2;
+    case RADIO_AM: return 3;
+    default: return -1;
+    }
+}
+int panel_agc_code(int m,int sel)
+{
+    static const uint8_t base[PANEL_AGC_BANKS][3]={{2,7,12},{0,3,5},{0,3,5},{9,11,13}};
+    int k=panel_agc_bank(m);
+    if(k<0 || sel<0 || sel>2) return 0;
+    int x=panel_agc_value[k][sel];
+    if(x==1) return 255;
+    if(x<2 || x>16 || (k==3 ? x<4 : x>14)) return base[k][sel];
+    return x-2;
+}
+void panel_agc_step(int m,int sel,int steps,int reset)
+{
+    int k=panel_agc_bank(m);
+    if(k<0 || sel<0 || sel>2) return;
+    if(reset) { panel_agc_value[k][sel]=0; return; }
+    int x=panel_agc_code(m,sel), lo=k==3?2:0;
+    int i=(x==255?0:x-lo+1)+(steps>13?13:steps< -13?-13:steps);
+    panel_agc_value[k][sel]=i<1?1:(i>13?13:i)+lo+1;
+}
+
 int panel_if_mode(int m) { return m==RADIO_RTTYR ? RADIO_RTTY : m; }
 int panel_if_step(int m) { return m==RADIO_AM?200:50; }
 

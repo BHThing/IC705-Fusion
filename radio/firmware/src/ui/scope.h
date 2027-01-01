@@ -87,6 +87,10 @@ void ui_scope_on_grid_tap(lv_obj_t *scope, void (*cb)(void));
 /* The scale (ui/scope_scale.h): REF @ref_db, -20..20, and @db_row the
  * grid's dB a row (0: 10). Every view; the lines from then on. */
 void ui_scope_set_scale(lv_obj_t *scope, int ref_db, int db_row);
+void ui_scope_scale_half(lv_obj_t *scope,int ref2,int row);
+void ui_scope_panel(lv_obj_t *scope,int mark,uint32_t tx_hz,int scroll);
+void ui_scope_peak_clear(lv_obj_t *scope);
+int ui_scope_copy(lv_obj_t *scope,uint8_t data[480],uint32_t *centre,uint32_t *span);
 /* The 3D view's auto look (scope3d.h): the levels over each line's
  * noise floor (REF and the grid's dB on top), the floor dark, and a
  * yellow peak trace over the front; off, the levels as the other views

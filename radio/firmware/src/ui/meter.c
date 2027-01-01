@@ -8,6 +8,7 @@
  * the scale's colour, red from the scale's red mark on. The bar is a comb:
  * SEG_W wide segments SEG_P apart, the unlit ones dark. */
 #include "meter.h"
+#include "press.h"
 #include "theme.h"
 
 #define W      UI_METER_WIDTH
@@ -65,6 +66,8 @@ static const struct scale s_small = {
            { "", 700 }, { "", 850 }, { "", 1000 } }, 8, UIR_METER, 501,
 };
 
+#define ALL_SCALES ((1u<<UI_METER_LOWER_COUNT)-1u)
+static unsigned mask=ALL_SCALES;
 static int last_lower = UI_METER_PO;    /* the scale shown, kept across rebuilds of the screen */
 
 struct meter {
@@ -271,15 +274,36 @@ static void draw(lv_event_t *e)
     figures(layer, &a, y + FIG_LOW, low, true);
 }
 
-/* a touch: the next lower scale: Po, SWR, ALC, COMP, VD, ID (its bar from the next set) */
+int ui_meter_scale(void) { return last_lower; }
+unsigned ui_meter_mask(void) { return mask; }
+void ui_meter_cycle(void)
+{
+    do last_lower=(last_lower+1)%UI_METER_LOWER_COUNT;
+    while (!(mask&(1u<<last_lower)));
+}
+void ui_meter_settings(int selected,unsigned enabled)
+{
+    mask=enabled&ALL_SCALES;
+    if (!mask) mask=ALL_SCALES;
+    last_lower=(unsigned)selected<UI_METER_LOWER_COUNT?selected:UI_METER_PO;
+    if (!(mask&(1u<<last_lower))) ui_meter_cycle();
+}
+int ui_meter_toggle(int index)
+{
+    if ((unsigned)index>=UI_METER_LOWER_COUNT || mask==(1u<<index)) return 0;
+    ui_meter_settings(last_lower,mask^(1u<<index));
+    return 1;
+}
 static void on_click(lv_event_t *e)
 {
-    lv_obj_t *o = lv_event_get_target(e);
-    struct meter *m = lv_obj_get_user_data(o);
-
-    m->lower = last_lower = (m->lower + 1) % UI_METER_LOWER_COUNT;
-    m->low = -1;
-    lv_obj_invalidate(o);
+    ui_meter_cycle();
+    lv_obj_invalidate(lv_event_get_target(e));
+}
+void ui_meter_actions(lv_obj_t *meter,lv_event_cb_t action)
+{
+    if (!meter) return;
+    lv_obj_remove_event_cb(meter,on_click);
+    ui_press_bind(meter,action,0);
 }
 
 static void on_delete(lv_event_t *e)
@@ -308,11 +332,12 @@ void ui_meter_set(lv_obj_t *o, const struct ui_meter *v)
     struct meter *m = lv_obj_get_user_data(o);
     int up, low;
 
+    int same=m->lower==last_lower;
     m->lower = last_lower;              /* as the other meter's touch left it */
     up = v->tx ? lower_pos(UI_METER_PO, v) : s_pos(v->s_db);
     low = lower_pos(m->lower, v);
 
-    if (up == m->up && low == m->low && v->tx == m->tx)
+    if (same && up == m->up && low == m->low && v->tx == m->tx)
         return;
     m->up = up, m->low = low, m->tx = v->tx;
     lv_obj_invalidate(o);

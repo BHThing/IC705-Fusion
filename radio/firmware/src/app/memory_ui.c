@@ -5,6 +5,7 @@
 #include "chirp_file.h"
 #include "mem_extra.h"
 #include "memory.h"
+#include "p2_band.h"
 #include "memory_ui.h"
 #include "menu_ui.h"
 #include "popup.h"
@@ -94,9 +95,10 @@ static void tune_to(int ch)
         menu_ui_note(t);
         return;
     }
-    radio_request(c.hz, c.mode);
-    if (mem_extra_apply(&c))            /* its shift, tone and width */
+    if (!p2_try_memory(ch+1)) {
         menu_ui_note(tr(STR_MEM_SHIFT_NOT_SET));
+        return;
+    }
     if (m.done)
         m.done();
 }
@@ -161,6 +163,7 @@ static void on_clear(lv_event_t *e)
         return;
     }
     memory_put(sel, 0);
+    p2_memory_erased(sel);
     m.clear_armed = 0;
 }
 

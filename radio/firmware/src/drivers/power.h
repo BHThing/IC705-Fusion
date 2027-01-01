@@ -34,8 +34,9 @@ uint32_t power_rails_on_ms(void);
 int power_rails_were_off(void);
 /* Off as the stock firmware does it: waits for POWER to be let go, then the
  * LCD, the SD slot and the rails off, the CPU into deep standby.
- * Fusion: wake on POWER or a newly powered DC jack. The caller stops
- * USB and the on-state charge policy first. BOOT remains POWER only. */
+ * Fusion: arm POWER and DC insertion. If DC is already present, try one
+ * non-key reset for the installed charge manager before WFI. The caller
+ * stops USB and the on-state charge policy first. BOOT stays POWER only. */
 void __attribute__((noreturn)) power_off(void);
 
 #endif

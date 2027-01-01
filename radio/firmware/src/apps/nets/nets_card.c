@@ -125,7 +125,7 @@ uint32_t nets_card_now_utc(void)
 
 int nets_card_offset_min(void)
 {
-    return tz_clock_offset_q() * 15;
+    return tz_clock_offset_min();
 }
 
 void nets_card_apply_zone(void)

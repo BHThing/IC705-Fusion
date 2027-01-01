@@ -83,7 +83,7 @@ static int local_minutes(uint32_t now)
     if (m == RX_T_NONE)
         return -1;
     m = (int)(ms / 60000u % 1440u);
-    return ((m + tz_clock_offset_q() * 15) % 1440 + 1440) % 1440;
+    return ((m + tz_clock_offset_min()) % 1440 + 1440) % 1440;
 }
 
 /* as radio_ui.c's; the battery from the charger (app_kit polls it once a

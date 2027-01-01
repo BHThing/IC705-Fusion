@@ -166,6 +166,32 @@ void dstar_tx_slow_data(const uint8_t h[DSTAR_HEADER_BYTES], const char *msg, ui
     }
 }
 
+int dstar_csql_of(const uint8_t block[6])
+{
+    unsigned v = block[1];
+    if (block[0] != 0xc2 || v != block[2] || (v & 15) > 9 || v > 0x99) return -1;
+    return (int)(10 * (v >> 4) + (v & 15));
+}
+
+void dstar_tx_slow_csql(const uint8_t h[DSTAR_HEADER_BYTES], const char *msg, uint32_t n,
+                        int code, uint8_t out[3])
+{
+    unsigned k = n % 21;
+    if ((unsigned)code > 99 || !k) {
+        dstar_tx_slow_data(h, msg, n, out);
+        return;
+    }
+    /* First pair carries 0xc2 and two copies of the packed decimal code.
+     * The nine remaining pairs fit either a full radio header or a message. */
+    if (k <= 2) {
+        uint8_t bcd = (uint8_t)((code / 10) * 16 + code % 10);
+        for (int i = 0; i < 3; i++)
+            out[i] = (uint8_t)((k == 2 ? 0x66 : i ? bcd : 0xc2) ^ SLOW_PN[i]);
+    } else {
+        dstar_tx_slow_data(h, msg, n - 2, out);
+    }
+}
+
 void dstar_bits_of(const uint8_t *bytes, int n_bytes, uint8_t *bits)
 {
     for (int i = 0; i < 8 * n_bytes; i++) {

@@ -1,24 +1,22 @@
-/* Network time (SNTP) for the logbook's time rule: see qso_ntp.h.
- *
- * The policy here (off by default, a server only from the operator's file,
- * one ask an hour, no packet while off, a sanity check against GPS) is
- * host-tested with canned replies in test_qso_ntp.c. The real UDP exchange
- * on the Wi-Fi chip (qso_ntp_poll) needs a radio and is not tested here; it
- * builds and reads the datagram with crates/sntp through shackbox_sntp.h,
- * and holds nothing until a reply passes sbx_sntp_check. Receive only. */
+/* Packet checks shared by the station SNTP client and the old explicit
+ * request policy. See wifi/fusion_ntp.c and app/p2_clock.c. A network
+ * timestamp is never treated as a satellite fix or as slot timing. */
 #include "qso_ntp.h"
 #include "shackbox_sntp.h"
 #include "lib.h"
-
-/* ---- the live state the logging path reads (qso_net_time) ---- */
-static struct qso_ntp_state live;      /* off, no server, nothing held */
+#ifdef FUSION_CLOCK
+#include "p2_clock.h"
+#endif
 
 uint32_t qso_net_time(uint32_t now_ms)
 {
-    return qso_ntp_time(&live, now_ms);
+#ifdef FUSION_CLOCK
+    return p2_clock_net(now_ms);
+#else
+    (void)now_ms;
+    return 0;
+#endif
 }
-
-/* ---- the pure policy and packet logic (driven by the test and the poll) ---- */
 
 int qso_ntp_due(const struct qso_ntp_state *s, uint32_t now_ms)
 {
@@ -79,18 +77,4 @@ uint32_t qso_ntp_time(const struct qso_ntp_state *s, uint32_t now_ms)
     if (!s || !s->have || now_ms - s->at_ms >= QSO_NTP_FRESH_MS)
         return 0;
     return s->unix_s + (now_ms - s->at_ms) / 1000;   /* carried on by the tick */
-}
-
-/* ---- the Wi-Fi task's exchange (needs a radio; not host-tested) ----
- *
- * NOT YET WIRED TO A SOCKET. When the Wi-Fi task gains a UDP send/receive
- * for this, the body is: load live.cfg from the operator's file (off and
- * no server by default); when qso_ntp_due and Wi-Fi is joined, DNS the
- * server, qso_ntp_build a request, send it from a kept source port, and on
- * the reply call qso_ntp_reply with the GPS Unix time for the sanity check.
- * Until then qso_net_time returns 0 and the time rule falls through to the
- * held time (H) or the operator (M), exactly as if SNTP were off. */
-void qso_ntp_poll(void)
-{
-    /* seam: no socket yet (see above); network features ship off anyway */
 }

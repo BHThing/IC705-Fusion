@@ -15,6 +15,10 @@
  * The sub-CPU link belongs to the task that polls it (the gui task, for
  * the keys and the backlight), so radio_set() only leaves the frequency
  * for it; that task calls radio_sub_apply(). */
+#ifdef FUSION_PANEL_IF
+#include "FreeRTOS.h"
+#include "task.h"
+#endif
 #include "adc.h"
 #include "board.h"
 #include "dsp.h"
@@ -958,6 +962,7 @@ int radio_func_ok(int func, int mode)
 {
 #ifdef FUSION_PANEL_IF
     if (mode==RADIO_DV && func==RADIO_FUNC_FILTER && dsp_from_sd) return 1;
+    if (func==RADIO_FUNC_NOTCH && dsp_from_sd) return panel_notch_modes(mode)!=0;
 #endif
 
     if (func == RADIO_FUNC_PREAMP)
@@ -993,6 +998,14 @@ static void mute_pulse(void)
     cmd(audio_word(radio.squelch_open));
 }
 
+#ifdef FUSION_PANEL_IF
+static int panel_monitoring(void)
+{
+    return radio_want_xfc && panel_monitor(radio.mode,1,radio.rx,radio_tx.on,
+        radio.rit_on,txfreq_dtx(),txfreq_split(),duplex_dir_at(radio.mode,radio.hz,0));
+}
+#endif
+
 /* 00 40 dd 06 for @mode with NB, NR and the auto notch where the mode has them */
 static uint32_t func_word(int mode)
 {
@@ -1000,8 +1013,15 @@ static uint32_t func_word(int mode)
 
     if (radio.nb && radio_func_ok(RADIO_FUNC_NB, mode))
         dd |= 0x40;
+#ifdef FUSION_PANEL_IF
+    if (dsp_from_sd && panel_monitoring())
+        return fpga_link_word00(0, 0x00400006 | dd << 8);
+#endif
     if (radio.nr && radio_func_ok(RADIO_FUNC_NR, mode))
         dd |= 0x20;
+#ifdef FUSION_PANEL_IF
+    if (!dsp_from_sd || panel_notch_kind(mode,radio.notch)==1)
+#endif
     if (radio.notch && radio_func_ok(RADIO_FUNC_NOTCH, mode))
         dd |= 0x10;
     return fpga_link_word00(0, 0x00400006 | dd << 8);
@@ -1057,7 +1077,7 @@ uint32_t radio_filter_word(int mode, int f)
     if (dsp_from_sd && panel_if_stock(mode,f)) {
         int bank=panel_if_mode(mode);
         int preset=s>=0 && bank<FILP_MODES?radio_fil_preset[bank][s]:0;
-        return panel_if_base(mode,f,preset);
+        return panel_if_base(mode,f,panel_data_code(mode,s,preset));
     }
 #endif
     if (s >= 0 && mode < FILP_MODES && (p = radio_fil_preset[mode][s]) && filp_slot_ok(mode, p) &&
@@ -1094,7 +1114,10 @@ static void filter_words(int mode, int f)
     if (radio_pbt_ok(mode)) {
 #ifdef FUSION_PANEL_IF
         int bank=panel_if_mode(mode);
-        if (dsp_from_sd) w=panel_if_twin(mode,w,radio_pbt[bank],panel_pbt2[bank],0);
+        if (dsp_from_sd) {
+            if (!panel_monitoring())
+                w=panel_if_twin(mode,w,radio_pbt[bank],panel_pbt2[bank],0);
+        }
         else
 #endif
         w = passband_shift_word(w, radio_pbt[mode]);
@@ -1574,6 +1597,13 @@ void radio_rf_gain(int v)
     if (v > 255)
         v = 255;
     radio.rf_gain = v;
+#ifdef FUSION_PANEL_IF
+    if (dsp_from_sd && panel_agc_bank(radio.mode)>=0) {
+        unsigned code=panel_agc_code(radio.mode,agc_of(radio.mode));
+        cmd(0x23000000 | (uint32_t)v << 8 | code);
+        return;
+    }
+#endif
     cmd(0x23000000 | (uint32_t)v << 8 | modes[radio.mode].agc[agc_of(radio.mode)]);
 }
 
@@ -1858,6 +1888,11 @@ static void squelch(void)
         air_reads++;
     }
     open = open && radio_tone_open;
+#ifdef FUSION_PANEL_IF
+    /* IM 2-1, 4-3. Open only the listener's audio. The FM reading
+     * used for channel-busy protection above is never overridden. */
+    if (panel_monitoring()) open=1;
+#endif
     /* Sent on a change, and again every second: a lost 01 word left our
        SHARC's squelch open with the ARM's closed, full FM noise on the
        USB audio until the next PTT [HW, 2026-12-11]. */
@@ -1955,6 +1990,9 @@ static void scope_window(uint32_t hz)
     radio.scope_centre = radio_scope_centre(hz);
     if (radio_fpga_ours)
         scope_ours_centre(radio.scope_centre, hz, scope_force);
+#ifdef FUSION_PANEL_IF
+    if (!scope_delta_ok(radio.scope_centre,hz)) off=0; /* no aliased sweep */
+#endif
     scope_force = 0;
     if (off == sent)
         return;
@@ -2209,6 +2247,9 @@ volatile int radio_want_rf_gain = -1;
 volatile int radio_want_scope_khz = -1;
 volatile uint32_t radio_want_scope_lo, radio_want_scope_hi;
 volatile int radio_want_scope_fix = -1;
+#ifdef FUSION_PANEL_IF
+volatile int radio_want_scope_clear;
+#endif
 volatile int radio_want_rit_on = -1;
 volatile int radio_want_xfc;
 volatile int radio_want_rit = RADIO_RIT_NONE;
@@ -2435,6 +2476,16 @@ static void rx_dsp_send(void)
     struct rx_dsp want = { rx_dsp_deemph50, rx_dsp_nb, rx_dsp_nr, rx_dsp_tpf, rx_dsp_mon };
     uint32_t w[RX_DSP_MAX_WORDS];
     int n = rx_dsp_words(&want, &rx_dsp_sent, key_resend, w);
+#ifdef FUSION_PANEL_IF
+    static uint32_t previous;
+    int kind=panel_notch_kind(radio.mode,radio.notch);
+    if (panel_monitoring() || ssb_rx_active(radio.mode,dsp_from_sd)) kind=0;
+    uint32_t notch=rx_dsp_notch_word(kind,panel_notch_width,panel_notch_hz);
+    if (!radio_tx.on && (key_resend || notch!=previous)) {
+        cmd(notch);
+        previous=notch;
+    }
+#endif
 
     for (int i = 0; i < n; i++)
         cmd(w[i]);
@@ -3967,6 +4018,19 @@ static void xfc_poll(void)
 
     if (!radio.rx || radio_tx.on)       /* keyed: set_at would move the transmitter */
         return;
+#ifdef FUSION_PANEL_IF
+    /* Simplex/RIT monitoring temporarily bypasses NR, notch and both PBT offsets.
+     * Even with zero RIT there may be no retune to resend the two words. */
+    static int monitored;
+    int monitor=dsp_from_sd && panel_monitoring();
+    if (monitor!=monitored) {
+        monitored=monitor;
+        if (dsp_from_sd && modes[radio.mode].dem) {
+            cmd(func_word(radio.mode));
+            if (radio_pbt_ok(radio.mode)) filter_words(radio.mode,filter_of(radio.mode));
+        }
+    }
+#endif
     if (radio_want_xfc) {
         if (radio_tx_freq(TXG_SRC_MIC, &t, 0) == TXF_OK && t != hw_hz && set_at(radio.hz, t, radio.mode) == 0)
             on = 1;
@@ -4039,10 +4103,26 @@ void radio_poll(void)
     bt_audio_words();
     if (rf >= 0 && rf != radio.rf_gain)
         radio_rf_gain(rf);
-    if (radio_want_scope_hi) {          /* FIX edges by hand: the span between */
-        uint32_t lo = radio_want_scope_lo, hi = radio_want_scope_hi;
-
-        radio_want_scope_hi = 0;
+#ifdef FUSION_PANEL_IF
+    /* Take the window and its mode together. Do not lose a later UI
+     * request while sending the previous window over the radio bus. */
+    taskENTER_CRITICAL();
+    uint32_t lo=radio_want_scope_lo, hi=radio_want_scope_hi;
+    int clear=radio_want_scope_clear, fix=radio_want_scope_fix;
+    span=radio_want_scope_khz;
+    radio_want_scope_clear=radio_want_scope_hi=0;
+    radio_want_scope_fix=radio_want_scope_khz=-1;
+    taskEXIT_CRITICAL();
+    if (clear) radio.scope_hi=radio.scope_lo=0;
+#else
+    uint32_t lo=0,hi=0;
+    if (radio_want_scope_hi) {
+        lo=radio_want_scope_lo;
+        hi=radio_want_scope_hi;
+        radio_want_scope_hi=0;
+    }
+#endif
+    if (hi) {                           /* FIX edges by hand: the span between */
         if (hi > lo && hi - lo >= 1000) {
             radio.scope_fix = 1;
             radio_scope_span((int)((hi - lo) / 1000));
@@ -4053,14 +4133,17 @@ void radio_poll(void)
         }
     }
     if (span > 0) {                     /* once: a span held to the most */
+#ifndef FUSION_PANEL_IF
         radio_want_scope_khz = -1;      /* (radio_scope_max_khz) is not asked */
+#endif
         if (span != radio.scope_khz)    /* for again and again */
             radio_scope_span(span);
     }
-    if ((v = radio_want_scope_fix) >= 0) {
-        radio_want_scope_fix = -1;
-        radio_scope_fix(v);
-    }
+#ifndef FUSION_PANEL_IF
+    int fix=radio_want_scope_fix;
+    if (fix>=0) radio_want_scope_fix=-1;
+#endif
+    if (fix>=0) radio_scope_fix(fix);
     if (radio_want_rit_on >= 0 || radio_want_rit != RADIO_RIT_NONE) {
         int on = radio_want_rit_on, hz = radio_want_rit;
 

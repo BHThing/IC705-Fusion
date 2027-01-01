@@ -17,6 +17,8 @@ from build import APPS  # noqa: E402
 
 REQUIRED = {
     "APP": """hf_card_load hf_period hf_colour vu_get vu_grade vu_best vu_upgrade others_ui_build
+        p2_clock_init p2_clock_select p2_time_wifi p2_clock_finish p2_clock_manual p2_clock_set_host
+        p2_edge_decode p2_edge_read p2_edge_write p2_edge_mode sat_preview_utc
         p2_start_open p2_start_input p2_start_off p2_bank_init p2_bank_flush p2_bands_open
         p2_show p2_sheet_input p2_meters_update p2_meters_set ft8_ui_build pic_ui_build
         pic_ysf_enable air_feed p2_font p2_button p2_icon

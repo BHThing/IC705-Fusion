@@ -1,15 +1,6 @@
-/* Network time for the logbook's time rule (qso_time.c, source 'N'), by
- * SNTP (crates/sntp) over the Wi-Fi chip's UDP. OFF by default; it asks a
- * server only when the operator has named one in their own file on the
- * card and turned it on, at most once an hour, and never a public pool
- * written into the code. The firmware owns the socket and the clock; the
- * crate only builds and reads the 48-byte datagram. Receive only; nothing
- * here keys or tunes.
- *
- * Only qso_net_time is called from a logging path; the rest is the SNTP
- * state machine the Wi-Fi task drives. The policy (off, server-from-file,
- * once-an-hour, build no packet while off) is host-tested with canned
- * replies in test_qso_ntp.c; the real UDP exchange needs a radio. */
+/* Network time and packet helpers. The Fusion station clock owns its
+ * own configured server, cadence and socket. qso_ntp_due/build remain
+ * available for the independent, explicit logbook-only policy. */
 #ifndef QSO_NTP_H
 #define QSO_NTP_H
 
@@ -54,8 +45,5 @@ int qso_ntp_reply(struct qso_ntp_state *s, const uint8_t *buf, uint32_t len, uin
                   int64_t gps_unix);
 /* The held network time, or 0 if none is fresh (within QSO_NTP_FRESH_MS). */
 uint32_t qso_ntp_time(const struct qso_ntp_state *s, uint32_t now_ms);
-
-/* The Wi-Fi task's SNTP exchange (not yet wired to a socket; see the .c). */
-void qso_ntp_poll(void);
 
 #endif

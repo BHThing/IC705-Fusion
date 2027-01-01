@@ -110,6 +110,11 @@ void dstar_header_make(uint8_t h[DSTAR_HEADER_BYTES], const char *my1, const cha
 // The slow data of voice frame n of a transmission (0: the first after the header), as sent: every 21st the data
 // sync; else the message (msg, up to 20 characters; NULL or "": none) in even superframes (frames 1 - 8), the header
 // resent (no FEC, mini headers 0x55 .. 0x51) in odd ones (frames 1 - 18), or every one without a message; 0x66 filler
+/* -1 if a slow-data block does not contain a valid duplicated BCD code.
+ * A negative TX code preserves ordinary voice/superframes byte for byte. */
+int dstar_csql_of(const uint8_t block[6]);
+void dstar_tx_slow_csql(const uint8_t h[DSTAR_HEADER_BYTES], const char *msg, uint32_t n,
+                        int code, uint8_t out[3]);
 void dstar_tx_slow_data(const uint8_t h[DSTAR_HEADER_BYTES], const char *msg, uint32_t n, uint8_t out[3]);
 // bytes -> bits, each byte LSB first (as sent)
 void dstar_bits_of(const uint8_t *bytes, int n_bytes, uint8_t *bits);

@@ -14,6 +14,9 @@
 #include "tx_guard.h"
 #include "tz_clock.h"
 #include "utc_clock.h"
+#if defined(FUSION_CLOCK) || defined(SIM)
+#include "p2_clock.h"
+#endif
 
 /* -------------------------------------------------------------- the rule */
 
@@ -191,7 +194,15 @@ enum utc_src utc_clock_get(struct utc_now *o)
 
     kept(&k);
     taskENTER_CRITICAL();
+#if defined(FUSION_CLOCK) || defined(SIM)
+    if (!p2_clock_gps()) g=0;
+#endif
     utc_rule_now(&rule, g, &k, oldest, now, o);
+#if defined(FUSION_CLOCK) || defined(SIM)
+    uint32_t raw=rule.have_raw && rule.st==RTC_OK && now-rule.raw_ms<UTC_RAW_MS?
+                 (uint32_t)raw_now(&rule,now):0;
+    p2_clock_select(now,raw,o);
+#endif
     taskEXIT_CRITICAL();
     return o->src;
 }
@@ -238,7 +249,7 @@ static uint32_t local(uint32_t *utc)
     if (utc_clock_get(&u) < UTC_CHIP || (u.src == UTC_CHIP && !tz_clock_known()))
         return 0;
     *utc = u.unix_s;
-    return u.unix_s + (uint32_t)(tz_clock_offset_q() * 900);
+    return u.unix_s + (uint32_t)(tz_clock_offset_min() * 60);
 }
 
 void utc_clock_local(char *out, int size)
@@ -263,6 +274,9 @@ void utc_clock_sync(char *out, int size)
     struct utc_now u;
 
     switch (utc_clock_get(&u)) {
+    case UTC_NETWORK: format(out,size,"NTP"); break;
+    case UTC_NET_HELD: format(out,size,"NTP +%us",(unsigned)u.age_s); break;
+    case UTC_MANUAL: format(out,size,"UTC (MAN)"); break;
     case UTC_HELD:
         format(out, size, tr(STR_MENU_CLOCK_HELD), (unsigned)u.age_s);
         break;
@@ -367,6 +381,9 @@ void utc_clock_poll(void)
     int save;
 
     utc_clock_get(&u);                  /* the GPS's kept for later, whoever asks */
+#if defined(FUSION_CLOCK) || defined(SIM)
+    if (!p2_clock_gps()) g=0;
+#endif
     if (!gps.fix)
         g = 0;                          /* to learn from: with a fix only */
     taskENTER_CRITICAL();
@@ -411,7 +428,7 @@ void utc_clock_poll(void)
 void gps_cmd_clock(void)
 {
     static const char *const from[] = { "none", "the clock chip, its zone not known", "the clock chip",
-                                        "the GPS earlier", "the GPS" };
+                                        "the GPS earlier", "the GPS", "NTP", "NTP held", "manual" };
     struct utc_rule r;
     struct rtc_time t;
     struct utc_off k;

@@ -10,9 +10,9 @@ import (
 	"testing"
 )
 
-const liveExample = "Fusion live: ready=1 src=DC input=13760 pack=7552 ichg=64 on=1 charging=1 lang=ZH page=WEATHER site=FIXED dcin=1 usb=1 wake=0408"
+const liveExample = "Fusion live: ready=1 src=DC input=13760 pack=7552 ichg=64 on=1 charging=1 lang=ZH page=WEATHER site=FIXED dcin=1 usb=1 wake=0408 keep=1"
 
-func TestP22Sample(t *testing.T) {
+func TestP23Sample(t *testing.T) {
 	c := &p2Console{mock: true}
 	raw := c.mockReply(false)
 	sample, e := parseInfo(raw, P2Status{})
@@ -21,8 +21,8 @@ func TestP22Sample(t *testing.T) {
 	if v == nil || !v.Ready || !v.Enabled || !v.Charging || v.Page != "WEATHER" || v.Position != "FIXED" || v.PackMV != 7552 || v.InputMV != 13760 || v.ChargeMA != 64 || !strings.Contains(v.Summary, "固定位置") {
 		t.Fatal(v)
 	}
-	for _, s := range []string{"P2X2", "P2.20", "P2.1", "P2", "P1"} {
-		if _, e := parseInfo(strings.ReplaceAll(raw, "P2.2", s), sample); e == nil {
+	for _, s := range []string{"P2X3", "P2.30", "P2.2", "P2.1", "P2", "P1"} {
+		if _, e := parseInfo(strings.ReplaceAll(raw, "P2.3", s), sample); e == nil {
 			t.Fatal(s)
 		}
 	}
@@ -41,8 +41,8 @@ func TestP22Sample(t *testing.T) {
 	if r.item("P06").Status != "pass" || r.item("M13").Status != "pending" {
 		t.Fatal(r.Cases)
 	}
-	wait := parseLive("Fusion live: ready=0 src=NA input=0 pack=0 ichg=0 on=1 charging=0 lang=EN page=WEATHER site=FIXED dcin=1 usb=1 wake=0408")
-	bat := parseLive("Fusion live: ready=1 src=BAT input=0 pack=7552 ichg=0 on=1 charging=0 lang=ZH page=CHARGE site=GPS dcin=0 usb=0 wake=0408")
+	wait := parseLive("Fusion live: ready=0 src=NA input=0 pack=0 ichg=0 on=1 charging=0 lang=EN page=WEATHER site=FIXED dcin=1 usb=1 wake=0408 keep=1")
+	bat := parseLive("Fusion live: ready=1 src=BAT input=0 pack=7552 ichg=0 on=1 charging=0 lang=ZH page=CHARGE site=GPS dcin=0 usb=0 wake=0408 keep=1")
 	bad := parseLive(strings.Replace(liveExample, "ichg=64", "ichg=0", 1))
 	if wait == nil || wait.Ready || bat == nil || bat.Source != "BAT" || bad == nil {
 		t.Fatal(wait, bat, bad)
@@ -60,15 +60,16 @@ func TestP22Sample(t *testing.T) {
 
 // A real old SD archive is optional. Only fixed keys from the exact program
 // manifest enter the test medium. No archive-supplied paths are extracted.
-func TestP2ToP22AndBack(t *testing.T) {
+func TestP2ToP23AndBack(t *testing.T) {
 	for _, c := range []struct{ env, version, digest string }{
 		{"OLD_SDZIP", "P2", "cb5dadd2365112241b30c30aa26676c43300ac82b6c0c361e83b85dadb3e33e5"},
+		{"P22_SDZIP", "P2.2", "cbe31ec80b3eecf017d260dcca9d70d7c7bf807baa8aeaf5c5b41612deea94bd"},
 		{"P21_SDZIP", "P2.1", "a575964cdf156d5b574aa8726246aa0044ece141f374e58a5c5ace1d96590240"},
 	} {
-		t.Run(c.version, func(t *testing.T) { checkP22Upgrade(t, c.env, c.version, c.digest) })
+		t.Run(c.version, func(t *testing.T) { checkP23Upgrade(t, c.env, c.version, c.digest) })
 	}
 }
-func checkP22Upgrade(t *testing.T, env, version, digest string) {
+func checkP23Upgrade(t *testing.T, env, version, digest string) {
 	old := os.Getenv(env)
 	if old == "" {
 		t.Skip("Set " + env + " to test " + version + " migration")
@@ -136,15 +137,15 @@ func checkP22Upgrade(t *testing.T, env, version, digest string) {
 // command, first during a one-detent edit and then with both PBTs active.
 func TestPanelDraftAndIF(t *testing.T) {
 	const k = "Fusion panel: hz=439540000 mode=FM knob=kHz rit=0 dup=1 off=5000000 dir=1 val=5000100 step=100 tx=434539900"
-	const f = "Fusion IF: fil=1 nominal=15000 bw=15000 sft=0 a=0 b=0 soft=0 page=0"
+	const f = "Fusion IF: fil=1 nominal=15000 bw=15000 sft=0 a=0 b=0 soft=0 page=0 sel=1 peek=0"
 	const snap = k + "\r\n" + f + "\r\n"
-	const twin = "Fusion panel: hz=7072400 mode=USB knob=kHz rit=0 dup=0 off=0 dir=0 val=0 step=0 tx=0\nFusion IF: fil=3 nominal=2100 bw=1850 sft=25 a=150 b=-100 soft=0 page=2"
+	const twin = "Fusion panel: hz=7072400 mode=USB knob=kHz rit=0 dup=0 off=0 dir=0 val=0 step=0 tx=0\nFusion IF: fil=3 nominal=2100 bw=1850 sft=25 a=150 b=-100 soft=0 page=2 sel=2 peek=0"
 	p := parsePanel("info\r\n" + liveExample + "\r\n" + snap)
 	if p == nil || p.Stored != 5000000 || p.Draft != 5000100 || p.Step != 100 || p.Preview != 434539900 || !strings.Contains(p.Tuning, "待确认 DUP− 5.0001 MHz") || !strings.Contains(p.Tuning, "434.539.900") {
 		t.Fatal(p)
 	}
 	q := parsePanel(twin)
-	if q == nil || q.PBT1 != 150 || q.PBT2 != -100 || q.Shift != 25 || q.Slot != 3 || !strings.Contains(q.Filter, "计算通带 1850 Hz") || strings.Contains(q.Tuning, "待确认") {
+	if q == nil || q.Selected != 2 || q.PreviewPBT || q.PBT1 != 150 || q.PBT2 != -100 || q.Shift != 25 || q.Slot != 3 || !strings.Contains(q.Filter, "计算通带 1850 Hz") || strings.Contains(q.Tuning, "待确认") {
 		t.Fatal(q)
 	}
 	// No prediction while entering digits or after another controller has
@@ -178,7 +179,7 @@ func TestPanelDraftAndIF(t *testing.T) {
 	if !findIssue(r, "PANEL-READ") || r.item("P07").Status != "warn" {
 		t.Fatal(r.Issues, r.item("P07"))
 	}
-	for _, id := range []string{"M13", "M14", "M15", "M16"} {
+	for _, id := range []string{"M13", "M14", "M15", "M16", "M17", "M18", "M19"} {
 		if r.item(id).Status != "pending" {
 			t.Fatal(r.item(id))
 		}
