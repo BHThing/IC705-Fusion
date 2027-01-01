@@ -40,6 +40,8 @@
 ```sh
 rustup toolchain install 1.97.0 --profile minimal
 export RUSTUP_TOOLCHAIN=1.97.0
+# 重现 P2.6 发行包时，在首次编译之前固定到 2026-12-31 UTC
+export SOURCE_DATE_EPOCH=1798675200 TZ=UTC
 rustup target add armv7a-none-eabihf
 python3 -m venv ../p2-env
 . ../p2-env/bin/activate
@@ -54,6 +56,10 @@ python3 "$DIST/fusion_sd.py" verify
 脚本依次编译 Rust 静态库、ARM 主程序和 42 个卡上应用、SHARC 程序，再验证语言表、字形和文件头，写入 SHA-256 清单并校验 ZIP。`--stage-only` 仅适于已确认所有目标都是当前版本时重新打包。`BOOT.BIN` 是 SD 卡程序。构建脚本不读取任何 Icom 包，不生成设备更新文件。
 
 ### 固定版本与重建对比
+
+**跨日重建。** `app/utc_clock.c` 和 `app/bug_card.c` 使用编译器的 `__DATE__`。构建 P2.6 归档版时请在首次编译前设置 `SOURCE_DATE_EPOCH=1798675200`，并使用空的构建目录。不同日期会改变主程序、清单和校验页。`--stage-only` 不会重编已存在的目标文件。开发后续版本时请改用新版本的真实构建日期，避免沿用旧日期作为时钟下限。
+
+
 
 本次发布的 `IC705-Fusion-P2.6-SD.zip` 文件 SHA-256 为 `cbf66f3525e7b6cd4cadf09aca3ebf60bb9297f6a26b0f2fe0b9dbadd890a05a`。请保持输出目录名为 `IC705-Fusion-P2.6-SD`，因为目录名也会写入 ZIP。运行 `sha256sum "$DIST.zip"` 可比对压缩包。解压后执行 `python3 "$DIST/fusion_sd.py" verify` 可核验其中的 48 个卡文件。
 

@@ -15,7 +15,13 @@ IC-705 Fusion 是基于 ShackBox 和 Open705 开发的非官方中英双语 SD �
 
 ## 从这里开始
 
-打开 [GitHub Releases](https://github.com/BHThing/IC705-Fusion/releases) 获取发布文件。Windows 10 / 11 x64 完整包已含对应 SD 固件。网页工具和交互预览也可以在下载源码后离线打开。
+| 你想做什么 | 该下载哪个文件 |
+| --- | --- |
+| 在 Windows 10 / 11 x64 上安装和测试 | [Station Desk 1.2.7 完整包 · 29.9 MiB](https://raw.githubusercontent.com/BHThing/IC705-Fusion/refs/heads/downloads/P2.6/IC705-Station-Desk-Win64-v1.2.7.zip)，已含 P2.6 SD 包。解压即用，EXE 未签名 |
+| 手动制作备用卡 | [P2.6 SD 包 · 19.6 MiB](https://raw.githubusercontent.com/BHThing/IC705-Fusion/refs/heads/downloads/P2.6/IC705-Fusion-P2.6-SD.zip)，只需复制解压后的 `IC-705` 目录 |
+| 校验下载内容 | [SHA256SUMS.txt](https://raw.githubusercontent.com/BHThing/IC705-Fusion/refs/heads/downloads/P2.6/SHA256SUMS.txt) · [浏览发行目录](https://github.com/BHThing/IC705-Fusion/tree/downloads/P2.6) |
+
+GitHub 的 **Code → Download ZIP** 是项目源码。只需源码时，使用 `git clone --single-branch --branch main https://github.com/BHThing/IC705-Fusion.git` 可跳过单独的下载分支。
 
 ### 更新已有开发卡
 

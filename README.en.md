@@ -9,6 +9,8 @@ Unofficial Chinese / English SD development firmware for the Icom IC-705, derive
 
 ## Quick start
 
+[Verified packages](https://github.com/BHThing/IC705-Fusion/tree/downloads/P2.6) · [Station Desk 1.2.7 with SD](https://raw.githubusercontent.com/BHThing/IC705-Fusion/refs/heads/downloads/P2.6/IC705-Station-Desk-Win64-v1.2.7.zip) · [P2.6 SD only](https://raw.githubusercontent.com/BHThing/IC705-Fusion/refs/heads/downloads/P2.6/IC705-Fusion-P2.6-SD.zip) · [SHA-256](https://raw.githubusercontent.com/BHThing/IC705-Fusion/refs/heads/downloads/P2.6/SHA256SUMS.txt)
+
 1. Download the matching release. Station Desk 1.2.7 includes the P2.6 SD package. The standalone SD ZIP is sufficient for a manual installation. A GitHub source download is for development.
 2. Shut down the radio. Keep a working card untouched and use a spare, single-partition FAT32 card. Stop if the operating system reports RAW. Extract the Windows kit to your computer, keeping the `Fusion` folder next to the executable. Use the install and recovery panel to back up and install.
 3. For an empty spare card, copy the extracted `IC-705` directory to the card root. Check for `IC-705/BOOT.BIN` and `IC-705/APP.BIN`. Never mix program, application or language files from different builds.
