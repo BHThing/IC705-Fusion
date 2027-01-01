@@ -17,6 +17,12 @@
 | [P1](https://raw.githubusercontent.com/BHThing/IC705-Fusion/refs/heads/downloads/history/IC705-Fusion-P1-SD.zip) | [1.1.0](https://raw.githubusercontent.com/BHThing/IC705-Fusion/refs/heads/downloads/history/IC705-Station-Desk-Win64-v1.1.0-public.zip) | [Git 标签](https://github.com/BHThing/IC705-Fusion/tree/p1) | P1 中英双语、手机传图入口、SD 相册、SSTV 28 种制式、天气与传播、卫星接收资料。 |
 | 无 | [1.0.0](https://raw.githubusercontent.com/BHThing/IC705-Fusion/refs/heads/downloads/history/IC705-Station-Desk-Win64-v1.0.0-public.zip) | [Git 标签](https://github.com/BHThing/IC705-Fusion/tree/desk-1.0.0) | Windows 实机信息、只读监测、虚拟台架、问题报告。此版不捆绑 SD 固件。 |
 
+## 历史交互资料
+
+[早期交互预览](https://raw.githubusercontent.com/BHThing/IC705-Fusion/refs/heads/downloads/history/IC705-Fusion-UI-Archive.zip) · [UI 设计源码](https://raw.githubusercontent.com/BHThing/IC705-Fusion/refs/heads/downloads/history/IC705-Fusion-UI-Source.zip) · [P1 空白卡目录包](https://raw.githubusercontent.com/BHThing/IC705-Fusion/refs/heads/downloads/history/IC705-Fusion-P1-NewCard.zip) · [P2.4 补件工具](https://raw.githubusercontent.com/BHThing/IC705-Fusion/refs/heads/downloads/history/IC705-Fusion-P2.4-Digital-Tools.zip) · [历史归档全部校验值](https://raw.githubusercontent.com/BHThing/IC705-Fusion/refs/heads/downloads/history/SHA256SUMS.txt)
+
+可把两份 UI 压缩包解压至同一目录。打开 `START-HERE.txt` 选择相应的整机、启动、图片、SSTV、数字模式和旋钮交互原型。旧版校验工具只能用于对应版本。
+
 ## 已知差异
 
 - P2.4 配套的 1.2.4 和 1.2.5 共享相同的 SD 文件。两个 Git 标签分别保留对应的 Windows 源码。

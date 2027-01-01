@@ -1,6 +1,8 @@
 # IC-705 Fusion
 
-**P2.6 开发版** · **Station Desk 1.2.7** · 简体中文 / English · [English guide](README.en.md) · [版本记录](manuals/HISTORY.zh.md) · [全部发行包](https://github.com/BHThing/IC705-Fusion/releases)
+**[固件转换与预览网站](https://bhthing.github.io/IC705-Fusion/)**　·　[电台交互体验](https://bhthing.github.io/IC705-Fusion/IC705-Fusion-P2.6-APRS.html)　·　[地图制作](https://bhthing.github.io/IC705-Fusion/IC705-Fusion-P2.6-Map.html)　·　[写卡校验](https://bhthing.github.io/IC705-Fusion/IC705-P2-Check.html)　·　[English](README.en.md)
+
+**P2.6 开发版** · **Station Desk 1.2.7** · [版本记录](manuals/HISTORY.zh.md) · [全部发行包](https://github.com/BHThing/IC705-Fusion/releases)
 
 IC-705 Fusion 是基于 ShackBox 和 Open705 开发的非官方中英双语 SD 卡固件，支持 APRS 消息与双向 iGate、离线地图、28 种 SSTV 制式、FT8/FT4、卫星跟踪及天气与传播查询。项目提供固件源码、Windows 安装与测试工具、离线转换工具和交互式界面预览。仅限非商业用途，适用于已具备兼容 SD 启动环境的 IC-705。
 
@@ -19,7 +21,11 @@ IC-705 Fusion 是基于 ShackBox 和 Open705 开发的非官方中英双语 SD �
 | --- | --- |
 | 在 Windows 10 / 11 x64 上安装和测试 | [Station Desk 1.2.7 完整包 · 29.9 MiB](https://raw.githubusercontent.com/BHThing/IC705-Fusion/refs/heads/downloads/P2.6/IC705-Station-Desk-Win64-v1.2.7.zip)，已含 P2.6 SD 包。解压即用，EXE 未签名 |
 | 手动制作备用卡 | [P2.6 SD 包 · 19.6 MiB](https://raw.githubusercontent.com/BHThing/IC705-Fusion/refs/heads/downloads/P2.6/IC705-Fusion-P2.6-SD.zip)，只需复制解压后的 `IC-705` 目录 |
+| 离线转换、制图与可操作预览 | [完整离线网站 ZIP](https://raw.githubusercontent.com/BHThing/IC705-Fusion/refs/heads/downloads/P2.6/IC705-Fusion-P2.6-Web.zip)，解压后打开 `index.html`。也可下载 [独立转换器](https://raw.githubusercontent.com/BHThing/IC705-Fusion/refs/heads/downloads/P2.6/IC705-Fusion-P2.6-Converter.html) |
+| 查阅源码和编译步骤 | [固件源码包](https://raw.githubusercontent.com/BHThing/IC705-Fusion/refs/heads/downloads/P2.6/IC705-Fusion-P2.6-Source.zip) · [Windows 源码包](https://raw.githubusercontent.com/BHThing/IC705-Fusion/refs/heads/downloads/P2.6/IC705-Station-Desk-Source-v1.2.7.zip) · [网站源码](docs/) |
 | 校验下载内容 | [SHA256SUMS.txt](https://raw.githubusercontent.com/BHThing/IC705-Fusion/refs/heads/downloads/P2.6/SHA256SUMS.txt) · [浏览发行目录](https://github.com/BHThing/IC705-Fusion/tree/downloads/P2.6) |
+
+[转换工具](https://bhthing.github.io/IC705-Fusion/#convert) 在浏览器本地验证和处理文件，能从完整包取出配套的 SD ZIP，也能在 SD 包和 [卡根目录包](https://raw.githubusercontent.com/BHThing/IC705-Fusion/refs/heads/downloads/P2.6/IC705-Fusion-P2.6-CardRoot.zip) 之间无损转换。它不会改变固件版本、重写电台或处理原厂 DAT。[使用说明与支持范围](tools/README.md)
 
 GitHub 的 **Code → Download ZIP** 是项目源码。只需源码时，使用 `git clone --single-branch --branch main https://github.com/BHThing/IC705-Fusion.git` 可跳过单独的下载分支。
 

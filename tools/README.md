@@ -32,3 +32,7 @@ python3 tools/test_convert.py --assets converted
 `docs/releases.js` 是供离线页面加载的相同数据。用 `python3 tools/check_site.py` 核对两个清单以及网页相对链接。工具不通过网络更新白名单，新增版本需要维护者在验证来源、实际清单、回转字节和二进制对应源码后更新两个文件。
 
 The converter verifies an exact known ZIP before reading entries. It can extract the nested release from a supported Windows kit, remove one outer directory, or reverse that layout change without modifying firmware bytes. No files are uploaded. Run the tests above on Python 3.10+.
+
+## 构建网页工具包
+
+在项目根目录执行 `python3 tools/build_web.py dist/web`。输出目录应为新目录。生成的 `-Web.zip` 含相对链接、八个 HTML 页面与全部许可，可整体离线使用。`-Converter.html` 是内嵌脚本、样式与电台预览画面的单文件转换器，附属工具链接指向 GitHub Pages。编译前可运行 `python3 tools/check_site.py` 核对本地资源和发行指纹。
