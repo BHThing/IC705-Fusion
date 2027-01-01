@@ -7,3 +7,5 @@
 - 历史原型和模拟界面只供说明。真实设备操作需先确认启动环境、备份、电源和所在地区规定。
 
 Existing compatible SD boot environment required. Reference only. No official Icom firmware is included. See the [applicable licenses](../LICENSE.md).
+
+[UI 设计源码](https://raw.githubusercontent.com/BHThing/IC705-Fusion/refs/heads/downloads/history/IC705-Fusion-UI-Source.zip) · [历史交互预览](https://raw.githubusercontent.com/BHThing/IC705-Fusion/refs/heads/downloads/history/IC705-Fusion-UI-Archive.zip) · [SHA-256](SHA256SUMS.txt)
