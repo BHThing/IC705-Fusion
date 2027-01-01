@@ -62,5 +62,6 @@ struct ui_status {
 lv_obj_t *ui_status_bar_create(lv_obj_t *parent);
 /* Show @s; only what changed is redrawn */
 void ui_status_bar_set(lv_obj_t *bar, const struct ui_status *s);
+void ui_status_bar_make_room(lv_obj_t *bar);  /* top-right MULTI indicator on the VFO */
 
 #endif

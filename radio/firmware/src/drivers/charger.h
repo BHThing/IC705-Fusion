@@ -44,9 +44,8 @@ int charger_percent(void);
 /* 1: a source, and no battery to be seen (its voltage under 5.5 V) */
 int charger_no_battery(void);
 
-/* switching off: the CHARGE LED off, as nothing will keep it right. The
- * charger settings are not changed here. Do not rely on an unmonitored
- * shutdown as a charging mode. See dc_watch.h for the separate timed test. */
+/* The task scheduler must be stopped first. End the running charge
+ * profile and turn off the LED. The stock DC start handles a new plug. */
 void charger_switch_off(void);
 
 /* For the console (another task: the bus is charger_poll()'s): set

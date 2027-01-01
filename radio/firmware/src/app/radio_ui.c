@@ -74,6 +74,8 @@
 #include "shackbox_rxmode.h"
 #include "wspr_rx.h"
 #include "func_popup.h"
+#include "p2_offset.h"
+#include "p2_filter.h"
 #include "gps.h"
 #include "p2_coord.h"
 #include "ts_popup.h"
@@ -444,7 +446,7 @@ static uint32_t rx_hz(void)
 
 static void rit_by(int clicks)
 {
-    int v = rit_now() + clicks * 10;
+    int v = rit_now() + clicks * (fine_hz && fine_ok(tuned_mode()) ? 1 : 10);
 
     radio_want_rit = v > RADIO_RIT_MAX ? RADIO_RIT_MAX : v < -RADIO_RIT_MAX ? -RADIO_RIT_MAX : v;
 }
@@ -805,31 +807,33 @@ void radio_ui_keyer_save(void)
     settings_set(&s);
 }
 
+/* Short push for the quick panel. A one second hold on a parameter
+ * binds it to the dial until the badge is tapped, the knob is held, or
+ * the mode changes. Do not silently restore a power assignment on boot. */
+static int multi_binding, multi_binding_mode, multi_counts, multi_last;
+static void multi_release(void);
+static void multi_assign(int k)
+{
+    int place=multi_places[multi_mode][k];
+    if (!multi_place_live(place) || place==M_TPF || place==M_TONE) return;
+    if (multi_mode!=tuned_mode() || offset_on()) {
+        menu_ui_note(P2("请先关闭 RIT 和发射微调","Turn RIT and dTX off first"));
+        return;
+    }
+    multi_release();
+    multi_binding=place;
+    multi_binding_mode=multi_mode;
+    ui_popup_close();
+}
 static void open_multi_popup(void)
 {
     multi_mode = tuned_mode();
     multi_values();
-    ui_multi_popup_open(multi, multi_adjust);
+    multi_counts=0;
+    ui_multi_popup_open(multi,multi_adjust,multi_assign);
 }
 
 /* ------------------------------------------------- mode and filter popups */
-
-/* the filters: known by their widths alone (the DSP's, any width it is
- * given), not numbered */
-static struct ui_filter_item filters[RADIO_FILTERS];
-
-/* each mode's filter widths, Hz, widest first, as radio.c's modes[]: stock's
- * three from the passbands the stock screen showed (DSP.md "Filter
- * passband") [VM], in SSB after two wider for eSSB; WFM has none */
-static const uint16_t filter_bw[RADIO_MODES][RADIO_FILTERS] = {
-    [RADIO_LSB] = { 5000, 4000, 3000, 2400, 1800 },
-    [RADIO_USB] = { 5000, 4000, 3000, 2400, 1800 },
-    [RADIO_CW] = { 1200, 500, 250 },    [RADIO_CWR] = { 1200, 500, 250 },
-    [RADIO_RTTY] = { 2400, 500, 250 },  [RADIO_RTTYR] = { 2400, 500, 250 },
-    [RADIO_AM] = { 9000, 6000, 3000 },
-    [RADIO_FM] = { 15000, 10000, 7000 },
-    [RADIO_FDV] = { 2400 },             /* 300..2700 Hz, its one (radio.c modes[]) */
-};
 
 /* "2.4k", "500" */
 static const char *bw_text(int hz)
@@ -880,24 +884,9 @@ static void open_mode_popup(void)
     p2_show(P2_MODE);
 }
 
-static void filter_chosen(int filter)
-{
-    radio_want_filter = filter;
-    radio_cp_hand = 1;
-}
-
-/* @mode's filter @f's width, Hz: the preset its stock slot is set to (the
- * FILTER popup's, radio_fil_preset), else its own */
-static int filter_width(int mode, int f)
-{
-    int p, s = radio_filter_slot(mode, f);
-
-    if (mode < 0 || mode >= RADIO_MODES || f < 0 || f >= radio_filter_count(mode))
-        return 0;
-    if (s >= 0 && mode < FILP_MODES && (p = radio_fil_preset[mode][s]) && filp_slot_ok(mode, p))
-        return filp_width(mode, p - 1);
-    return filter_bw[mode][f];
-}
+/* A FIL label always refers to the stock three. The two wider SSB
+ * filters are separate eSSB choices, never FIL4 and FIL5. */
+static int filter_width(int mode,int f) { return p2_filter_width(mode,f); }
 
 /* the receive filter's shape bit of @mode (passband.h PASSBAND_SOFT_...),
  * 0 where it has none (RTTY, AM: SHARP only) */
@@ -907,8 +896,7 @@ static int shape_bit(int mode)
            : mode == RADIO_CW || mode == RADIO_CWR ? PASSBAND_SOFT_CW : 0;
 }
 
-static int filter_popup_mode = -1;      /* the mode the open FILTER popup is for */
-static struct ui_filter_more filter_more;
+static int repaint;
 
 void radio_ui_filter_text(char *out, int size)
 {
@@ -920,57 +908,25 @@ void radio_ui_filter_text(char *out, int size)
         return;
     }
     settings_get(&s);
-    n = format(out, size, "%s FIL%d:", mode_names[mode], f + 1);
-    for (int i = 0; i < radio_filter_count(mode) && n < size; i++) {
+    int slot=radio_filter_slot(mode,f);
+    n=slot<0?format(out,size,"%s eSSB:",mode_names[mode]):
+             format(out,size,"%s FIL%d:",mode_names[mode],slot+1);
+    for (int i = radio_filter_count(mode)>3?2:0; i < radio_filter_count(mode) && n < size; i++) {
         int sl = radio_filter_slot(mode, i);
 
         n += format(out + n, size - n, " %s%s", bw_text(filter_width(mode, i)),
-                    sl >= 0 && mode < FILP_MODES && radio_fil_preset[mode][sl] ? "*" : "");
+                    sl >= 0 && panel_if_mode(mode)<FILP_MODES && radio_fil_preset[panel_if_mode(mode)][sl] ? "*" : "");
     }
+    struct panel_edges e={0};
+    int b=panel_if_mode(mode);
+    p2_filter_edges(mode,f,&e);
     if (n < size)
-        n += format(out + n, size - n, " | %s | PBT %s%d", !shape_bit(mode) ? "-"
+        n += format(out + n, size - n, " | %s | BW %d SFT %d | PBT1 %d PBT2 %d", !shape_bit(mode) ? "-"
                     : radio_shape_of(mode) == PASSBAND_SOFT ? "SOFT" : "SHARP",
-                    radio_pbt[mode] > 0 ? "+" : "", radio_pbt_ok(mode) ? radio_pbt[mode] : 0);
-    if (n < size && mode < FILP_MODES)
-        format(out + n, size - n, " | kept %d %d %d %s%d", s.fil_preset[mode][0], s.fil_preset[mode][1],
-               s.fil_preset[mode][2], s.pbt[mode] > 0 ? "+" : "", s.pbt[mode]);
-}
-
-/* the FILTER popup: the current filter @f set to preset @p, kept in its
- * stock slot (0, the stock filter, when that is as wide) and sent; SSB's
- * two wide filters take none */
-static void preset_chosen(int f, int p)
-{
-    int mode = filter_popup_mode, v, sl = radio_filter_slot(mode, f);
-    struct settings s;
-
-    if (mode != radio.mode || mode < 0 || mode >= FILP_MODES || sl < 0 || !filp_width(mode, p))
-        return;
-    v = filp_width(mode, p) == filter_bw[mode][f] ? 0 : p + 1;
-    radio_fil_preset[mode][sl] = (uint8_t)v;
-    settings_get(&s);
-    s.fil_preset[mode][sl] = (uint8_t)v;
-    settings_set(&s);
-    radio_want_filter = f;              /* radio_poll(): the filter's words again */
-    LOGI("FIL%d %s (FILTER popup)", sl + 1, bw_text(filp_width(mode, p)));
-}
-
-/* the FILTER popup's SHAPE: SHARP <-> SOFT, the same setting as SET >
- * Function's SSB / CW Filter Shape */
-static int shape_touched(void)
-{
-    int bit = shape_bit(filter_popup_mode);
-    struct settings s;
-
-    if (!bit || filter_popup_mode != radio.mode)
-        return radio_shape_of(radio.mode);
-    settings_get(&s);
-    s.rx_soft = (s.rx_soft & (PASSBAND_SOFT_SSB | PASSBAND_SOFT_CW)) ^ bit;
-    settings_set(&s);
-    radio_rx_soft = s.rx_soft;
-    radio_want_passband = 1;            /* radio_poll(): the passband again, with the shape */
-    LOGI("filter shape %s (FILTER popup)", s.rx_soft & bit ? "SOFT" : "SHARP");
-    return s.rx_soft & bit ? PASSBAND_SOFT : PASSBAND_SHARP;
+                    e.width,e.shift,e.a,e.b);
+    if (n < size && b>=0 && b < FILP_MODES)
+        format(out + n, size - n, " | kept %d %d %d %d %d", s.fil_preset[b][0], s.fil_preset[b][1],
+               s.fil_preset[b][2], s.pbt[b], s.pbt2[b]);
 }
 
 #ifdef SBX_FREEDV
@@ -978,7 +934,7 @@ static int shape_touched(void)
 static void fdv_chosen(int i)
 {
     radio_set_fdv_mode(i);
-    radio_ui_update();
+    repaint=1;
 }
 
 static void open_fdv_popup(void)
@@ -991,39 +947,14 @@ static void open_fdv_popup(void)
 }
 #endif
 
-/* the filters of the mode the radio is in: none while it is not receiving,
- * and none in a mode without them (WFM); in LSB .. AM the preset widths
- * and the SHAPE tile too; FreeDV's FIL picks its
- * mode instead (open_fdv_popup) */
-static void open_filter_popup(void)
+static void filter_action(int hold)
 {
-    static char title[24];
-    int mode = radio.mode, nf = radio_filter_count(mode), n = filp_count(mode);
-
+    if (!radio.rx) return;
 #ifdef SBX_FREEDV
-    if (radio.rx && RADIO_MODE_FDV(mode)) {
-        open_fdv_popup();
-        return;
-    }
+    if (RADIO_MODE_FDV(radio.mode)) { open_fdv_popup(); return; }
 #endif
-    if (!radio.rx || !radio_func_ok(RADIO_FUNC_FILTER, mode))
-        return;
-    for (int i = 0; i < nf; i++) {
-        filters[i].bw_hz = filter_width(mode, i);
-        filters[i].enabled = radio_filter_ok(mode, i);      /* SSB's wide ones: our DSP */
-    }
-    filter_popup_mode = mode;
-    filter_more.npreset = n < UI_FILTER_PRESETS ? n : UI_FILTER_PRESETS;
-    for (int i = 0; i < filter_more.npreset; i++)
-        filter_more.preset_hz[i] = filp_width(mode, i);
-    filter_more.preset_from = nf - 3 > 0 ? nf - 3 : 0;     /* SSB's wide ones: no presets */
-    filter_more.preset_chosen = preset_chosen;
-    filter_more.shape = n ? radio_shape_of(mode) : -1;
-    filter_more.shape_enabled = shape_bit(mode) != 0;
-    filter_more.shape_touched = shape_touched;
-    lv_snprintf(title, sizeof title, tr(STR_RADIO_FILTER), mode_names[mode]);
-    ui_filter_popup_open(title, filters, nf, filter_now(), where_text(), filter_chosen,
-                         n ? &filter_more : 0);
+    if (hold || radio.mode==RADIO_WFM) p2_filter_open();
+    else p2_filter_cycle();
 }
 
 /* ------------------------------------------------------------ FUNC popup */
@@ -1085,10 +1016,22 @@ static void func_item(int i, struct ui_func_item *it)
     if (i == F_DUP || i == F_REV) {     /* duplex: what a key-up here would do */
         int from_auto, d = duplex_dir_at(tuned_mode(), tuned(), &from_auto);
 
-        it->enabled = radio.rx && (i == F_DUP || (d != DUP_SIMPLEX && !cp_tune_channel()));
-        it->value = i == F_REV ? (d == DUP_SIMPLEX ? tr(STR_RADIO_OFF) : duplex_name(d))
-                  : v != DUP_SIMPLEX ? duplex_name(v)
-                  : from_auto ? tr(STR_RADIO_AUTO) : duplex_name(d);       /* a code plug channel's own too */
+        static char shift[20];
+        it->name=i==F_DUP?"DUP":"REV";
+        int enabled=duplex_mode_ok(tuned_mode()) && duplex_band(tuned())>=0;
+        it->enabled = radio.rx && !radio_tx.on && !txfreq_split() && !p2_is_mem() &&
+                      (enabled || cp_tune_channel()) &&
+                      (i == F_DUP || (d != DUP_SIMPLEX && !cp_tune_channel()));
+        if (txfreq_split()) it->value="SPLIT";
+        else if (!enabled && !cp_tune_channel()) it->value="-";
+        else if (i==F_REV) it->value=d==DUP_SIMPLEX?"OFF":duplex_name(d);
+        else if (d==DUP_SIMPLEX) it->value="OFF";
+        else {
+            unsigned off=duplex_offset_at(tuned());
+            lv_snprintf(shift,sizeof shift,"%s%c%u.%04u",from_auto?"A":"",
+                        d==DUP_MINUS?'-':'+',off/1000000u,(off/100u)%10000u);
+            it->value=shift;
+        }
         it->on = i == F_DUP && d != DUP_SIMPLEX;
         return;
     }
@@ -1113,7 +1056,8 @@ static void func_item(int i, struct ui_func_item *it)
     }
     if (i == F_WX) {                    /* opens the WEATHER page; keys nothing */
         it->enabled = true;
-        it->value = tr(STR_RADIO_OPEN);
+        it->name = P2("天气/传播","WX / PROP");
+        it->value = P2("打开","Open");
         it->on = false;
         return;
     }
@@ -1125,6 +1069,50 @@ static void func_item(int i, struct ui_func_item *it)
         it->value = v ? (i == F_NOTCH ? tr(STR_RADIO_AUTO) : tr(STR_RADIO_ON)) : tr(STR_RADIO_OFF);
         it->on = v;
     }
+}
+
+/* Short/long taps on DUP mirror the radio. In the spare row show the
+ * actual frequency the voice path would request (including dTX).
+ * The display never authorises TX. The guard checks again on PTT. */
+static void func_preview(void)
+{
+    if (!ui_func_is_open()) return;
+    uint32_t hz=tuned(),tx=0;
+    int m=tuned_mode();
+    if (!duplex_mode_ok(m) || duplex_band(hz)<0 || txfreq_split() || !tx_guard_cp_vfo() || p2_is_mem() || hotspot_tuned()) {
+        ui_func_preview("DUP / OFFSET",txfreq_split()?P2("请先关闭 SPLIT","Turn SPLIT off first"):
+                        P2("请在中继频段选择 FM 或数字语音 VFO","Select FM or DV on a repeater band in VFO"),1);
+        return;
+    }
+    struct duplex_tx d;
+    duplex_plan(TXG_SRC_MIC,m,hz,hz,&d);
+    int rit=radio_want_rit==RADIO_RIT_NONE?radio.rit:radio_want_rit;
+    int ok=d.ok && txfreq_plan(TXG_SRC_MIC,m,hz,d.tx_hz,rit,&tx)==TXF_OK;
+    char text[64];
+    unsigned off=duplex_offset_at(hz);
+    if (ok) lv_snprintf(text,sizeof text,"%s  %u.%04u MHz      TX  %u.%03u.%03u",
+                      d.dir==DUP_SIMPLEX?"OFF":duplex_name(d.dir),off/1000000u,(off/100u)%10000u,
+                      tx/1000000u,(tx/1000u)%1000u,tx%1000u);
+    else lv_snprintf(text,sizeof text,"TX  ---");
+    int warn=!ok || tx_guard_freq(tx,m,0)!=TXG_OK;
+    ui_func_preview(text,warn?P2("预计发射频率超出本机频段","TX outside radio band plan"):
+                        P2("转动 MULTI 调频差 · 点此输入数值","Turn MULTI for offset or tap here to enter it"),warn);
+}
+static void func_refresh(void)
+{
+    if (!ui_func_is_open()) return;
+    func_preview();
+    func_state[F_DUP]=duplex_get();
+    func_state[F_SPLIT]=txfreq_split();
+    for (int t=0;t<func_n;t++) {
+        struct ui_func_item it;
+        func_item(func_tiles[t],&it);
+        ui_func_popup_set(t,&it);
+    }
+}
+static void func_held(int tile)
+{
+    if (func_tiles[tile]==F_DUP) p2_offset_open(func_refresh);
 }
 
 /* a touch steps the function on; the radio task carries it out */
@@ -1146,28 +1134,26 @@ static void func_tapped(int tile)
         return;
     }
     if (i == F_DUP) {                   /* SIMPLEX -> DUP- -> DUP+, saved (duplex_store) */
-        struct settings s;
-
-        if (not_now(cp_tune_stay()))
+        if (p2_is_mem()) return;
+        if (txfreq_split() || cp_tune_keying() || not_now(cp_tune_stay()))
             return;
         if (cp_tune_channel()) {        /* its own shift, or SIMPLEX by hand: talk around */
             if (duplex_by_hand())
                 duplex_clear();
             else
                 duplex_set(DUP_SIMPLEX);
-            func_state[i] = DUP_SIMPLEX;
+            func_refresh();
             return;
         }
-        func_state[i] = (func_state[i] + 1) % DUP_N;
-        duplex_set(func_state[i]);
-        settings_get(&s);
-        duplex_store(&s);
-        settings_set(&s);
+        int dir=duplex_dir_at(tuned_mode(),tuned(),0);
+        if (hotspot_tuned() || not_now(cp_tune_offset(cp_tune_now(),tuned(),tuned_mode(),
+                                    (dir+1)%DUP_N,duplex_offset(duplex_band(tuned()))))) return;
+        func_state[i]=duplex_get();
     } else if (i == F_REV) {            /* the input: tuned, the direction swapped; saved with the frequency */
         uint32_t to;
         int d;
 
-        if (duplex_reverse(tuned_mode(), tuned(), &to, &d) == 0) {
+        if (!p2_is_mem() && duplex_reverse(tuned_mode(), tuned(), &to, &d) == 0) {
             if (not_now(cp_tune_dup_rev(tuned_mode(), to, d, cp_tune_now())))
                 return;
             func_state[F_DUP] = duplex_get();
@@ -1213,11 +1199,11 @@ static void func_tapped(int tile)
             LOGI("SPLIT %s, TX %lu Hz", func_state[i] ? "on" : "off", (unsigned long)txfreq_split_hz());
         }
     }
-    for (int t = 0; t < func_n; t++)    /* DUP and REV say each other's change too */
-        if (t == tile || ((i == F_DUP || i == F_REV) && (func_tiles[t] == F_DUP || func_tiles[t] == F_REV))) {
-            func_item(func_tiles[t], &it);
-            ui_func_popup_set(t, &it);
-        }
+    if (i==F_SPLIT || i==F_DUP || i==F_REV) func_refresh();
+    else {
+        func_item(i,&it);
+        ui_func_popup_set(tile,&it);
+    }
 }
 
 static void open_func_popup(void)
@@ -1245,15 +1231,15 @@ static void open_func_popup(void)
                                    ? F_BKIN : i == F_COMP && tuned_mode() == RADIO_FM ? F_TONE : i;
         func_tiles[func_n++] = F_SPLIT;
     }
-    if (duplex_mode_ok(tuned_mode())) { /* FM and DV: after the rest, so their places stay */
-        func_tiles[func_n++] = F_DUP;
-        func_tiles[func_n++] = F_REV;
-    }
-    func_tiles[func_n++] = F_LOG;       /* last, so the other tiles keep their places */
-    func_tiles[func_n++] = F_WX;        /* the WEATHER page shortcut */
+    int first2=func_n;
+    func_tiles[func_n++] = F_DUP;       /* page 2, upper left */
+    func_tiles[func_n++] = F_REV;
+    func_tiles[func_n++] = F_LOG;
+    func_tiles[func_n++] = F_WX;
     for (int t = 0; t < func_n; t++)
         func_item(func_tiles[t], &items[t]);
-    ui_func_popup_open(items, func_n, where_text(), func_tapped);
+    ui_func_popup_open(items,func_n,first2,where_text(),func_tapped,func_held);
+    func_preview();
 }
 
 /* the AGC key: FAST -> MID -> SLOW -> FAST */
@@ -1474,11 +1460,11 @@ static void on_freq(lv_event_t *e)
             open_ts_popup();
         } else {
             ts_toggle();
-            radio_ui_update();
+            repaint=1;
         }
     } else if(held && fusion_home && fine_ok(tuned_mode())) {
         fine_hz=!fine_hz;
-        radio_ui_update();
+        repaint=1;
     }
 }
 
@@ -1639,7 +1625,7 @@ static void filter_chip_shifted(int on)
     if (!filter_chip || on == chip_shifted)
         return;
     chip_shifted = on;
-    font = on ? &ui_font_semi_12 : chip_font;
+    font = on ? p2_font(14) : chip_font;
     lv_obj_set_style_text_font(filter_chip, font, 0);
     lv_obj_set_style_pad_left(filter_chip, on ? 2 : 20, 0);
     lv_obj_set_style_pad_right(filter_chip, on ? 2 : 0, 0);
@@ -1701,7 +1687,7 @@ static void on_freq_line(lv_event_t *e)
             open_ts_popup();
         } else {
             ts_toggle();
-            radio_ui_update();
+            repaint=1;
         }
     }
 }
@@ -1928,9 +1914,9 @@ static const char *const binds[B_COUNT] = {
 
 /* what "tap" (and a soft key's "hold") may name */
 enum { A_MODE, A_FILTER, A_SPAN, A_AGC, A_FUNC, A_SCOPE_MODE, A_SCOPE_EXPD, A_SCOPE_VIEW,
-       A_SPAN_PANEL, A_COUNT };
+       A_SPAN_PANEL, A_FILTER_PANEL, A_OFFSET, A_COUNT };
 static const char *const actions[A_COUNT] = { "mode", "filter", "span", "agc", "func", "scope_mode",
-                                              "scope_expd", "scope_view", "span_panel" };
+                                              "scope_expd", "scope_view", "span_panel", "filter_panel", "dup_offset" };
 
 /* the scope's span, kHz across: the one asked for, else the one sent */
 static int span_khz(void)
@@ -2150,7 +2136,14 @@ static const char *split_place_text(void)
     if (txfreq_split())
         return tr(STR_RADIO_SPLIT);
     d = radio.rx ? duplex_dir_at(tuned_mode(), tuned(), &from_auto) : DUP_SIMPLEX;
-    return d == DUP_SIMPLEX ? "" : duplex_name(d);
+    if (d==DUP_SIMPLEX) return "";
+    /* The tag is also a shortcut to the two-dial editor. When RIT or
+     * dTX shares its 88 px, leave room for their signed reading. */
+    if (offset_on()) return d==DUP_MINUS?"D-":"D+";
+    static char dup[20];
+    uint32_t off=duplex_offset_at(tuned());
+    lv_snprintf(dup,sizeof dup,"%s %u.%04u",duplex_name(d),off/1000000u,(off/100u)%10000u);
+    return dup;
 }
 
 static void get(int bind, struct ui_value *v)
@@ -2294,6 +2287,11 @@ static void get(int bind, struct ui_value *v)
     case B_KEY_MODE: v->text = mode_label(tuned_mode()); break;
     case B_FILTER:
     case B_KEY_FILTER:
+        if (radio.rx && radio.mode==RADIO_WFM) {
+            v->text="200k";
+            if (bind==B_FILTER) filter_chip_shifted(0);
+            break;
+        }
         if (!radio.rx || filter_now() < 0) {
             v->text = bind == B_FILTER ? "" : "-";      /* the chip: hidden */
             v->enabled = false;
@@ -2314,15 +2312,16 @@ static void get(int bind, struct ui_value *v)
                 filter_chip_shifted(0);
             break;
         }
-        /* its width: "2.4k" (the chip draws a passband before it); with
-         * PBT moved, the shift after it, "2.4k +150" (filter_chip_shifted) */
-        if (bind == B_FILTER) {
-            static char t[20];
-            int shift = radio_pbt_ok(radio.mode) ? radio_pbt[radio.mode] : 0;
-
-            filp_text(t, sizeof t, filter_width(radio.mode, filter_now()), shift);
-            filter_chip_shifted(shift != 0);
-            v->text = t;
+        if (bind==B_FILTER) {
+            static char t[24];
+            int m=radio.mode,f=filter_now(),sl=radio_filter_slot(m,f);
+            struct panel_edges e;
+            int shifted=p2_filter_edges(m,f,&e) && (e.a || e.b);
+            if (sl<0) lv_snprintf(t,sizeof t,"eSSB %dk",f?4:5);
+            else lv_snprintf(t,sizeof t,"FIL%d%s %s",sl+1,shifted?"*":"",
+                             bw_text(filter_width(m,f)));
+            filter_chip_shifted(1);
+            v->text=t;
             break;
         }
         v->text = bw_text(filter_width(radio.mode, filter_now()));
@@ -2362,7 +2361,10 @@ static void get(int bind, struct ui_value *v)
             int r = rit_now(), a = r < 0 ? -r : r;
             uint16_t f = !txfreq_dtx() ? STR_RADIO_RIT : !rit_on_now() ? STR_RADIO_DTX : STR_RADIO_RIT_DTX;
 
-            lv_snprintf(text, sizeof text, tr_id(f), r < 0 ? '-' : '+', a / 1000, a % 1000 / 10);
+            if (fine_hz && fine_ok(tuned_mode()))
+                lv_snprintf(text,sizeof text,"%s%c%d.%03d",
+                    !txfreq_dtx()?"RIT":rit_on_now()?"R+T":"dTX",r<0?'-':'+',a/1000,a%1000);
+            else lv_snprintf(text, sizeof text, tr_id(f), r < 0 ? '-' : '+', a / 1000, a % 1000 / 10);
             v->text = text;
         }
         break;
@@ -2404,6 +2406,15 @@ static void get(int bind, struct ui_value *v)
     }
 }
 
+/* LVGL callbacks only post a refresh. Running an entire radio / call
+ * history layout inside the draw or touch dispatcher can recurse into
+ * more event handlers on the 32 KiB GUI stack. Flush once after LVGL. */
+void radio_ui_flush(void)
+{
+    if (!repaint) return;
+    repaint=0;
+    if (radio_ui_shown()) radio_ui_update();
+}
 static void act(int action)
 {
     if (action == A_SPAN) {
@@ -2411,25 +2422,28 @@ static void act(int action)
             ui_popup_close();
         else
             next_span();
-        radio_ui_update();              /* the key and the scope now, not at the next tenth */
+        repaint=1;              /* the key and the scope now, not at the next tenth */
     } else if (action == A_SPAN_PANEL) {
         open_span_popup();
     } else if (action == A_AGC) {
         next_agc();
-        radio_ui_update();
+        repaint=1;
     } else if (action == A_FUNC) {
         open_func_popup();
     } else if (action == A_SCOPE_MODE) {
         scope_mode_tapped();
-        radio_ui_update();
+        repaint=1;
     } else if (action == A_SCOPE_EXPD) {
         scope_toggle_expd();
-        radio_ui_update();
+        repaint=1;
     } else if (action == A_SCOPE_VIEW) {
         scope_next_view();
-        radio_ui_update();
-    } else if (action == A_FILTER) {
-        open_filter_popup();
+        repaint=1;
+    } else if (action==A_OFFSET) {
+        if (radio.rx && !txfreq_split() && duplex_dir_at(tuned_mode(),tuned(),0)!=DUP_SIMPLEX)
+            p2_offset_open(0);
+    } else if (action==A_FILTER || action==A_FILTER_PANEL) {
+        filter_action(action==A_FILTER_PANEL);
     } else {
         open_mode_popup();
     }
@@ -2761,48 +2775,97 @@ static void key_rit(int down)
 }
 
 /* -- the knobs, pushed */
-/* @mode's PBT into the settings (kept per mode, settings.h pbt) */
-static void pbt_keep(int mode)
+static void multi_release(void)
 {
-    struct settings s;
-
-    if (mode < 0 || mode >= (int)(sizeof s.pbt / sizeof s.pbt[0]))
-        return;
-    settings_get(&s);
-    s.pbt[mode] = (int8_t)(radio_pbt[mode] / PASSBAND_SHIFT_STEP);
-    settings_set(&s);                   /* to the card SETTINGS_SAVE_DELAY_MS after the last click */
-}
-
-/* PBT pushed: the passband back to the centre (radio_pbt), in the modes
- * that have it (radio_pbt_ok) */
-static int key_pbt_push(void)
-{
-    int mode = radio.mode;
-
-    if (!radio.rx || mode < 0 || mode >= RADIO_MODES || !radio_pbt_ok(mode))
-        return not_yet(KEY_PBT_PUSH);
-    radio_pbt[mode] = 0;
-    radio_want_passband = 1;
-    pbt_keep(mode);
-    return 1;
-}
-
-/* the PBT dial: the passband moved PASSBAND_SHIFT_STEP a click (two counts,
- * as the AF knob's [inferred]), shown by the scope's passband lane */
-static void pbt_turn(int value)
-{
-    static int counts;
-    int mode = radio.mode;
-
-    if (!radio.rx || mode < 0 || mode >= RADIO_MODES || !radio_pbt_ok(mode))
-        return;
-    counts += value;
-    if (counts / 2) {
-        radio_pbt[mode] = passband_shift_step(radio_pbt[mode], counts / 2);
-        radio_want_passband = 1;
-        pbt_keep(mode);
+    multi_binding=0;
+    multi_counts=0;
+    if (scope_adj) {
+        scope_adj=UI_SCOPE_ADJ_NONE;
+        scope_apply();
     }
-    counts %= 2;
+}
+
+const char *radio_ui_multi_role(void)
+{
+    static const char *const names[M_PLACES]={
+        [M_RF_POWER]="RF PWR",[M_MIC_GAIN]="MIC G",[M_COMP]="COMP",[M_MONITOR]="MONI",
+        [M_KEY_SPEED]="SPEED",[M_CW_PITCH]="PITCH",[M_BKIN_DELAY]="BKIN D"
+    };
+    if (multi_binding && multi_binding_mode!=tuned_mode()) multi_binding=0;
+    if (offset_on()) return rit_on_now() ? (txfreq_dtx()?"R+T":"RIT") : "dTX";
+    if (scope_on && scope_adj) return scope_adj==UI_SCOPE_ADJ_REF?"REF":"dB";
+    if (multi_binding && names[multi_binding]) return names[multi_binding];
+    if (cp_tune_channel()) return "CH";
+    return vm_state.on_mem?"M-CH":"kHz";
+}
+static void multi_badge_tap(lv_event_t *e)
+{
+    (void)e;
+    if (!offset_on()) multi_release();
+}
+
+/* Recall only a populated, tunable memory. Skip holes and wrap even
+ * after a fast spin. p2_try_memory saves/restores the VFO extras. */
+static void multi_memory(int steps)
+{
+    uint8_t list[MEM_N];
+    int n=0, below=0,at=-1;
+    struct mem_ch c;
+    for (int i=0;i<MEM_N;i++) {
+        if (!memory_get(i,&c) || !radio_can_tune(c.hz) || !radio_mode_ok(c.mode,c.hz)) continue;
+        if (i<vm_state.ch) below++;
+        if (i==vm_state.ch) at=n;
+        list[n++]=(uint8_t)i;
+    }
+    if (!n) return;
+    if (at<0) at=steps>0?below-1:below;
+    int next=list[((at+steps)%n+n)%n];
+    if (next!=vm_state.ch) p2_try_memory(next+1);
+}
+static void multi_tune(int steps)
+{
+    if (!radio.rx || cp_tune_keying() || !tx_guard_cp_vfo() || hotspot_tuned()) return;
+    if (vm_state.on_mem) { multi_memory(steps); return; }
+    /* Independent of the selected MAIN TS. Keep the sub-kHz digits. */
+    int mode=tuned_mode();
+    int64_t next=(int64_t)tuned()+1000LL*steps;
+    if (next<0 || next>0xffffffffLL) return;
+    uint32_t hz=covered((uint32_t)next,steps>0);
+    if (!hz || !radio_mode_ok(mode,hz)) return;
+    radio_request(hz,mode==radio.mode?-1:mode);
+}
+static void multi_turn(int value)
+{
+    enum { PANEL=1, RIT, SCALE, ASSIGNED, MEMORY, KHZ };
+    if (ui_span_popup_is_open()) { ui_span_popup_turn(value); multi_counts=0; return; }
+    if (multi_binding && multi_binding_mode!=tuned_mode()) multi_binding=0;
+    int role=ui_multi_popup_is_open()?PANEL:offset_on()?RIT:
+             (scope_on && scope_adj)?SCALE:multi_binding?ASSIGNED:vm_state.on_mem?MEMORY:KHZ;
+    if ((ui_popup_is_open() && role!=PANEL) || role!=multi_last) multi_counts=0;
+    multi_last=role;
+    if (ui_popup_is_open() && role!=PANEL) return;
+    /* The encoder delivers quadrature transitions. Do not lose partial
+     * detents or apply a half-turn from a different panel. */
+    multi_counts+=clamp(value,-16384,16384);
+    int steps=multi_counts/4;
+    multi_counts%=4;
+    if (!steps) return;
+    if (role==PANEL) {
+        if (multi_mode==tuned_mode()) ui_multi_popup_turn(steps);
+        else ui_popup_close();
+    }
+    else if (role==RIT) rit_by(steps);
+    else if (role==SCALE) scope_scale_turn(steps);
+    else if (role==ASSIGNED) {
+        multi_mode=tuned_mode();
+        for (int k=0;k<UI_MULTI_PLACES;k++) if (multi_places[multi_mode][k]==multi_binding) {
+            multi_adjust(k,steps);
+            char note[52];
+            lv_snprintf(note,sizeof note,"%s  %s",radio_ui_multi_role(),multi[k].value);
+            menu_ui_note(note);
+            break;
+        }
+    } else multi_tune(steps);
 }
 
 static int key_multi_push(void)         /* the MULTI column; a second push closes it */
@@ -2883,7 +2946,7 @@ static int (*const key_fn[KEY_COUNT])(void) = {
     [KEY_QUICK] = key_quick,       [KEY_EXIT] = key_exit,         [KEY_AUTO_TUNE] = key_auto_tune,
     [KEY_VOX] = key_vox,
     [KEY_CALL] = key_call,         [KEY_MPAD] = key_mpad,
-    [KEY_SCAN] = key_scan,         [KEY_PBT_PUSH] = key_pbt_push, [KEY_MULTI_PUSH] = key_multi_push,
+    [KEY_SCAN] = key_scan,         [KEY_MULTI_PUSH] = key_multi_push,
     [KEY_AF_PUSH] = key_af_push,   [KEY_MIC_UP] = key_mic_up,     [KEY_MIC_DN] = key_mic_dn,
     [KEY_MIC_VM] = key_mic_vm,     [KEY_MIC_4] = key_mic_4,
 };
@@ -2910,8 +2973,26 @@ int radio_ui_input(const struct input_event *e)
     }
     if (call_alert_input(e))            /* CALLS TO YOU, over any page */
         return 1;
-    if (p2_band_input(e) || p2_sheet_input(e))
+    /* Discard a partial VFO detent when ownership passes to one of the
+     * editors. Their per-wheel remainders live in the popup itself. */
+    if (p2_offset_active() || p2_filter_bandwidth() || ui_func_is_open()) {
+        counts=0;
+        multi_counts=0;
+    }
+    if (p2_offset_input(e) || p2_filter_input(e) || p2_band_input(e) || p2_sheet_input(e))
         return 1;
+    /* From FUNCTION 2, the first complete MULTI detent opens the DUP
+     * draft and adjusts it. No step lost and no immediate write. */
+    if (e->type==INPUT_DIAL && e->id==DIAL_MULTI && ui_func_is_open() && ui_func_page()==2) {
+        int n=ui_func_rotary(e->value);
+        if (n) {
+            struct input_event turn=*e;
+            turn.value=n;
+            p2_offset_open(func_refresh);
+            if (p2_offset_active()) p2_offset_input(&turn);
+        }
+        return 1;
+    }
     if (menu_ui_input(e))               /* a MENU / SET / QUICK page open: its keys */
         return 1;
     if (call_ui_input(e))               /* a history page open: the dial and EXIT are its */
@@ -2934,15 +3015,9 @@ int radio_ui_input(const struct input_event *e)
         } else if (e->id == DIAL_AF) {
             knob_turn(e->value);
         } else if (e->id == DIAL_PBT) {
-            pbt_turn(e->value);         /* PBT: the passband moved */
-        } else if (e->id == DIAL_MULTI && ui_span_popup_is_open()) {
-            ui_span_popup_turn(e->value);       /* the SPAN popup's width */
-        } else if (e->id == DIAL_MULTI && scope_adj && scope_on && !ui_multi_popup_is_open()) {
-            scope_scale_turn(e->value); /* the scope's REF or grid, picked in its header */
-        } else if (e->id == DIAL_MULTI && offset_on() && !ui_multi_popup_is_open()) {
-            rit_by(e->value);           /* RIT or dTX on: the knob is their offset's, as stock */
+            p2_pbt_turn(e->value);
         } else if (e->id == DIAL_MULTI) {
-            ui_multi_popup_turn(e->value);      /* closed: nothing, as stock */
+            multi_turn(e->value);
         } else {
             return 0;
         }
@@ -2952,6 +3027,7 @@ int radio_ui_input(const struct input_event *e)
             key_speech(e->value);
             return 1;
         }
+        if (e->id==KEY_PBT_PUSH) { p2_pbt_push(e->value); return 1; }
         if (e->id == KEY_RIT) {         /* down and up both: held, dTX */
             key_rit(e->value);
             return 1;
@@ -2965,10 +3041,9 @@ int radio_ui_input(const struct input_event *e)
                 ui_span_popup_push();   /* the width: 1-2-5 or fine */
             return 1;
         }
-        /* MULTI with RIT or dTX on: held 1 s clears their offset (stock's
-         * CLR, done in radio_ui_update while it is held); shorter, on
-         * release, as below */
-        if (e->id == KEY_MULTI_PUSH && offset_on() && !ui_multi_popup_is_open()) {
+        /* Delay only when a hold has a distinct meaning. */
+        if (e->id==KEY_MULTI_PUSH && !ui_multi_popup_is_open() &&
+            (offset_on() || multi_binding || (scope_on && scope_adj) || multi_held)) {
             if (e->value) {
                 multi_down = xTaskGetTickCount();
                 multi_held = 1;
@@ -3262,6 +3337,7 @@ static void scope_spots(void)
  * physical controls. No extra task, RF path or synthetic data source. */
 enum { H_BAND=20,H_VFO,H_METER,H_IMAGE,H_TS,H_A,H_B,H_EQUAL,H_MEM,H_VM,H_BACK,H_SPLIT,H_DV };
 static struct {
+    lv_obj_t *role,*role_word;
     lv_obj_t *vfo,*vfo_word,*vfo_step,*picture,*digital,*signal,*sbar,*sword,*svalue,*row[2],*hold;
     int page,level,which,expanded;
     struct p2_slot v[2];
@@ -3415,6 +3491,12 @@ static void p2_home_create(void)
     style_chip(ui_layout_find("mode_chip"),1);
     style_chip(ui_layout_find("filter_chip"),0);
     home.level=-2;home.expanded=-1;
+    home.role=home.role_word=0;
+    if (ui_layout_find("main_status")) {
+        home.role=p2_button(screen,413,0,65,22,F_DEEP,0,0,0,multi_badge_tap,0);
+        p2_fill(home.role,F_DEEP,4);
+        home.role_word=p2_label(home.role,"kHz",14,F_ACC,0,0);
+    }
     home.picture=home_button(screen,89,24,80,30,H_IMAGE,P2("图片","Picture"));
     home.digital=home_button(screen,89,24,80,30,H_DV,"DV");
     p2_icon(home.digital,&p2_ic_next,24,0,F_ACC);
@@ -3451,6 +3533,9 @@ static void p2_home_update(void)
 {
     int mode=tuned_mode(),expanded=scope_on && scope_expd();
     show_obj(hf_key,!expanded);
+    if (home.role_word) sync_label(home.role_word,radio_ui_multi_role());
+    if (lv_obj_get_x(home.picture)!=(mode==RADIO_DV?174:89))
+        lv_obj_set_x(home.picture,mode==RADIO_DV?174:89);
     show_obj(home.picture,mode==RADIO_DV||mode==RADIO_YSF);
     show_obj(home.digital,RADIO_MODE_DV(mode) && mode!=RADIO_DV && mode!=RADIO_YSF);
     show_obj(home.signal,!expanded && !radio_tx.on && !RADIO_MODE_DV(mode) && !p2_meters_active());
@@ -3515,6 +3600,7 @@ void radio_ui_update(void)
     if (!screen)
         return;
     band_panel_update(hz);
+    p2_offset_poll();
     scan_ui_poll();                     /* a scan running: on to its next channel */
     {                                   /* a transmission refused: who we are not set, or the band */
         static unsigned refusals;
@@ -3551,9 +3637,12 @@ void radio_ui_update(void)
 
         ui_span_popup_refresh(&v);
     }
+    p2_filter_tick();
+    if (ui_func_is_open() && ui_func_page()==2) func_preview();
     if (multi_held && xTaskGetTickCount() - multi_down >= pdMS_TO_TICKS(1000)) {
-        multi_held = 0;                 /* CLR: the RIT/dTX offset to 0 */
-        radio_want_rit = 0;
+        multi_held=0;
+        if (offset_on()) radio_want_rit=0; /* CLR: keep RIT/dTX enabled */
+        else multi_release();
     }
     if (rit_held && xTaskGetTickCount() - rit_down >= pdMS_TO_TICKS(1000)) {
         rit_held = 0;                   /* held: dTX on / off, saved */
@@ -3640,7 +3729,11 @@ void radio_ui_update(void)
             if (demo || !radio_rx_passband(&lo, &hi))
                 lo = hi = 0;
             else if (f >= 0)
-                lv_snprintf(name, sizeof name, tr(STR_RADIO_FIL), f + 1);
+                {
+                    int slot=radio_filter_slot(radio.mode,f);
+                    if (slot<0) lv_snprintf(name,sizeof name,"eSSB");
+                    else lv_snprintf(name,sizeof name,tr(STR_RADIO_FIL),slot+1);
+                }
             ui_scope_set_passband(scope, lo, hi, name);
         }
     }
@@ -3673,8 +3766,7 @@ void radio_ui_update(void)
         multi_values();
         ui_multi_popup_refresh();
     }
-    /* LVGL touch handlers also use radio_ui_update(). The GUI task
-     * commits page changes only after these handlers have returned. */
+    /* The GUI task commits page changes outside the LVGL handlers. */
     call_ui_update(rx_hz(), radio.rx && (RADIO_MODE_DV(radio.mode) || RADIO_MODE_FDV(radio.mode)),
                    radio.rx && radio.smeter >= 0 ? radio_smeter_db(radio.smeter) : -128);
 #ifdef SBX_FREEDV

@@ -55,6 +55,8 @@ int radio_ui_shown(void);
 /* An input event: tuning, volume, MULTI, the soft keys' popups.
  * Returns 1 if it was used. */
 int radio_ui_input(const struct input_event *e);
+const char *radio_ui_multi_role(void);
+void radio_ui_flush(void);              /* a touch action, after lv_timer_handler */
 void radio_ui_update(void);             /* every 100 ms: the radio's state onto the screen */
 void radio_ui_demo(int on);             /* made-up scope lines and spots, for screenshots */
 /* a few seconds of @text (copied) at the bottom of the screen, over

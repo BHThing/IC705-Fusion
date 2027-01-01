@@ -10,6 +10,7 @@
 #include "heap_room.h"
 #include "json.h"
 #include "layout.h"
+#include "press.h"
 #include "lib.h"
 #include "meter.h"
 #include "scope.h"
@@ -201,7 +202,11 @@ static void bind(lv_obj_t *obj, int kind, const struct json *n, int key, const c
 static void on_tap(lv_event_t *e)
 {
     int action = (int)(intptr_t)lv_event_get_user_data(e);
-
+    if (action>=0x10000) {
+        int how=ui_press(e);
+        if (!how) return;
+        action=how==UI_PRESS_HOLD?(action>>16)-1:action&0xffff;
+    }
     if (app && app->act)
         app->act(action);
 }
@@ -214,7 +219,9 @@ static void tap(lv_obj_t *obj, const struct json *n)
         return;
     lv_obj_add_flag(obj, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_ext_click_area(obj, 4);
-    lv_obj_add_event_cb(obj, on_tap, LV_EVENT_CLICKED, (void *)(intptr_t)action);
+    int hold=json_get(n,"hold") ? lookup(json_get(n,"hold"),app->actions,app->n_actions,"unknown hold"):-1;
+    if (hold>=0) ui_press_bind(obj,on_tap,action|((hold+1)<<16));
+    else lv_obj_add_event_cb(obj,on_tap,LV_EVENT_CLICKED,(void *)(intptr_t)action);
 }
 
 static void on_softkey(int i)
@@ -408,6 +415,7 @@ static void build(lv_obj_t *parent, const struct json *n)
         bind(o, K_FREQ, n, 0, 0);
     } else if (same(type, "status_bar")) {
         o = ui_status_bar_create(parent);
+        if (json_int(json_get(n,"multi"),0)) ui_status_bar_make_room(o);
         bind(o, K_STATUS, n, 0, 0);
     } else if (same(type, "scope")) {
         if (b.scopes++) {               /* its pixels are static: one there is */

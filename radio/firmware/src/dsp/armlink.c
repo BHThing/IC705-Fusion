@@ -194,7 +194,12 @@ static void rates(void)
 static void link_rx_reset(const struct rx_setup *s)
 {
   float channel_hz = s->mode == RX_NXDN48 ? 6250.0f : 12500.0f;
+  float width = s->hi - s->lo;
 
+  /* D-STAR only: FIL1..3 before the FM discriminator. Other digital
+   * modes keep the protocol-specific receiver and decimator settings. */
+  if (s->mode == RX_DSTAR && (width == 15000.0f || width == 10000.0f || width == 7000.0f))
+    channel_hz = width;
   rates();
   if (d_rx.n != D_TAPS * k_rx)
     dec_set(&d_rx, k_rx);       /* the first time */

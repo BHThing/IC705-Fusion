@@ -266,7 +266,7 @@ func (a *station) screenRoute(action string, w http.ResponseWriter, r *http.Requ
 		if rr.console.mock {
 			c, e = testPattern(false)
 		} else {
-			a.note("只读获取 P2.1 屏幕", 0, 1)
+			a.note("只读获取 P2.2 屏幕", 0, 1)
 			data, err := rr.obtain(displayPixels)
 			if err != nil {
 				if rr.ConsoleError != "" {
@@ -278,7 +278,7 @@ func (a *station) screenRoute(action string, w http.ResponseWriter, r *http.Requ
 			if err != nil {
 				return nil, err
 			}
-			c, e = newCapture(img, "Fusion P2.1 · USB")
+			c, e = newCapture(img, "Fusion P2.2 · USB")
 		}
 	case "bench/screen-preset":
 		if !a.data.demo {

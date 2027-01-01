@@ -1058,6 +1058,11 @@ def main():
             bad_heads = [h for h in heads if re.search(r"tx|ptt|keyer|^radio\.h$|^rf\.h$|^dsp\.h$", h, flags=re.I)]
             ok(s != "" and not bad_heads, "%s includes a driver or transmit header: %s" % (rel, ", ".join(bad_heads)))
             s = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', s)        # not the texts it shows
+            if rel == "apps/sat/sat_ui.c":
+                # Only the enum colour constant matches this substring.
+                ok(re.search(r"\bF_TXT\s*=\s*0xeff5fc\b",(root/"app/p2.h").read_text()) is not None
+                   and not re.search(r"\bF_TXT\s*[=(]",s), "sat_ui: F_TXT is a literal foreground colour")
+                s = re.sub(r"\bF_TXT\b","0xeff5fc",s)
             bad = sorted({n for n in re.findall(r"\b[A-Za-z_]\w*\b", s) if transmit_word(n) or re.search(r"ptt|tx_|_tx", n, flags=re.I)})
             ok(not bad, "%s (receive only) names transmit: %s" % (rel, ", ".join(bad)))
             ok(not re.search(r"\b(rf_dac|rf_frame|pin_set|tx_on|power_\w+|eeprom\w*|sub_\w+|radio_\w+)\s*\(", s),
@@ -1134,7 +1139,7 @@ def main():
             ok(tunes == 0, "%s tunes (only sat_trk.c chosen() may)" % name)
     trk = strip_comments((root / "apps/sat/sat_trk.c").read_text()) if (root / "apps/sat/sat_trk.c").exists() else ""
     chosen = body(trk, "chosen")
-    ok(re.search(r"kit_rx_can\(.*?kit_rx_tune\(KIT_RX_MAIN, hz,", chosen, flags=re.S) is not None,
+    ok(re.search(r"if\s*\(!kit_rx_can\(.*?return;.*?taskENTER_CRITICAL\(\);.*?c->session == session.*?want\.open && want\.track && want\.sel == s &&\s*!kit_rx_tune\(KIT_RX_MAIN,\s*hz,.*?taskEXIT_CRITICAL\(\);", chosen, flags=re.S) is not None,
        "sat_trk.c chosen(): TRACK tunes by kit_rx_tune() only, after kit_rx_can()")
 
     # -- CI-V on the USB cable (app/civ*.c, docs/CIV.md): a PC program may
@@ -1543,11 +1548,12 @@ def main():
        all(0 <= cr.find(w) < at for w in ("tx_guard_set_tot(", "tx_guard_load_region(", "tx_enable_load(&s);", "duplex_load(&s);",
                                           "txfreq_load(&s);", "cp_tune_load(", "tx_guard_set_bcl("))
        and re.search(r"restarting = upd_run_start\(\);\s*if \(!restarting\) \{\s*settings_get\(&s\);\s*"
-                     r"tx_enable_remember\(&s\);", cr) is not None and cr.count("restarting =") == 1,
+                     r"if \(apps_back\(0\)\)\s*tx_enable_remember\(&s\);", cr) is not None and cr.count("restarting =") == 1
+       and 0 <= cr.find("if (!apps_back(0)) s.tx_enable = 0;") < cr.find("tx_enable_load(&s);"),
        # (this pinned it before dsp_files_load, so before the update's start
        # work: an old version is not put back while Transmit is ON, so with ON
        # saved three bad starts never brought it back: the review, H1)
-       "main.c card_ready(): Transmit as left once the rest is loaded and the update's start work is over, "
+       "main.c card_ready(): cold start clears permission. Remember only when returning from an app, "
        "not when it restarts the radio")
     # ... and an online update's job and a key-up shut each other out: the
     # hold first, then the look for RF on; tx_guard refuses every source; a
@@ -1793,7 +1799,8 @@ def main():
             ok(not re.search(r"\btx_guard_set_dsb\(", s), "%s sets DSB's rules (ssb_rx.c only)" % rel)
             # tx_guard's rx_only, not a struct's member of that name (a CHIRP
             # channel's receive-only mark, shackbox_chirp.h)
-            ok(not re.search(r"(?<![.>])\brx_only\s*=", s), "%s writes rx_only" % rel)
+            code = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', s)   # rx_only=%d is a simulator trace
+            ok(not re.search(r"(?<![.>])\brx_only\s*=(?!=)", code), "%s writes rx_only" % rel)
     sr = strip_comments((root / "drivers/ssb_rx.c").read_text())
     st = body(sr, "ssb_rx_set")
     # its three branches: ISB, DSB, SSB
@@ -2408,12 +2415,20 @@ def main():
            "ui_cmd.c %s(): what it read is written only if nothing was picked or left since, else it says so" % fn)
     ru = strip_comments((root / "app/radio_ui.c").read_text(encoding="utf-8"))
     ok(len(re.findall(r"\bradio_tone\s*=[^=]", ru)) == 0 and ru.count("not_now(cp_tune_tone(&c, cp_tune_now()))") == 2
-       and len(re.findall(r"\bduplex_set\(", ru)) == 2 and "if (not_now(cp_tune_stay()))" in ru[:ru.find("duplex_set(")]
+       and len(re.findall(r"\bduplex_set\(", ru)) == 1
+       and re.search(r"if \(txfreq_split\(\) \|\| cp_tune_keying\(\) \|\| not_now\(cp_tune_stay\(\)\)\)\s*return;\s*"
+                     r"if \(cp_tune_channel\(\)\).*?duplex_set\(DUP_SIMPLEX\);.*?return;.*?not_now\(cp_tune_offset\(",
+                     body(ru,"func_tapped"),flags=re.S)
        and "if (not_now(cp_tune_dup_rev(tuned_mode(), to, d, cp_tune_now())))" in ru,
        "radio_ui.c: the FUNCTION and MULTI keys the same")
     ft = body(ru, "func_tapped")
     ok(re.search(r"if\s*\(i == F_SPLIT && not_now\(cp_tune_stay\(\)\)\)\s*return;\s*func_state\[i\] = !func_state\[i\];", ft) is not None
-       and len(re.findall(r"\btxfreq_set_split\(", ru)) == 1 and ft.find("F_SPLIT && not_now(") < ft.find("txfreq_set_split("),
+       and len(re.findall(r"\btxfreq_set_split\(", ru)) == 3 and ft.find("F_SPLIT && not_now(") < ft.find("txfreq_set_split(")
+       and "txfreq_set_split(func_state[i]);" in ft
+       and re.search(r"tx_guard_band_of\(target,target\)!=band.*?not_now\(cp_tune_stay\(\)\).*?txfreq_set_split_hz\(target\)\)return 0;\s*txfreq_set_split\(1\);",
+                     body(ru,"p2_try_split"),flags=re.S)
+       and re.search(r"if\(radio_tx.on\)return;.*?if\(txfreq_split\(\) && !not_now\(cp_tune_stay\(\)\)\) \{\s*txfreq_set_split\(0\);",
+                     body(ru,"vfo_choose"),flags=re.S),
        "radio_ui.c: SPLIT the same")
     ok(re.search(r"if\s*\(!not_now\(cp_tune_stay\(\)\)\)\s*\{\s*txfreq_set_dtx\(!txfreq_dtx\(\)\);\s*txfreq_keep\(\);", ru) is not None
        and len(re.findall(r"\btxfreq_set_dtx\(", ru)) == 1, "radio_ui.c: dTX the same")
@@ -2494,6 +2509,16 @@ def main():
             if rel in ("app/cp_tune.c", "app/cp_kit.c"):        # exactly those two each, checked above
                 s = s.replace("txfreq_set_dtx(0);", "", 1).replace("txfreq_set_dtx(s->dtx_on == TXF_SAVED_ON);", "", 1)
                 s = s.replace("txfreq_set_dtx(s.dtx_on == TXF_SAVED_ON);", "", 1)
+            if rel == "app/cp_tune.c":
+                gate = body(s,"cp_tune_offset")
+                call = "duplex_set_offset(duplex_band(hz),off)"
+                ok(s.count(call)==gate.count(call)==1 and
+                   all(0<=gate.find(g)<gate.find(call) for g in ("taskENTER_CRITICAL();","stay_since(now)",
+                       "cp_tune_keying()", "!radio.rx", "radio_tx.on", "radio.hz!=hz","radio.mode!=mode",
+                       "!tx_guard_cp_vfo()", "txfreq_split()", "!duplex_mode_ok(mode)", "dir>=DUP_N"))
+                   and re.search(r"off\)\)\) r=-3;\s*if \(!r\) \{\s*duplex_set\(dir\);\s*settings_update\(put_dup,0\);\s*\}\s*taskEXIT_CRITICAL\(\);",gate),
+                   "Only an unchanged receiving VFO may commit the paired offset and direction")
+                s = s.replace(call,"",1)
             hit = re.search(r"\bradio_tx_(power|drive|ask|level|fidv|didv)\b|\bradio_want_tx\s*=(?!=)|\bvox_\w+\s*\(|"
                             r"\bdv_tx_unlock|\bfdv\w*unlock|\btest_fpga|\bradio_net_ptt\b|\bcw_key\w*\(|"
                             r"\bgen_tx_(?!now\b)\w+\s*\(|\btxfreq_set_dtx\b|\bduplex_set_offset\b|\bduplex_set_auto\b|"
@@ -4514,7 +4539,14 @@ def duplex_paths(root, files, radio):
         rel = p.relative_to(root).as_posix()
         if "sim" in p.parts or rel in ("drivers/duplex.c", "drivers/radio.c"):
             continue
-        ok(not re.search(r"\bduplex_plan\(", s), "%s asks duplex_plan() (radio.c tx_poll only)" % rel)
+        if rel=="app/radio_ui.c":
+            prev=body(s,"func_preview")
+            call="duplex_plan(TXG_SRC_MIC,m,hz,hz,&d);"
+            ok(s.count(call)==prev.count(call)==1 and "txfreq_plan(" in prev and "tx_guard_freq(" in prev
+               and not re.search(r"\b(radio_tx_\w+|tx_on|tx_retune|radio_request|radio_want_tx|duplex_set\w*)\b",prev),
+               "FUNCTION reads the predicted TX frequency and checks it for display only")
+            s=s.replace(call,"",1)
+        ok(not re.search(r"\bduplex_plan\(", s), "%s asks duplex_plan() outside TX or display preview" % rel)
     ok(not re.search(r"\bduplex_(?:set|set_offset|set_auto|load|init)\(", radio),
        "radio.c changes no duplex setting (it reads them at key-up)")
     # the saved setting in force from the start: main.c card_ready, after the region

@@ -37,7 +37,7 @@ def menu_fallback():
 
 def fonts(d):
     # All in-firmware action labels are usable even before LANG.FNT is loaded.
-    src='\n'.join(p.read_text() for p in list(APP.glob('p2_*.c'))+[APP/'menu_ui.c',APP/'gps_ui.c',APP/'radio_ui.c', APP/'pic_ui.c', APP/'ft8_ui.c', APP/'display_ui.c', APP.parent/'apps/sat/sat_ui.c'])
+    src='\n'.join(p.read_text() for p in list(APP.glob('p2_*.c'))+[APP/'menu_ui.c',APP/'gps_ui.c',APP/'radio_ui.c', APP/'pic_ui.c', APP/'ft8_ui.c', APP/'display_ui.c', APP.parent/'apps/sat/sat_ui.c',APP.parent/'ui/func_popup.c',APP.parent/'ui/multi_popup.c'])
     src+='\n'.join(line for line in (APP.parent/'ui/lang/zh.txt').read_text().splitlines()
                    if line.startswith(('WX_','SSTV_','SAT_')))
     src+=menu_fallback()

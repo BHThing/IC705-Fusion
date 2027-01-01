@@ -31,14 +31,14 @@
     },
 
     "main": [
-        { "type": "status_bar", "bind": "status" },
+        { "type": "status_bar", "id": "main_status", "bind": "status", "multi": 1 },
 
         // the mode (a touch: the mode popup) and the filter (the filter
         // popup), as large as stock's keys: they are touched often
         { "type": "chip", "id": "mode_chip", "font": "bold_18", "x": 5, "y": 24, "w": 80, "h": 30,
           "look": "key_on", "bind": "key_mode", "tap": "mode" },
         { "type": "chip", "font": "semi_14", "x": 89, "y": 24, "w": 80, "h": 30,
-          "look": "key", "id": "filter_chip", "bind": "filter", "tap": "filter" },
+          "look": "key", "id": "filter_chip", "bind": "filter", "tap": "filter", "hold": "filter_panel" },
 
         // the functions that are on, each in its own place, as stock
         { "type": "label", "style": "tag", "x": 192, "y": 29, "bind": "tag_pamp" },
@@ -46,7 +46,7 @@
         { "type": "label", "style": "tag", "x": 276, "y": 29, "bind": "tag_nr" },
         { "type": "label", "style": "tag", "x": 304, "y": 29, "bind": "tag_att" },
         { "type": "label", "style": "tag", "x": 338, "y": 29, "bind": "tag_agc" },
-        { "type": "label", "style": "tag", "x": 386, "y": 29, "bind": "tag_split" },
+        { "type": "label", "style": "tag", "x": 386, "y": 29, "bind": "tag_split", "tap": "dup_offset" },
         // FM's tone squelch ("TSQL 88.5"): FM only, where AGC's tag is in
         // the other modes (none in FM), 4 px further left so that "T 254.1"
         // ends before DUP-/SPLIT (tools/test_tone_wiring.py measures it)

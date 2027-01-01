@@ -1,30 +1,31 @@
-/* This page grants permission to the next physical POWER hold only.
- * Leaving the page, invalid readings or a 30 s timeout revoke it.
- * The power task never reads LVGL objects or a mutable UI setting. */
+/* Read-only. Nothing on this page is needed to arm deep standby.
+ * USB diagnostics report the real input level while the APP is awake,
+ * never an inference about what happened in the powered-off interval. */
 #include <string.h>
 #include "FreeRTOS.h"
 #include "task.h"
 #include "p2_charge.h"
 #include "p2.h"
-#include "dc_watch.h"
+#include "power.h"
 #include "charger.h"
-#include "radio.h"
 #include "usb.h"
 #include "menu_ui.h"
 #include "p2_coord.h"
 #include "p2_return.h"
 #include "remote.h"
-#include "settings.h"
+#include "duplex.h"
+#include "txfreq.h"
+#include "tx_guard.h"
+#include "p2_filter.h"
+#include "p2_offset.h"
+#include "radio_ui.h"
 
 static struct {
-    lv_obj_t *input, *pack, *note, *action, *word;
+    lv_obj_t *input, *pack, *note, *sense;
     void (*back)(void);
-    unsigned last, since;
-    int asked, reason;
+    unsigned last;
 } d;
 
-static unsigned grant;
-enum { ALLOW, CHECK, DISABLED, USB, RANGE, LOW, HIGH, UNSAFE };
 static uint32_t ms(void) { return xTaskGetTickCount()*portTICK_PERIOD_MS; }
 
 /* The PC never drives the battery controller or reads the bus. Copy
@@ -32,8 +33,12 @@ static uint32_t ms(void) { return xTaskGetTickCount()*portTICK_PERIOD_MS; }
  * coordinates nor the grid are exposed in this diagnostic record. */
 static struct p2_live_status {
     uint32_t when;
-    int valid, source, input, pack, current, on, charging, chinese, site;
+    int valid, source, input, pack, current, on, charging, chinese, site, dc, usb;
     const char *page;
+    unsigned hz, stored, draft, step, preview;
+    int mode, dir, draft_dir, rit, fil, nominal, adjust, shape;
+    const char *role;
+    struct panel_edges edges;
 } live_status;
 
 void p2_live_capture(void)
@@ -51,10 +56,35 @@ void p2_live_capture(void)
     v.charging=!!charger.charging;
     v.chinese=!!p2_return_chinese();
     v.site=p2_place_effective(&site);
+    v.dc=power_dc_present();
+    v.usb=usb_state()!=USB_NO_CABLE;
     v.page=page && !strcmp(page,"WEATHER") ? "WEATHER" :
            page && !strcmp(page,"SAT") ? "SAT" :
            page && !strcmp(page,"MAP") ? "MAP" :
            page && !strcmp(page,"DC CHARGE") ? "CHARGE" : "OTHER";
+    /* Snapshot in the GUI task. The serial reader never consults LVGL,
+     * the file system, or a knob callback. Expose the committed offset
+     * separately from the transient keypad / wheel draft. */
+    if (radio.rx && !radio_tx.on && radio.mode>=0 && radio.mode<RADIO_MODES) {
+        v.hz=radio.hz;
+        v.mode=radio.mode;
+        v.rit=radio.rit;
+        v.role=radio_ui_multi_role();
+        v.dir=duplex_dir_at(v.mode,v.hz,0);
+        v.stored=duplex_offset_at(v.hz);
+        v.draft=p2_offset_draft();
+        v.step=p2_offset_step();
+        v.draft_dir=p2_offset_direction();
+        v.preview=p2_offset_preview();
+        v.adjust=p2_filter_active() ? (p2_filter_bandwidth()?2:1) : 0;
+        int f=radio.filter;
+        v.nominal=p2_filter_width(v.mode,f);
+        if (p2_filter_edges(v.mode,f,&v.edges)) {
+            v.fil=radio_filter_slot(v.mode,f)+1;
+            v.shape=radio_shape_of(v.mode);
+        }
+        if (v.hz!=radio.hz || v.mode!=radio.mode || !radio.rx || radio_tx.on) v.hz=0;
+    }
     taskENTER_CRITICAL();
     live_status=v;
     taskEXIT_CRITICAL();
@@ -70,120 +100,54 @@ void p2_live_info(void)
     const char *source=!valid ? "NA" : v.source==CHARGER_ON_DC ? "DC" :
                        v.source==CHARGER_ON_USB ? "USB" : "BAT";
     say("Fusion live: ready=%d src=%s input=%d pack=%d ichg=%d on=%d charging=%d "
-        "lang=%s page=%s site=%s\n",
+        "lang=%s page=%s site=%s dcin=%d usb=%d wake=%04x\n",
         valid,source,valid?v.input:0,valid?v.pack:0,valid?v.current:0,
         current && v.on,valid && v.charging,!current?"NA":v.chinese?"ZH":"EN",
         current?v.page:"OTHER",!current?"NA":v.site==SITE_FIXED?"FIXED":
-        v.site==SITE_GPS?"GPS":"NONE");
-}
-
-/* An all-zero token never authorizes. Clear it on leaving the page,
- * including a return by a hardware key. */
-int p2_charge_armed(void)
-{
-    unsigned token=__atomic_load_n(&grant,__ATOMIC_ACQUIRE);
-    return token && (uint32_t)(ms()-(token-1u))<30000u;
-}
-
-static int check(void)
-{
-    uint8_t disabled=1;
-    SETTINGS_FIELD(charge_off,&disabled);
-    if (!settings_ready() || settings_held() || !charger.ok || !charger.sample_valid || charger.polls<2)
-        return CHECK;
-    if (disabled || !charger.enabled)
-        return DISABLED;
-    if (radio_tx.on || (charger.status & 0x3BFF))
-        return UNSAFE;
-    if (usb_state()!=USB_NO_CABLE)
-        return USB;
-    if (charger.source) {
-        if (charger_power()!=CHARGER_ON_DC)
-            return USB;
-        if (charger.vbus_mv<DC_MIN_MV || charger.vbus_mv>DC_MAX_MV)
-            return RANGE;
-    }
-    if (charger.vbat_mv<DC_PACK_MIN)
-        return LOW;
-    if (charger.vbat_mv>=DC_PACK_STOP)
-        return HIGH;
-    return ALLOW;
-}
-
-static const char *why(int reason)
-{
-    switch (reason) {
-    case CHECK: return P2("等待电池和充电芯片读数","Waiting for valid battery and charger readings");
-    case USB: return P2("请先拔下 USB 线，再仅用电池测试","Unplug USB and start on the battery");
-    case RANGE: return P2("请检查外接电源，使用稳压 13.8 V","Check the supply. Use regulated 13.8 V DC");
-    case LOW: return P2("无电池或电压偏低，请使用原厂充电","Pack missing or too low. Use Icom charging");
-    case HIGH: return P2("电量较高，已关闭补电测试","Pack voltage high. Top-up test unavailable");
-    case DISABLED: return P2("请在设置 → 电池开启「开机充电」","Enable charging in Set > Battery first");
-    case UNSAFE: return P2("状态异常，请勿测试","Unsafe state. Test disabled");
-    default: return P2("只对本次关机有效，退出此页即取消","One shutdown only. Leaving cancels it.");
-    }
-}
-
-static void revoke(void)
-{
-    __atomic_store_n(&grant,0u,__ATOMIC_RELEASE);
-    d.asked=0;
+        v.site==SITE_GPS?"GPS":"NONE",current?v.dc:-1,current?v.usb:-1,POWER_WAKE_NORMAL);
+    if (!current || !v.hz) return;
+    /* Each line must fit remote/console.c::say's 159 byte budget. */
+    say("Fusion panel: hz=%u mode=%s knob=%s rit=%d dup=%d off=%u dir=%d val=%u step=%u tx=%u\n",
+        v.hz,p2_mode_name(v.mode),v.role,v.rit,v.dir,v.stored,v.draft_dir,v.draft,v.step,v.preview);
+    say("Fusion IF: fil=%d nominal=%d bw=%d sft=%d a=%d b=%d soft=%d page=%d\n",
+        v.fil,v.nominal,v.edges.width,v.edges.shift,v.edges.a,v.edges.b,v.shape,v.adjust);
 }
 
 static void choose(lv_event_t *e)
 {
-    if (!P2_ID(e)) {
-        revoke();
-        if (d.back) d.back();
-        return;
-    }
-    if (d.asked)
-        revoke();
-    else if (!check()) {
-        d.since=ms();
-        d.asked=1;
-        __atomic_store_n(&grant,d.since+1u,__ATOMIC_RELEASE);
-    }
-    d.last=0;
-    p2_charge_update();
+    (void)e;
+    if (d.back) d.back();
 }
 
 void p2_charge_update(void)
 {
-    if (!d.note)
-        return;
-    int reason=check();
+    if (!d.note) return;
     unsigned now=ms();
-    if (reason || (d.asked && !p2_charge_armed()))
-        revoke();
-    if (d.last && now-d.last<250 && reason==d.reason)
-        return;
+    if (d.last && now-d.last<250) return;
     d.last=now;
-    d.reason=reason;
-    char s[96];
-    if (!charger.ok || !charger.sample_valid || charger.polls<2)
-        lv_snprintf(s,sizeof s,"--");
-    else if (!charger.source)
-        lv_snprintf(s,sizeof s,"%s",P2("仅电池","Battery"));
-    else
-        lv_snprintf(s,sizeof s,"%s  %d.%02d V",charger_power()==CHARGER_ON_DC ? "DC" : "USB",
-                    charger.vbus_mv/1000,(charger.vbus_mv/10)%100);
+    int live=charger.ok && charger.polls>=2 && charger.sample_valid;
+    int dc=power_dc_present(), usb=usb_state()!=USB_NO_CABLE;
+    int mismatch=live && dc!=(charger_power()==CHARGER_ON_DC);
+    char s[72];
+    if (!live) lv_snprintf(s,sizeof s,"--");
+    else if (!charger.source) lv_snprintf(s,sizeof s,"%s",P2("仅电池","Battery"));
+    else lv_snprintf(s,sizeof s,"%s  %d.%02d V",charger_power()==CHARGER_ON_DC?"DC":"USB",
+                     charger.vbus_mv/1000,(charger.vbus_mv/10)%100);
     lv_label_set_text(d.input,s);
-    if (!charger.ok || !charger.sample_valid || charger.polls<2 || charger_no_battery())
-        lv_snprintf(s,sizeof s,"--");
-    else
-        lv_snprintf(s,sizeof s,"%d.%02d V",charger.vbat_mv/1000,(charger.vbat_mv/10)%100);
+    if (!live || charger_no_battery()) lv_snprintf(s,sizeof s,"--");
+    else lv_snprintf(s,sizeof s,"%d.%02d V",charger.vbat_mv/1000,(charger.vbat_mv/10)%100);
     lv_label_set_text(d.pack,s);
-    if (d.asked) {
-        unsigned left=30u-(now-d.since)/1000u;
-        lv_snprintf(s,sizeof s,P2("%u 秒内在此页长按 POWER 关机","Hold POWER here within %u s"),left);
-        lv_label_set_text(d.note,s);
-    } else
-        lv_label_set_text(d.note,why(reason));
-    lv_obj_set_style_text_color(d.note,ui_c(reason?F_RED:d.asked?F_MINT:F_ACC),0);
-    lv_label_set_text(d.word,d.asked?P2("取消本次","Disarm"):P2("本次启用","Arm once"));
-    p2_fill(d.action,d.asked?F_WARM:reason?F_TILE:F_ACC,7);
-    lv_obj_set_style_text_color(d.word,ui_c(reason?F_SUB:F_INK),0);
+    lv_label_set_text(d.sense,dc?P2("已接入","Present"):P2("未接入","Absent"));
+    lv_obj_set_style_text_color(d.sense,ui_c(dc?F_MINT:F_TXT),0);
+    const char *reason= !live?P2("等待读数","Waiting for power readings"):
+        mismatch?P2("DC 检测和输入电压不符，请检查电源","DC sense and voltage differ. Check the supply."):
+        charger_no_battery()?P2("未检测到电池","Battery not detected"):
+        usb?P2("关机前先拔下 USB 线","Unplug USB before switching off"):
+        dc?P2("关机前先拔下 DC，关机后重新接入","Unplug DC first. Reconnect after shutdown."):
+        P2("正常关机后，随时可接入 DC","Connect DC any time after shutdown");
+    lv_label_set_text(d.note,reason);
+    lv_obj_set_style_text_color(d.note,ui_c(!live||mismatch||charger_no_battery()?F_RED:
+                                          usb||dc?F_WARM:F_MINT),0);
 }
 
 void p2_charge_open(lv_obj_t *root,void (*back)(void))
@@ -192,28 +156,25 @@ void p2_charge_open(lv_obj_t *root,void (*back)(void))
     d.back=back;
     lv_obj_t *bar=p2_box(root,0,0,480,41,F_TOP,0);
     p2_icon(p2_button(bar,0,0,46,41,F_TOP,0,0,0,choose,0),&p2_ic_back,0,0,F_TXT);
-    lv_obj_align(p2_label(bar,P2("关机充电","DC top-up"),18,F_TXT,0,0),LV_ALIGN_LEFT_MID,52,0);
-    lv_obj_align(p2_label(bar,P2("实机测试 · 仅限 DC","Bench test · DC only"),14,F_WARM,0,0),
-                 LV_ALIGN_RIGHT_MID,-13,0);
-    lv_obj_t *row=p2_box(root,8,45,464,38,F_TILE,6);
-    p2_label(row,P2("电源","Input"),14,F_SUB,-194,0);
-    d.input=p2_label(row,"",16,F_TXT,-87,0);
-    p2_box(row,231,7,1,24,F_EDGE,0);
-    p2_label(row,P2("电池","Pack"),14,F_SUB,56,0);
-    d.pack=p2_label(row,"",16,F_MINT,158,0);
-    p2_label(root,P2("关机后 2 分钟内接入 13.8 V 稳压电源","Connect regulated 13.8 V DC within 2 min of shutdown"),16,F_TXT,0,-36);
-    p2_label(root,P2("低电流补电，最长 30 分钟，短按 POWER 停止","Low current, 30 min max. Tap POWER to stop."),14,F_SUB,0,-11);
-    p2_label(root,P2("原装电池 · 10 至 40 °C · 全程看护，异常立即断电","Icom pack · 10–40 °C · Stay present. Unplug if abnormal."),14,F_WARM,0,13);
-    p2_label(root,P2("橙灯表示正在充电，熄灭不代表充满","Orange means charging. Dark does not mean full."),14,F_SUB,0,36);
-    d.note=p2_label(root,"",16,F_ACC,0,63);
-    p2_button(root,8,219,192,46,F_BTN,P2("返回","Back"),16,F_TXT,choose,0);
-    d.action=p2_button(root,206,219,266,46,F_ACC,0,0,0,choose,1);
-    d.word=p2_label(d.action,"",18,F_INK,0,0);
+    lv_obj_align(p2_label(bar,P2("关机充电","DC charging"),18,F_TXT,0,0),LV_ALIGN_LEFT_MID,52,0);
+    lv_obj_align(p2_label(bar,P2("自动唤醒","Auto wake"),16,F_MINT,0,0),LV_ALIGN_RIGHT_MID,-13,0);
+    lv_obj_t *row=p2_box(root,8,46,464,61,F_TILE,6);
+    for (int i=1;i<3;i++) p2_box(row,155*i,9,1,43,F_EDGE,0);
+    p2_label(row,P2("电源","Input"),14,F_SUB,-155,-13);
+    p2_label(row,P2("电池","Battery"),14,F_SUB,0,-13);
+    p2_label(row,P2("DC 检测","DC sense"),14,F_SUB,155,-13);
+    d.input=p2_label(row,"",16,F_TXT,-155,12);
+    d.pack=p2_label(row,"",16,F_ACC,0,12);
+    d.sense=p2_label(row,"",16,F_TXT,155,12);
+    d.note=p2_label(root,"",16,F_ACC,0,-9);
+    p2_label(root,P2("唤醒后由原厂程序管理充电，需实机确认","OEM charge handoff needs hardware testing"),16,F_TXT,0,21);
+    p2_label(root,P2("橙灯亮表示充电，未亮请核对电量和温度","Orange means charging. If dark, check pack and heat."),14,F_SUB,0,45);
+    p2_label(root,P2("使用原装电池和稳压 13.8 V 电源，首次请在场观察","Icom pack · Regulated 13.8 V · Supervise first use"),14,F_WARM,0,66);
+    p2_button(root,8,219,464,46,F_BTN,P2("返回","Back"),16,F_TXT,choose,0);
     p2_charge_update();
 }
 
 void p2_charge_close(void)
 {
-    revoke();
     memset(&d,0,sizeof d);
 }

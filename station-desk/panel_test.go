@@ -12,7 +12,7 @@ func controlHTTP(a *station, c ControlRequest) *http.Request {
 }
 func panelFixture(t *testing.T) (*station, *simulator) {
 	a := demoStation(t)
-	must(t, a.bench.start(a.radio, nil, StartRequest{Title: "验收", Session: a.radio.Session, Version: "P2.1"}))
+	must(t, a.bench.start(a.radio, nil, StartRequest{Title: "验收", Session: a.radio.Session, Version: "P2.2"}))
 	return a, a.radio.line.wire.(*simulator)
 }
 func TestPanelMatchAndTimeout(t *testing.T) {

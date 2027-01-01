@@ -44,6 +44,7 @@ def main():
     sim.goto(0x8C004)
     spi = T.SpiDma(words)
     sim.iop[0x1000] = spi
+    sim.iop[0x2800] = T.KernelSpib(words)
 
     # every character the program stores into __sharc_log, in order (not
     # the kernel's zero fill: watch from the entry on)

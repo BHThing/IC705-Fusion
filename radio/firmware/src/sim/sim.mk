@@ -43,7 +43,7 @@ SIM_NOT += app/qso_log.c app/qso_ntp.c
 # the needed-flags module links the award-rules engine (sbx_needed_*), which
 # the simulator does not link: sim/fake_needed.c stands in (flags off)
 SIM_NOT += app/needed.c app/st4001.c app/sstv_jpeg.c
-SIM_SRC := $(FUSION_TOOLS) $(filter-out $(SIM_NOT),$(wildcard app/*.c)) \
+SIM_SRC := drivers/panel_if.c $(FUSION_TOOLS) $(filter-out $(SIM_NOT),$(wildcard app/*.c)) \
            $(wildcard ui/*.c ui/fonts/*.c) gui/lv_port.c gui/tiles.c \
            lib/lib.c lib/json.c lib/app_image.c lib/handover.c lib/launch.c lib/launch_cp.c lib/ui_inject.c fs/fat.c fs/fat_wipe.c fs/sd_paths.c fs/pack.c fs/pack_card.c tests/host/host.c tests/host/psk_gen.c \
            $(filter-out $(SIM_NOT),$(wildcard modes/*.c vocoder/*.c)) rtos/settings.c remote/card.c drivers/rtc_rx8803.c \

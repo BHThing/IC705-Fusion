@@ -195,14 +195,15 @@ struct settings {
     uint8_t pad317[3];
     /* the FILTER popup: the width each of FIL1..3 is set to, in LSB, USB,
      * CW, CW-R, RTTY and AM (RADIO_LSB .. RADIO_AM, bytes 320..337): a
-     * drivers/filpreset.h preset's index + 1; 0, the default, the stock
+     * drivers/filpreset.h preset index + 1, or 128 + panel_if ordinal;
+     * 0, the default, the stock
      * filter, as files before it (320 bytes) read. Not valid: 0. */
     uint8_t fil_preset[6][3];
     /* PBT: each mode's passband shift in LSB, USB, CW, CW-R, RTTY
      * (RADIO_LSB .. RADIO_RTTY, bytes 338..342), in drivers/passband.h's
      * PASSBAND_SHIFT_STEP (50 Hz), within +-PASSBAND_SHIFT_MAX; 0, the
-     * default, none, as files before it (320 bytes) read. Byte 343 (AM,
-     * which has no PBT) stays 0. Not valid: 0. */
+     * default, none, as files before it (320 bytes) read. AM at 343 uses 200 Hz steps (4 units).
+     * Old single PBT encodings initialize both shifts. Invalid: 0. */
     int8_t pbt[6];
     /* SET > Function > Transmit (drivers/tx_guard.h, app/tx_enable.h):
      * TXG_SAVED_ON (0xA7) left ON, and ON again at the next start (Bruce,
@@ -627,14 +628,14 @@ struct settings {
      * turns transmit on. */
     uint8_t dup_dir;
     /* 877: the Auto Repeater (duplex.h): exactly DUP_AUTO_SAVED_OFF
-     * (0xA0) OFF, exactly DUP_AUTO_SAVED_ON (0xA1) ON; anything else the
+     * (0xA0) OFF, 0xA1 non-JP ON, 0xA2 JP ON; anything else the
      * default, ON on the US band plan and OFF on every other */
     uint8_t dup_auto;
     /* 878..885: each band's offset, kHz: 10 m, 6 m, 2 m, 70 cm
      * (DUP_BAND_*); 0, or more than duplex_offset_max, the band's default
      * (100 kHz, 1 MHz, 600 kHz, 5 MHz) */
     uint16_t dup_offset_khz[4];
-    uint8_t pad886[2];                  /* 886..887: padding, saved as 0 */
+    uint8_t pad886[2];                  /* 886..887: 4 x 100 Hz digits (formerly zero) */
     /* 888 FM's tone mode (drivers/tone_sql.h): exactly TONE_SAVED_TONE
      * (0xC1) TONE, TONE_SAVED_TSQL (0xC2) TSQL, TONE_SAVED_DTCS (0xC3)
      * DTCS; anything else OFF: the default, a reset, every shorter file.
@@ -815,6 +816,9 @@ struct settings {
     uint8_t pad_j16;                      /* 1035 */
 #ifndef FUSION_BOOT_CONSOLE
     struct saved_place place;              /* 1036..1051, local display/query site */
+    uint16_t if_version;                    /* 1052..53, 0x2246 if second edge and slots present */
+    int8_t pbt2[6];                         /* 1054..59, 50 Hz units, AM multiples of four */
+    uint8_t if_select[8];                   /* 1060..67, LSB through FM + D-STAR, physical index + 1 */
 #endif
 
 };
@@ -880,7 +884,7 @@ void settings_get(struct settings *s);  /* any task */
 void settings_set(const struct settings *s);
 /* Any task: @n bytes of the settings from byte @off into @dst, under
  * settings_get's lock: one field read without a whole struct settings
- * (1052 bytes) on the caller's stack or kept static for it. Bytes past the
+ * (1068 bytes) on the caller's stack or kept static for it. Bytes past the
  * struct are not read. SETTINGS_FIELD names the field, its size checked
  * against @dst's at compile time: SETTINGS_FIELD(fd_node, &node). */
 void settings_read(size_t off, void *dst, size_t n);

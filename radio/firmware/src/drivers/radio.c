@@ -23,6 +23,7 @@
 #include "log.h"
 #include "pins.h"
 #include "filpreset.h"
+#include "panel_if.h"
 #include "passband.h"
 #include "play_tx.h"
 #include "radio.h"
@@ -785,6 +786,12 @@ static const struct {
                      { 0x208280C8, 0x208280A0, 0x20828078, 0x2082986C, 0x2082B060 }, 0x22000013, 0, 0x4201C222 },
     [RADIO_CW]   = { 6, 0x03, { 0x00, 0x03, 0x05 }, 0x11000258,
                      { 0x2042983C, 0x2103C20A, 0x2103C205 }, 0x22020213, 0, 0x4201C222 },
+#ifdef FUSION_PANEL_IF
+    /* Reverse CW for the SD receiver only. 03 is RX_CWR from our own
+     * rx.h. The RF and clock setup are CW's. tx_poll refuses key-up. */
+    [RADIO_CWR]  = { 6, 0x03, { 0x00, 0x03, 0x05 }, 0x11000258,
+                     { 0x2042983C, 0x2103C20A, 0x2103C205 }, 0x22030313, 0, 0x4201C222 },
+#endif
     [RADIO_RTTY] = { 6, 0x09, { 0x00, 0x03, 0x05 }, 0x1100084D,
                      { 0x2042D088, 0x210DD20A, 0x210DD205 }, 0x22040413, 0, 0x4221C222 },
     /* RTTY-R: RTTY's words, our DSP program's mode code 0x05 (RX_RTTYR,
@@ -859,8 +866,13 @@ int radio_mode_ok(int mode, uint32_t hz)
 {
     if (mode < 0 || mode >= RADIO_MODES || !radio_can_tune(hz))
         return 0;
-    if (mode == RADIO_CWR)
-        return 0;                       /* its mode code is not known yet */
+    if (mode == RADIO_CWR) {
+#ifdef FUSION_PANEL_IF
+        return !!dsp_from_sd;
+#else
+        return 0;
+#endif
+    }
     if (RADIO_MODE_FDV(mode))
         return radio_fdv_here && dv_ready(mode);    /* only where the modem is */
     if (RADIO_MODE_DV(mode))
@@ -880,6 +892,10 @@ static uint8_t mode_filter[RADIO_MODES], mode_agc[RADIO_MODES];
  * a higher top edge (src/dsp/main.c receiver_word: 0xC8 x 25 Hz = 5 kHz) */
 int radio_filter_count(int mode)
 {
+#ifdef FUSION_PANEL_IF
+    if (mode==RADIO_DV) return 3;
+#endif
+
     int n = 0;
 
     if (mode < 0 || mode >= RADIO_MODES)
@@ -904,6 +920,9 @@ static int filter_of(int mode)
 
     if (!n)
         return -1;                      /* WFM: no choice */
+#ifdef FUSION_PANEL_IF
+    if (mode==RADIO_DV && n==3) return mode_filter[mode]>=1 && mode_filter[mode]<=3?mode_filter[mode]-1:0;
+#endif
     if (RADIO_MODE_DV(mode) || RADIO_MODE_FDV(mode))
         return 0;                       /* the one only (FreeDV: 300..2700 Hz; its FIL picks 700D/700E/1600) */
     f = mode_filter[mode] - 1;
@@ -937,6 +956,10 @@ static int agc_of(int mode)
 
 int radio_func_ok(int func, int mode)
 {
+#ifdef FUSION_PANEL_IF
+    if (mode==RADIO_DV && func==RADIO_FUNC_FILTER && dsp_from_sd) return 1;
+#endif
+
     if (func == RADIO_FUNC_PREAMP)
         return radio.band >= 0 && radio.band <= HF_TOP_BAND;   /* V/UHF: not known yet */
     if (RADIO_MODE_DV(mode))
@@ -999,6 +1022,10 @@ volatile int radio_ssb_tbw = PASSBAND_TBW_MID;
 
 int radio_pbt_ok(int mode)
 {
+#ifdef FUSION_PANEL_IF
+    if (mode==RADIO_AM && dsp_from_sd) return 1;
+#endif
+
     if (ssb_rx_active(mode, dsp_from_sd))
         return 0;                       /* DSB, ISB: fixed passbands (ssb_rx.h) */
     return mode == RADIO_LSB || mode == RADIO_USB || mode == RADIO_CW || mode == RADIO_CWR ||
@@ -1026,6 +1053,13 @@ uint32_t radio_filter_word(int mode, int f)
 
     if (f < 0 || f >= n)
         return 0;
+#ifdef FUSION_PANEL_IF
+    if (dsp_from_sd && panel_if_stock(mode,f)) {
+        int bank=panel_if_mode(mode);
+        int preset=s>=0 && bank<FILP_MODES?radio_fil_preset[bank][s]:0;
+        return panel_if_base(mode,f,preset);
+    }
+#endif
     if (s >= 0 && mode < FILP_MODES && (p = radio_fil_preset[mode][s]) && filp_slot_ok(mode, p) &&
         (w = filp_word(mode, p - 1, &modes[mode].filter[n - 3])))
         return w;
@@ -1050,11 +1084,21 @@ static void filter_words(int mode, int f)
     uint32_t code = f && modes[mode].code_narrow ? modes[mode].code_narrow : modes[mode].code;  /* FM only */
 
     if (mode == RADIO_LSB || mode == RADIO_USB) {
+#ifdef FUSION_PANEL_IF
+        if (dsp_from_sd) w=panel_if_clip(mode,w,radio_ssb_hpf,radio_ssb_lpf);
+        else
+#endif
         w = passband_word(w, radio_ssb_hpf, radio_ssb_lpf);
         code = passband_tbw_word(code, radio_ssb_tbw);
     }
-    if (radio_pbt_ok(mode))
+    if (radio_pbt_ok(mode)) {
+#ifdef FUSION_PANEL_IF
+        int bank=panel_if_mode(mode);
+        if (dsp_from_sd) w=panel_if_twin(mode,w,radio_pbt[bank],panel_pbt2[bank],0);
+        else
+#endif
         w = passband_shift_word(w, radio_pbt[mode]);
+    }
     if (ssb_rx_active(mode, dsp_from_sd)) {
         /* DSB or ISB chosen (QUICK MENU): their passband and our SHARC
            program's mode code for them in place of the sideband's
@@ -1079,6 +1123,10 @@ int radio_rx_side(int *carrier, int *lower, int *bfo)
     *lower = mode == RADIO_LSB || mode == RADIO_RTTY;
     /* the 11 word's low half: the carrier's offset, Hz (CW 600, RTTY's mark 2125) */
     *bfo = (int)(modes[mode].bfo & 0xFFFF);
+#ifdef FUSION_PANEL_IF
+    if (mode==RADIO_CWR) *lower=1;
+    if (dsp_from_sd && (mode==RADIO_CW || mode==RADIO_CWR)) *bfo=radio_key.pitch;
+#endif
     return 1;
 }
 
@@ -1104,7 +1152,11 @@ static void mode_words(int mode, int band)
         cmd(func_word(mode));
     /* CW: our DSP at CW PITCH (stock's 600 Hz in the table; upstream's
      * keyer, 9bd89ef) */
+#ifdef FUSION_PANEL_IF
+    cmd((mode == RADIO_CW || mode == RADIO_CWR) && dsp_from_sd ? 0x11000000 | (uint32_t)radio_key.pitch : modes[mode].bfo);
+#else
     cmd(mode == RADIO_CW && dsp_from_sd ? 0x11000000 | (uint32_t)radio_key.pitch : modes[mode].bfo);
+#endif
     key_resend = 1;                     /* the keyer's words again (radio_key_poll) */
     if (f >= 0) {
         filter_words(mode, f);
@@ -2298,7 +2350,11 @@ static void key_words(int on)
     for (int i = 0; i < KEY_WORDS; i++)
         if (key_resend || v[i] != key_sent[i]) {
             cmd(0x68000000 | (uint32_t)i << 16 | (uint32_t)(v[i] & 0xFFFF));
+#ifdef FUSION_PANEL_IF
+            if (i == 6 && is_cw(radio.mode) && !key_resend)
+#else
             if (i == 6 && radio.mode == RADIO_CW && !key_resend)
+#endif
                 cmd(0x11000000 | (uint32_t)(v[i] & 0xFFFF));      /* CW PITCH turned: the BFO too */
             key_sent[i] = v[i];
         }
@@ -3442,6 +3498,13 @@ static int tx_poll(void)
                                    tx_hz, radio.mode, radio_tx_digital);
             LOGW("TX refused: %s (%s %d)", tx_guard_why_text(why),
                  by_key ? "BK-IN paddle" : by_vox ? "VOX" : !by_ptt ? "asked by source" : ptt_src == 2 ? "BT PTT" : "mic PTT", !by_ptt ? asked_src : 0);
+#ifdef FUSION_PANEL_IF
+        } else if (want > 0 && !radio_tx.on && radio.mode == RADIO_CWR) {
+            radio_tx_refused = "CW-R: RX ONLY";
+            radio_tx_refused_band = 1;
+            radio_tx_refusals++;
+            why = TXG_NO_MODE;
+#endif
         } else if (want > 0 && !radio_tx.on && battery_empty()) {
             /* upstream's (9bd89ef): the battery nearly empty and no DC: the
              * PA's supply is the battery (USB only charges it), and gives no

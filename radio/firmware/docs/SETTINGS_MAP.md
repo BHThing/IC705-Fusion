@@ -1,11 +1,12 @@
-# SETTINGS.BIN: the byte map (int17)
+# SETTINGS.BIN byte map for Fusion P2.2 (int17 base)
 
 `\IC-705\SETTINGS.BIN` and `SETTINGS.BAK` (`src/rtos/settings.c`): a
 20-byte header (`"IC705SET"`, u16 version, u16 size, u32 count, u32
-CRC-32), then `struct settings` (`src/rtos/settings.h`). int17 writes
-**version 3**, 1052 bytes of data (1072 with the header). The 1536-byte file buffer is
+CRC-32), then `struct settings` (`src/rtos/settings.h`). Fusion P2.2 writes
+**version 3**, 1068 bytes of data (1088 with the header). The 1536-byte file buffer is
 checked at build time. The job block occupies 972..1035 and Fusion P2.1
-appends an optional 16-byte site at 1036..1051. The file ends
+appends an optional 16-byte site at 1036..1051. P2.2 adds the filter
+state at 1052..1067. The file ends
 after the last 4-byte line that is not all 0, and with none in use it is
 beta.2 to beta.4's 972 (992 with the header), which reads the block 0 (see
 "Going back" below). Before xitbcl's
@@ -44,7 +45,7 @@ version 3: files of 864 or more read whole up to their own size, the rest 0.
 | 868..869 | SET > Voice Modes, NR's level 868 (the level + 1, 0..15; docs/SHARC_RX.md), the transmit monitor 869 (exactly 1 ON; its level MULTI's `monitor`) | sharc-rx | 0: level 4, stock's default (46000004); monitor OFF |
 | 870..871 | DV GW > SETUP > RF > XCODE 870 (`hsx_xcode`: exactly `HSX_XCODE_ON` 0x5A ON, anything else OFF; other-codec hotspot calls transcoded and so put on the air through tx_guard, docs/HOTSPOT.md "Transcoding"), FreeDV's sub-mode 871 (`fdv_mode`, modes/fdv.h FDV_*: 0 700D, 1 700E, 2 1600; FIL in FreeDV, console `voc fdv`; radio_fdv_mode takes only 0..2, anything else 700D; only which modem: FreeDV transmit stays bench-locked in tx_guard; upstream-1222 had it at 864, moved 2026-12-22 at its merge, `test_settings` `test_fdv_mode_byte`) | hs-transcode (864 there, ON as 1; moved 2026-12-22 at its merge with libs-1222) | 0: OFF (nothing transcoded, other-codec calls refused as before; P25 not a TX MODE). The hs-transcode branch's own files (868 bytes, 1 at 864) read OFF too |
 | 872..875 | SET > Function > 800 MHz RX 872 (drivers/rx800.h: exactly 0x5A ON, anything else OFF; only read by an `RX800=1` build), SET > Function > Heard Map 873 (`heard`, app/heard.h: exactly `HEARD_SAVED_ON` 0x5A ON, anything else OFF; who heard our call, fetched over Wi-Fi, receive only), padding 874..875 | cloud/rx800-build (864 there; moved 2026-12-22 by the review, rx800-fix); Heard Map: cloud/heard-fetch (864 there, ON as 1; moved 2026-12-22 at its merge with libs-1222) | 0: OFF. The heard-fetch branch's own files (868 bytes, 1 at 864) read Heard Map OFF (`test_settings` `test_heard_byte`) |
-| 876..887 | FM/DV duplex (drivers/duplex.h): the DUP setting 876 (exactly `DUP_SAVED_MINUS` 0xD1 DUP-, exactly `DUP_SAVED_PLUS` 0xD2 DUP+; anything else SIMPLEX), the Auto Repeater 877 (exactly 0xA0 OFF, exactly 0xA1 ON, anything else the default: ON on the US plan, OFF elsewhere), each band's offset in kHz 878..885 (u16 each: 10 m, 6 m, 2 m, 70 cm; 0 or over the band's most, its default 100 kHz, 1 MHz, 600 kHz, 5 MHz), padding 886..887. Only where FM/DV voice transmits: tx_guard judges the transmit frequency | duplex (2026-12-23, on bench-1223) | 0: SIMPLEX, the Auto Repeater's default, the default offsets (`test_duplex` `saved`, `test_settings` `test_dup_bytes`) |
+| 876..887 | FM/DV duplex (drivers/duplex.h): the DUP setting 876 (exactly `DUP_SAVED_MINUS` 0xD1 DUP-, exactly `DUP_SAVED_PLUS` 0xD2 DUP+; anything else SIMPLEX), the Auto Repeater 877 (exactly 0xA0 OFF, 0xA1 legacy ON outside JP, 0xA2 explicit JP 439 MHz auto minus, otherwise the plan default. JP defaults to OFF), each band's offset in kHz 878..885 (u16 each: 10 m, 6 m, 2 m, 70 cm; followed by four 100 Hz digits. The low and high nibbles of byte 886 hold 10 m and 6 m, byte 887 holds 2 m and 70 cm. A nibble above 9 reads as 0. Zero or out-of-range totals select the band defaults of 100 kHz, 1 MHz, 600 kHz or 5 MHz). Only where FM/DV voice transmits: tx_guard judges the transmit frequency | duplex (2026-12-23, on bench-1223) | 0: SIMPLEX, the Auto Repeater's default, the default offsets (`test_duplex` `saved`, `test_settings` `test_dup_bytes`) |
 | 888..895 | FM's tone squelch (drivers/tone_sql.h, docs/TONE_SQUELCH.md; FUNCTION > TONE, MULTI's TONE in FM, console `tone`): the mode 888 (exactly 0xC1 TONE, 0xC2 TSQL, 0xC3 DTCS; anything else OFF), the CTCSS tone 889 (its index + 1, 1..50; anything else 88.5 Hz), the DCS code 890..891 (u16, the code's octal value, one of the 104; anything else 023), DCS reversed 892 (exactly 0x5A R, anything else N), padding 893..895. Changes only the sound of an FM transmission tx_guard allowed and when FM's audio opens; never keys | ctcss (952..959 there; moved at the integration, 2026-12-23) | 0: OFF, 88.5 Hz, 023 N (`test_settings` `test_tone_bytes`; the xitbcl layout's files had 0 here) |
 | 896..899 | SET > Function > VOX GAIN 896 and ANTI VOX 897 (the % + 1, 0..100), VOX DELAY 898 (0.1 s steps + 1, 0..20), drivers/vox.h; anything out of range reads the default. VOX itself is never saved (OFF at every start). Padding 899 | voxbk (#118, 2026-12-23; 874..876 there, moved after the tone squelch's at the integration) | 0: stock's 50 %, 50 %, 0.2 s (`test_settings` `test_vox_bytes`; the voxbk branch's own files, VOX at 874..876, read the defaults, their 876 SIMPLEX) |
 | 900..900 | SET > Function "Log FT8 without asking" (`ft8_log_ask`, app/ft8_ui.c): 1 ON (a finished FT8/FT4 contact saved to the log at once), 0 OFF (the one-touch entry card asks first; the default and every older file). Taken from the START of the free range. Only logs a contact: never transmits, the power or the band plan | cloud/b4-log-entry (2026-12-25) | 0: OFF, the card asks (`test_settings`) |
@@ -86,6 +87,9 @@ version 3: files of 864 or more read whole up to their own size, the rest 0.
 | 1028..1031 | kept for job 15 of docs/cloud/RC1_JOBS.md (`pad_j15`): its fields replace this line, together 4 bytes; saved as 0, a damaged value harmless | b4-stockrest (2026-12-26) | 0 (`test_settings` `test_job_block`) |
 | 1032..1035 | SET > Function > TX Delay (`tx_delay`, 1032..1034; job 16 of docs/cloud/RC1_JOBS.md): one nibble a band group, HF the low one of 1032, 50 its high one, 70 and 144 in 1033, 430 the low one of 1034; 1..5 are 10, 15, 20, 25, 30 ms, anything else OFF; the high nibble of 1034 and 1035 (`pad_j16`) saved as 0. With one on, beta.0 to beta.4 refuse the file ("Going back") | b4-stockrest (2026-12-26) | 0: OFF |
 | 1036..1051 | Fusion local position (`place`), signed latitude and longitude in millionths of a degree, height in decimeters, origin, mode, signature. A missing or invalid extension keeps live GPS selected. Does not change UTC, the station locator or transmitted coordinates. | Fusion P2.1 | 0, no site |
+| 1052..1053 | Filter settings format, little-endian 0x2246. Without this marker restore compatible PBT1 shifts on both edges and use the legacy filter selection. | Fusion P2.2 | 0, legacy |
+| 1054..1059 | Second PBT edge by filter bank, signed in units of 50 Hz. The AM step is 200 Hz. | Fusion P2.2 | 0, centered |
+| 1060..1067 | Last physical filter index plus one per mode bank. Check each entry with radio_filter_ok before use. | Fusion P2.2 | 0, unchanged |
 
 Jobs 17 to 22 of docs/cloud/RC1_JOBS.md keep their state in a card file,
 not in these bytes: **job 17 (JS8 inbox and relay)** keeps its notes in
@@ -255,6 +259,12 @@ plan whatever the byte says.
   same, so going back to int16 keeps its settings (the int17-only ones are
   lost). Builds whose buffer was 512 bytes refuse it (too big) and start
   on their defaults, Transmit OFF.
+
+**Going back from P2.2**. Back up the entire working card first. Restore both
+settings files with the matching program set. P2 and P2.1 do not interpret
+the fractional 100 Hz digits, the extended bandwidth indices, the JP
+automatic direction marker or the second edge. Verify all TX parameters
+with transmission disabled after any change of version.
 
 **Going back** from a build with the jobs' block: beta.0 to beta.4 have a
 1024-byte buffer and refuse a longer file (over 1004 bytes of data).

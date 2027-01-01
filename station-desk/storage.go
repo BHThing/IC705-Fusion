@@ -243,7 +243,7 @@ func checkCard(v Volume, d disk, p *Package) (Card, error) {
 	c := Card{Volume: v, State: "invalid"}
 	c.FusionMedia = strings.EqualFold(v.FS, "FAT32") && v.Total > 0 && v.Total <= 32<<30
 	if !c.FusionMedia {
-		c.MediaNote = "P2.1 需要电台格式化的 FAT32 卡，建议使用实际容量不超过 32 GB 的 microSDHC"
+		c.MediaNote = "P2.2 需要电台格式化的 FAT32 卡，建议使用实际容量不超过 32 GB 的 microSDHC"
 	}
 	if !volumeOK(v) {
 		return c, errors.New("仅支持电台格式化的 FAT、FAT32 或 exFAT 卡")
@@ -330,9 +330,11 @@ func checkCard(v Volume, d disk, p *Package) (Card, error) {
 		c.Message = "找到 ShackBox 程序文件，需确认曾成功冷启动"
 		if sum(boot) == base.Files[bootFile] && sum(app) == base.Files[mainFile] {
 			c.State = "fusion"
-			c.Message = "Fusion P2.1 启动程序和主程序匹配"
+			c.Message = "Fusion P2.2 启动程序和主程序匹配"
+		} else if sum(boot) == base.Files[bootFile] && sum(app) == "619637c35cd7e9b076dd6f320488825ecf5cddffdcd6b0b938e3d3a67cd155f6" {
+			c.Message = "识别到上一版 Fusion P2.1 的引导和主程序。可先备份再升级至 P2.2"
 		} else if sum(boot) == base.Files[bootFile] && sum(app) == "f991e961c80a165ade0b9148c11832097f05ec35a0e8a9bbef5b0e6333d15503" {
-			c.Message = "识别到上一版 Fusion P2 的引导和主程序。可先备份再升级至 P2.1"
+			c.Message = "识别到上一版 Fusion P2 的引导和主程序。可先备份再升级至 P2.2"
 		}
 	case app != nil:
 		return c, errors.New("只有 APP.BIN，未找到有效 BOOT.BIN，请检查备份")

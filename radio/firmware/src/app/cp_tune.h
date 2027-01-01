@@ -101,6 +101,8 @@ int cp_tune_stay(void);
 struct tone_cfg;
 unsigned cp_tune_now(void);
 int cp_tune_tone(const struct tone_cfg *c, unsigned now);       /* FM's tone (tone_sql.h) */
+/* Commit a panel DUP selection only while this VFO is still current. */
+int cp_tune_offset(unsigned now, uint32_t hz, int mode, int dir, uint32_t off);
 int cp_tune_dup(int argc, char **argv, unsigned now, int *r);   /* "dup"'s words: *@r duplex_cmd's answer */
 int cp_tune_dup_rev(int mode, uint32_t to, int dir, unsigned now);      /* duplex_reverse's @to and @dir, tuned */
 

@@ -767,6 +767,27 @@ static int put_dup(struct settings *s, void *arg)
     return 1;
 }
 
+/* Commit both changes in one critical section. An interrupted or
+ * stale keypad (CI-V retune, a code-plug pick, TX, SPLIT) cannot write
+ * an offset to a different band, nor leave an uncommitted direction. */
+int cp_tune_offset(unsigned now, uint32_t hz, int mode, int dir, uint32_t off)
+{
+    int r;
+    taskENTER_CRITICAL();
+    r = stay_since(now);
+    if (!r && (cp_tune_keying() || !radio.rx || radio_tx.on || radio.hz!=hz ||
+        radio.mode!=mode || (radio_want_hz && radio_want_hz!=hz) ||
+        (radio_want_mode>=0 && radio_want_mode!=mode) || !tx_guard_cp_vfo() ||
+        txfreq_split() || !duplex_mode_ok(mode) || dir<0 || dir>=DUP_N ||
+        duplex_set_offset(duplex_band(hz),off))) r=-3;
+    if (!r) {
+        duplex_set(dir);
+        settings_update(put_dup,0);
+    }
+    taskEXIT_CRITICAL();
+    return r;
+}
+
 int cp_tune_dup(int argc, char **argv, unsigned now, int *r)
 {
     int n;

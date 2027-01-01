@@ -91,6 +91,10 @@
 #include "dstar.h"
 #include "theme.h"
 #include "p2.h"
+#include "p2_offset.h"
+#include "txfreq.h"
+#include "p2_band.h"
+#include "p2_filter.h"
 #include "timeset.h"
 #include "tz_clock.h"
 #include "utc_clock.h"
@@ -956,7 +960,7 @@ static const struct tile_def menu_tiles[MENU_PAGES][10] = {
         TILE(album,"相册","Album",F_BLUE,A_ALBUM,P_SSTV),
         TILE(phone,"手机传图","Phone",F_MINT,A_PHONE,P_SSTV),
         TILE(sat,"卫星","Satellite",F_WARM,A_OPEN,P_SAT),
-        TILE(power,"关机充电","DC top-up",F_WARM,A_OPEN,P_DC),
+        TILE(power,"关机充电","DC charge",F_WARM,A_OPEN,P_DC),
         TILE(weatherRadio,"天气/传播","WX / Prop",F_ACC,A_FORECAST,P_WEATHER),
         TILE(map,"地图","Map",F_BLUE,A_OPEN,P_MAP),
         TILE(display,"显示","Display",F_ACC,A_OPEN,P_DISP),
@@ -2376,18 +2380,20 @@ static int func_row(int i, const char **name, char *t, int size)
         *name = tr(STR_MENU_GPS_LOG_FORMAT);
         lv_snprintf(t, size, "%s", track_gpx_of(s.track_fmt) ? "GPX" : "CSV");
         return 0;
-    case F_DUP_AUTO:                    /* FM: DUP- / DUP+ from the US band plan's table */
+    case F_DUP_AUTO:                    /* FM automatic frequency direction, US / JP */
         *name = tr(STR_MENU_AUTO_REPEATER);
-        lv_snprintf(t, size, "%s", duplex_auto_on() ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
+        lv_snprintf(t, size, "%s", duplex_auto_on() ?
+                    tx_guard_region()==TXG_REGION_JP ? "JP 439  DUP-" : tr(STR_MENU_ON) : tr(STR_MENU_OFF));
         return 0;
-    case F_DUP_OFFSET: {                /* the band tuned's (the console's "dup offset" sets it) */
+    case F_DUP_OFFSET: {                /* Current band's OFFSET, also editable from FUNCTION. */
         int b = duplex_band(radio_want_hz ? radio_want_hz : radio.hz);
 
         *name = tr(STR_MENU_DUPLEX_OFFSET);
         if (b < 0)
             lv_snprintf(t, size, "-");
         else
-            lv_snprintf(t, size, "%s %lu kHz", duplex_band_name(b), (unsigned long)(duplex_offset(b) / 1000));
+            lv_snprintf(t,size,"%s %u.%04u MHz",duplex_band_name(b),
+                        duplex_offset(b)/1000000u,duplex_offset(b)/100u%10000u);
         return 0;
     }
     case F_SLEEP:                       /* no input that long: the backlight off (sleep.h) */
@@ -2702,13 +2708,19 @@ static void func_open(int i)
         LOGI("GPS Log Format %s (SET > Function)", s.track_fmt ? "CSV" : "GPX");
         break;
     case F_DUP_AUTO:                    /* ON <-> OFF, saved (the default left for good) */
+        if (p2_is_mem() || !tx_guard_cp_vfo() || txfreq_split() || radio_tx.on || tx_guard_keyed_now()) {
+            menu_ui_note(P2("请在 VFO 接收状态下设置","Use a receiving VFO"));
+            break;
+        }
         duplex_set_auto(duplex_auto_on() ? DUP_AUTO_OFF : DUP_AUTO_ON);
+        if (duplex_auto_on() && tx_guard_region()==TXG_REGION_JP)
+            duplex_clear();             /* explicit request to follow the JP range again */
         duplex_store(&s);
         settings_set(&s);
         LOGI("Auto Repeater %s (SET > Function)", duplex_auto_on() ? "ON" : "OFF");
         break;
     case F_DUP_OFFSET:
-        menu_ui_note(tr(STR_MENU_DUPLEX_OFFSET_SET));
+        p2_offset_open(0);
         break;
     case F_SLEEP:                       /* OFF, 1, 2, 5, 10, 30 min, OFF; sleep_run reads it within 1 s */
     case F_DIM: {                       /* OFF, 15, 30, 60 s, OFF */
@@ -2892,7 +2904,7 @@ const char *menu_ui_tx_missing(int mode, int src)
 
     /* Native tools were receive-only as independent apps. Refuse all
      * key-up sources at the same radio check as the station guard. */
-    if (p2_tools_rx_only())
+    if (mode==RADIO_CWR || p2_offset_active() || p2_filter_active() || p2_tools_rx_only())
         return "RX ONLY";
 
     settings_get(&s);

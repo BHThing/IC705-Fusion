@@ -264,12 +264,18 @@ APP_SRC += apps/kit/kit_radio.c         # the pages' parts shared with the apps 
 $(OUT)/obj/app/dig_ui.o $(OUT)/obj/app/js8_ui.o: CFLAGS += -Iapps/kit
 APP_SRC += app/apps.c app/apps_ui.c app/app_cmd.c
 APP_SRC += $(wildcard app/p2_*.c)
-# Only APP.BIN supports a confirmed post-shutdown DC session. Keep the
-# small BOOT.BIN and the kit's ordinary switch-off byte-for-byte unchanged.
-APP_SRC := $(subst drivers/power.c,drivers/power_dc.c,$(APP_SRC)) drivers/dc_watch.c
+# Fusion P2.2: power key and the DC jack can exit deep standby from
+# the radio and *every* SD app. Leave the recovery BOOT image alone.
+APP_SRC := $(subst drivers/power.c,drivers/power_dc.c,$(APP_SRC))
+# Main receiver only. Legacy console and standalone applications still
+# get the original radio.o, with no dependency on the LVGL front panel.
+APP_SRC := $(subst drivers/radio.c,drivers/radio_panel.c,$(APP_SRC)) drivers/panel_if.c
+$(OUT)/obj/drivers/radio_panel.o: drivers/radio.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -DFUSION_PANEL_IF=1 -c $< -o $@
 $(OUT)/obj/drivers/power_dc.o: drivers/power.c
 	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -DFUSION_DC_MONITOR=1 -c $< -o $@
+	$(CC) $(CFLAGS) -DFUSION_DC_WAKE=1 -c $< -o $@
 # the HamClock web page's feed and its card files (hamclock-web; left out of its merge)
 APP_SRC += app/hc_feed.c app/hc_card.c
 $(OUT)/obj/app/dtmf_tx.o: CFLAGS += -Imodes
@@ -302,6 +308,7 @@ app_stacks = python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/apps/$(1).elf gui
 KIT_SRC  := apps/kit/app_kit.c apps/kit/kit_ui.c apps/kit/kit_launch.c apps/kit/kit_radio.c apps/kit/kit_status.c lib/ui_inject.c app/gen_tx.c app/dsp_files.c app/fpga_choice.c app/fpga_start.c app/radio_region.c \
             app/tx_enable.c app/cp_kit.c gui/lv_port.c gui/tiles.c $(P2_LVGL) \
             $(filter-out rtos/heap.c,$(RTOS)) $(COMMON)
+KIT_SRC := $(subst drivers/power.c,drivers/power_dc.c,$(KIT_SRC))
 # The ten applications drawing their own screens read one font face and
 # carry just their own bilingual prompts. The page kit below has lang_card.
 KIT_SMALL_LANG := apps/kit/kit_legacy.c ui/lang_font.c
@@ -758,7 +765,8 @@ HOSTCC ?= gcc
 TESTS := lib log boot_gap app_image apps web_enc voc_bench log_card nwp wdt sd divsi3 fat settings upgrade txreview_cp tx_open touch sublink dials keys json scope3d scope_scale memory scan ft8_slot audio_spec others display meters sd_text dig_text dig_half dig_tune aprs_view station mpad passband conn apo timeset af_scope recfile dv_filter dv_cs rpt dv_set dtmf picfile pic dextra dvstream hotspot_json hs_core hbp m17net ysfnet hs_frame hs_pos hs_set hs_auto hs_multi hs_nets hs_pass udp_peer hs_tune bbs_msg bbs_mon bbs_json hell_strip sstv_pic sstv_pd sstv_modes ft8_view maiden dtmf_det home_cfg home_seq http_req mqtt_pkt ssb_tx codec_detect dsp_load tx_guard tx_guard_jp tx_enable radio_region rx800 radio_band radio_band800 wspr_slot dsp_files wspr_rx dig_rx hell_rx sstv_rx aprs_rx scope_view sun world_map prefix world_st ft8_bg fpga_choice dv_area eebackup menu_nav dmm_line dmm_stat console transfer navtex_msg navtex_rx tz autoid psk_dec dprs dstar_pos rx_filt filpreset sat_sgp4 sat_list sat_sky page_mem log_all pack pack_card sd_layout lang lang_card  card_packs pota pota_spot pota_card scout replay fox_log fox_card chirp_csv chirp_file scanner acars_msg acars_rx dpmr_rx ais_msg ais_rx pocsag_msg pocsag_rx lang_font civ usb_desc uac_rate usb_audio fpga_link dsb_isb ssb_rx web_ptt kmem dr aprs_note vmem rptdir track themes theme_card contest contest_card rtty_tx hell_tx aprs_tx gen_tx sweep_tx wspr_tx ft8_tx sstv_tx psk_tx ssb_comp cw_key emg rptdir_sim rptdir_lib route_sim meter_draw fd_net fd_net_sim hc_feed hc_card sdcard refcal wl_text tcp_stream wl_run wlgw_run dv_tx dv_tx_air dv_send olivia_tx js8_tx tx_auto pkt_csma pkt_auto bbs_cmd pkt_link aprs_timer pkt_cfg guard audio_pair splash start_why batt_low voice_set dig_cfg dig_cfg2 tci tci_server board recover leave morse flash_wait web_kbd bt_frames usb_pkt layout_mem cfg_file preset wx pskrep nfm_meter macro_set p25_trunk wfm_deemph nb nr tpf mon heard https_get wx_fetch cubesat packet_mon input dsc_msg p25net nxdnnet qso_time qso_ntp qso_log qso_entry
 # test_nfm_distortion: the FM receiver's THD+N and its channel filter's
 # noise bandwidth (dsp/nfm.c, #included)
-TESTS += p2_coord dc_watch
+TESTS += p2_coord panel_if
+export TEST_SRC_panel_if := drivers/panel_if.c drivers/passband.c drivers/filpreset.c
 TESTS += nfm_distortion
 # test_setup_wiz: the first-run setup wizard's rules (app/setup_wiz.c), its
 # NARROWER key on tx_guard's own answers and SET > Function's row (menu_nav.c)
@@ -1882,7 +1890,7 @@ export TEST_SRC_ardop := drivers/tx_guard.c app/sstv_pic.c
 # FUSION_REFERENCE=1 adds external sstv and PySSTV cross-checks.
 .PHONY: fusion-check fusion-core
 FUSION_OUT := $(OUT)/fusion
-FUSION_CORE := st4001 sstv_rx sstv_tx propagation_net wx_fetch tx_guard
+FUSION_CORE := st4001 sstv_rx sstv_tx propagation_net wx_fetch tx_guard panel_if duplex txfreq charger fpga_choice settings
 FUSION_LINK := $(SBX_MODES_HOST_LIB) -lm -ldl -lpthread
 FUSION_CC := $(HOSTCC) -O2 -Wall -Wextra -Werror -Iapp -Iinclude
 
@@ -1907,7 +1915,15 @@ fusion-language:
 	    $(FUSION_OUT)/check-$$type ui/lang/zh.txt $(FUSION_OUT)/LANG.TXT; \
 	done
 
-fusion-check: fusion-core fusion-flow fusion-feeds fusion-language
+.PHONY: fusion-if-response
+fusion-if-response:
+	@mkdir -p $(FUSION_OUT)
+	$(HOSTCC) -std=c11 -O2 -Wall -Wextra -Werror -Idsp -ffunction-sections -fdata-sections -Wl,--gc-sections \
+	    tests/fusion_if_response.c dsp/agc.c dsp/am.c dsp/ssb.c dsp/nfm.c dsp/tonesq.c dsp/armlink.c dsp/filt.c dsp/fmath.c \
+	    -lm -o $(FUSION_OUT)/if-response
+	$(FUSION_OUT)/if-response
+
+fusion-check: fusion-core fusion-flow fusion-feeds fusion-language fusion-if-response
 	cargo run --locked --release -q -p sstv --example radio_modes > $(FUSION_OUT)/modes.inc
 	cmp app/sstv_profiles.inc $(FUSION_OUT)/modes.inc
 	cmp include/shackbox_sstv.h ../../crates/shackbox-ffi/include/shackbox_sstv.h

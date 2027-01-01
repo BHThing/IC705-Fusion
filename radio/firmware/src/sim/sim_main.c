@@ -64,6 +64,11 @@
 #include "menu_ui.h"
 #include "mpad.h"
 #include "filpreset.h"
+#include "voice_radio.h"
+#include "p2_filter.h"
+#include "p2_offset.h"
+#include "func_popup.h"
+#include "ui_inject.h"
 #include "passband.h"
 #include "pic.h"
 #include "radio_region.h"
@@ -87,6 +92,7 @@ extern const char *wx_panel_tab(void);
 #include "p2_place_ui.h"
 #include "p2_coord.h"
 #include "p2_charge.h"
+#include "power.h"
 #include "charger.h"
 #include "p2_return.h"
 #include "keys.h"
@@ -166,12 +172,7 @@ static void card_ready(void)
     radio_ssb_hpf = passband_hpf_hz(s.ssb_hpf);
     radio_ssb_lpf = passband_lpf_hz(s.ssb_lpf);
     radio_rx_soft = s.rx_soft & (PASSBAND_SOFT_SSB | PASSBAND_SOFT_CW);    /* SET > Function */
-    for (int m = 0; m < FILP_MODES; m++)        /* the FILTER popup's presets: not valid, stock */
-        for (int f = 0; f < 3; f++)
-            radio_fil_preset[m][f] = filp_slot_ok(m, s.fil_preset[m][f]) ? s.fil_preset[m][f] : 0;
-    for (int m = 0; m < FILP_MODES; m++)        /* PBT, as left; not valid: none */
-        radio_pbt[m] = radio_pbt_ok(m) && passband_shift_ok(s.pbt[m] * PASSBAND_SHIFT_STEP)
-                           ? s.pbt[m] * PASSBAND_SHIFT_STEP : 0;
+    p2_filter_load(&s);
     radio_want_passband = 1;
     apo_load(s.apo_min);
     tx_guard_set_tot(tx_guard_tot_of(s.tx_tot_min));
@@ -355,6 +356,7 @@ void sim_step(void)
 {
     inputs();
     lv_timer_handler();
+    radio_ui_flush();
     if (sim_ms % 2 == 0)
         morse_play_tick();              /* as main.c's dsp_task, every 2 ms */
     if (sim_ms % 10 == 0) {
@@ -566,8 +568,52 @@ int sim_command(char *line)
         sim_verbose=saved;
         return 0;
     }
-    if (same_text(argv[0],"p21power") && argc==1) {
-        printf("DC armed=%d\n",p2_charge_armed());
+    if (same_text(argv[0],"p22key") && argc==3) {
+        for (int k=1;k<KEY_COUNT;k++) {
+            if (ui_inject_same_name(argv[1],key_name(k))) {
+                ui_inject_put(INPUT_KEY,k,!!atoi(argv[2]),0,0);
+                return 0;
+            }
+        }
+        return -1;
+    }
+    if (same_text(argv[0],"p22reload") && argc==1) {
+        struct settings s;
+        /* Use the actual Settings A/B reader and the boot-time decoders.
+         * Do not silently save a change that was only on the keypad. */
+        settings_load();
+        settings_get(&s);
+        duplex_init();
+        duplex_load(&s);
+        txfreq_load(&s);
+        radio_rx_soft=s.rx_soft & (PASSBAND_SOFT_SSB|PASSBAND_SOFT_CW);
+        p2_filter_load(&s);
+        voice_radio_keep(&s);
+        printf("CARD version=%04x dir=%02x offset=%u fil=%d\n",s.if_version,s.dup_dir,
+               duplex_offset_at(radio.hz),radio_mode_filter(radio.mode));
+        if (radio_mode_filter(radio.mode)>=0) radio_filter(radio_mode_filter(radio.mode));
+        return 0;
+    }
+    if (same_text(argv[0],"p22panel") && argc==1) {
+        int m=radio.mode,f=radio.filter;
+        struct panel_edges e={0};
+        struct duplex_tx d;
+        uint32_t tx=0;
+        duplex_plan(TXG_SRC_MIC,m,radio.hz,radio.hz,&d);
+        int ok=d.ok && txfreq_plan(TXG_SRC_MIC,m,radio.hz,d.tx_hz,radio.rit,&tx)==TXF_OK;
+        p2_filter_edges(m,f,&e);
+        printf("PANEL hz=%u mode=%s fil=%d nominal=%d width=%d low=%d high=%d shift=%d pbt1=%d pbt2=%d select=%d soft=%d if=%d bw=%d "
+               "role=%s rit=%d riton=%d dtx=%d mem=%d func=%d dup=%d stored=%u tx=%u band=%d offset=%d draft=%u step=%u preview=%u guard=%d on_air=%d free=%lu\n",
+               radio.hz,p2_mode_name(m),radio_filter_slot(m,f)+1,p2_filter_width(m,f),e.width,e.lo,e.hi,e.shift,
+               e.a,e.b,p2_pbt_selected()+1,radio_shape_of(m),p2_filter_active(),p2_filter_bandwidth(),
+               radio_ui_multi_role(),radio.rit,radio.rit_on,txfreq_dtx(),p2_is_mem(),ui_func_page(),d.dir,
+               duplex_offset_at(radio.hz),ok?tx:0,ok && tx_guard_freq(tx,m,0)==TXG_OK,
+               p2_offset_active(),p2_offset_draft(),p2_offset_step(),p2_offset_preview(),
+               !!menu_ui_tx_missing(m,TXG_SRC_MIC),radio_tx.on,(unsigned long)xPortGetFreeHeapSize());
+        return 0;
+    }
+    if (same_text(argv[0],"p22power") && argc==1) {
+        printf("DC sense=%d wake=%04x auto=1\n",power_dc_present(),POWER_WAKE_NORMAL);
         return 0;
     }
     if (same_text(argv[0],"p21reload") && argc==1) {

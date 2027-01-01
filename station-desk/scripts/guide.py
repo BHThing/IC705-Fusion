@@ -26,7 +26,7 @@ article=article.replace('<table>', '<div class="scroll"><table>').replace('</tab
 article=article.replace('href="https://','rel="noreferrer noopener" target="_blank" href="https://')
 shots=[
  ('prepare','首次检查','演练中选择一张备用卡。真实环境先在电台保存设置，并单独备份整张卡。'),
- ('provision','安装 Fusion','只在同一台电台已验证兼容 SD 冷启动时选择制卡。原厂 1.40 不能直接启动 P2.1。'),
+ ('provision','安装 Fusion','只在同一台电台已验证兼容 SD 冷启动时选择制卡。原厂 1.40 不能直接启动 P2.2。'),
  ('restore','恢复原厂','图中为模拟恢复文件。实际原厂 DAT 需自行从对应地区的 Icom 官网取得，最终在机身确认。'),
  ('monitor-clean','监测','模拟电台接收状态。实机数值来自目标 CI-V 口。'),
  ('settings','设置','从只读自检进入原厂设置快照，检查 USB 键控和调制源。'),
@@ -34,7 +34,7 @@ shots=[
  ('incident','异常','展开异常可查看首次触发前后采样、可用帧与复测建议。'),
  ('comparison','对比','演练报告显示两轮均可读取的设置、差异项和新增异常。'),
  ('screens','屏幕','选择静态区域。示例中模拟更改了 78 × 52 个像素。'),
- ('editor','编辑','导入随附 Fusion P2.1，修改副本的标题和 SSTV 应用版本。'),
+ ('editor','编辑','导入随附 Fusion P2.2，修改副本的标题和 SSTV 应用版本。'),
  ('card','写卡','演练仅操作临时目录。实机必须核对盘符和卡片身份。')
 ]
 radio=buttons=panes=active=''
@@ -81,10 +81,10 @@ ACTIVE_RULES
 <body id="top">
 <div class="frame"><aside><div class="brand"><img width="42" src="ICON_DATA" alt=""><div>Station Desk<small>IC-705　/　使用指南</small></div></div>
 <nav><a href="#top"><span>00</span>界面预览</a>TABLE_OF_CONTENTS</nav>
-<p>Windows 10 / 11 x64<br>桌面软件 1.2.1<br>中文离线指南</p></aside>
-<main><header><div class="over">IC-705　/　STATION DESK　1.2.1</div>
+<p>Windows 10 / 11 x64<br>桌面软件 1.2.2<br>中文离线指南</p></aside>
+<main><header><div class="over">IC-705　/　STATION DESK　1.2.2</div>
 <h1>IC-705 安装、恢复与验证</h1>
-<p>已能启动 Fusion P2 的电台可以备份后更新至 P2.1。纯原厂机请先使用只读检查。电脑只在开机时采样，关机补电必须单独验证。</p>
+<p>已能启动 Fusion P2 或 P2.1 的电台可以备份后更新至 P2.2。接收时可对照频差草稿、MULTI、滤波带宽与双 PBT。关机后插 DC 无需手动启用，实际充电仍需单独验证。</p>
 <a href="#p2">查看安装与恢复步骤　↓</a></header>
 <div class="preview">RADIOS<div class="tabs"><b>演练界面</b>BUTTONS</div>PANES</div>
 ARTICLE<footer>IC-705 Station Desk　·　独立开发的验证工具　·　实际升级请遵循 Icom 说明</footer>

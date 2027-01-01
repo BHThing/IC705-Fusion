@@ -34,8 +34,8 @@ struct rx_frame {
 };
 
 /* What the ARM's words have set (main.c). The passband is in audio
-   frequencies: what the listener hears, lo < hi. AM's is about 0 Hz
-   (lo = -hi), FM's from its 21 word. */
+   frequencies: what the listener hears, lo < hi. AM straddles the carrier
+   (lo = -hi at rest), FM's from its 21 word. */
 struct rx_setup {
   int mode;                     /* the 22 word's mode code: RX_USB ... */
   float lo, hi;                 /* the passband, Hz */

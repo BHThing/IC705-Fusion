@@ -89,6 +89,9 @@ uint32_t duplex_offset_max(int band)
  * plug channel, talk around (its own shift off until the next pick) */
 #define DUP_HAND (-1)
 static volatile int dir_set = DUP_SIMPLEX;
+/* A card on which the old US-only option was ON must not silently
+ * acquire a new transmit shift when used with a Japanese radio. */
+enum { AUTO_JP = 3 };
 static volatile int auto_set = DUP_AUTO_DEFAULT;
 static volatile uint32_t offset_set[DUP_BANDS];        /* Hz; 0 the band's default */
 
@@ -162,19 +165,23 @@ uint32_t duplex_offset(int band)
 
 void duplex_set_auto(int how)
 {
-    auto_set = how == DUP_AUTO_OFF || how == DUP_AUTO_ON ? how : DUP_AUTO_DEFAULT;
+    if (how==DUP_AUTO_ON && tx_guard_region()==TXG_REGION_JP) auto_set=AUTO_JP;
+    else auto_set=how==DUP_AUTO_OFF || how==DUP_AUTO_ON ? how : DUP_AUTO_DEFAULT;
 }
 
 int duplex_auto_setting(void)
 {
-    return auto_set;
+    int how=auto_set;
+    int jp=tx_guard_region()==TXG_REGION_JP;
+    if (how==AUTO_JP) return jp?DUP_AUTO_ON:DUP_AUTO_DEFAULT;
+    if (how==DUP_AUTO_ON && jp) return DUP_AUTO_DEFAULT;
+    return how;
 }
 
 int duplex_auto_on(void)
 {
-    int how = auto_set;
-
-    return how == DUP_AUTO_ON || (how == DUP_AUTO_DEFAULT && tx_guard_region() == TXG_REGION_US);
+    int how=duplex_auto_setting();
+    return how==DUP_AUTO_ON || (how==DUP_AUTO_DEFAULT && tx_guard_region()==TXG_REGION_US);
 }
 
 /* the ARRL's 2 m and 70 cm repeater output ranges, [lo, hi) */
@@ -190,8 +197,11 @@ const int duplex_n_auto_us = sizeof duplex_auto_us / sizeof duplex_auto_us[0];
 
 int duplex_auto_dir(uint32_t hz, int region)
 {
-    if (region != TXG_REGION_US)
-        return DUP_SIMPLEX;             /* no other region's table yet */
+    /* Japanese IC-705 instructions, 4-26/27. Only the frequency
+     * direction is under Auto Repeater. Tone settings remain explicit. */
+    if (region==TXG_REGION_JP)
+        return hz>=439000000u && hz<440000000u?DUP_MINUS:DUP_SIMPLEX;
+    if (region != TXG_REGION_US) return DUP_SIMPLEX;
     for (int i = 0; i < duplex_n_auto_us; i++)
         if (hz >= duplex_auto_us[i].lo && hz < duplex_auto_us[i].hi)
             return duplex_auto_us[i].dir;
@@ -235,8 +245,9 @@ int duplex_dir_at(int mode, uint32_t hz, int *from_auto)
     } else if (!duplex_mode_ok(mode) || duplex_band(hz) < 0) {
         dir = DUP_SIMPLEX;
     } else if (dir != DUP_MINUS && dir != DUP_PLUS) {
+        int manual_off = dir == DUP_HAND;
         dir = DUP_SIMPLEX;
-        if (mode == RADIO_FM && duplex_auto_on() && !on) {     /* on a channel: none */
+        if (!manual_off && mode == RADIO_FM && duplex_auto_on() && !on) {     /* on a channel: none */
             dir = duplex_auto_dir(hz, tx_guard_region());
             a = dir != DUP_SIMPLEX;
         }
@@ -318,11 +329,14 @@ void duplex_load_dir(uint8_t saved)
 void duplex_load(const struct settings *s)
 {
     duplex_load_dir(s->dup_dir);
-    duplex_set_auto(s->dup_auto == DUP_AUTO_SAVED_OFF ? DUP_AUTO_OFF :
-                    s->dup_auto == DUP_AUTO_SAVED_ON ? DUP_AUTO_ON : DUP_AUTO_DEFAULT);
+    auto_set = s->dup_auto==DUP_AUTO_SAVED_OFF?DUP_AUTO_OFF :
+               s->dup_auto==DUP_AUTO_SAVED_ON?DUP_AUTO_ON :
+               s->dup_auto==DUP_AUTO_SAVED_JP?AUTO_JP:DUP_AUTO_DEFAULT;
     for (int b = 0; b < DUP_BANDS; b++) {
         uint32_t hz = (uint32_t)s->dup_offset_khz[b] * 1000u;
 
+        unsigned tenth = (s->pad886[b/2] >> ((b&1)*4)) & 15u;
+        if (tenth < 10) hz += tenth * 100u;
         offset_set[b] = offset_valid(b, hz) ? hz : 0;
     }
 }
@@ -332,10 +346,16 @@ void duplex_store(struct settings *s)
     int a = auto_set;
 
     duplex_store_dir(s);
-    s->dup_auto = (uint8_t)(a == DUP_AUTO_OFF ? DUP_AUTO_SAVED_OFF : a == DUP_AUTO_ON ? DUP_AUTO_SAVED_ON : 0);
-    for (int b = 0; b < DUP_BANDS; b++)
-        s->dup_offset_khz[b] = (uint16_t)(offset_set[b] / 1000u);
+    s->dup_auto = (uint8_t)(a==AUTO_JP ? DUP_AUTO_SAVED_JP : a==DUP_AUTO_OFF ? DUP_AUTO_SAVED_OFF :
+                            a==DUP_AUTO_ON ? DUP_AUTO_SAVED_ON : 0);
+    /* The kHz fields remain readable by P2/P2.1. Their unused zero
+     * padding holds four decimal nibbles (hundreds of Hz) in P2.2. */
     s->pad886[0] = s->pad886[1] = 0;
+    for (int b = 0; b < DUP_BANDS; b++) {
+        uint32_t hz = offset_set[b];
+        s->dup_offset_khz[b] = (uint16_t)(hz / 1000u);
+        s->pad886[b/2] |= (uint8_t)((hz / 100u % 10u) << ((b&1)*4));
+    }
 }
 
 void duplex_init(void)
@@ -387,7 +407,7 @@ int duplex_cmd(int argc, char **argv)
             return DUP_CMD_USAGE;
         b = band_of_word(argv[1]);
         khz = khz_of_word(argv[2]);
-        if (b < 0 || khz < 0 || duplex_set_offset(b, (uint32_t)khz * DUP_OFFSET_STEP) < 0)
+        if (b < 0 || khz < 0 || duplex_set_offset(b, (uint32_t)khz * 1000u) < 0)
             return DUP_CMD_REFUSED;
         return DUP_CMD_SET;
     }

@@ -63,6 +63,7 @@ static int apply(int m)
         return 0;
     }
     radio_request(hz_now(),m);
+    if (m==RADIO_CWR) menu_ui_note(P2("CW-R 仅接收","CW-R is receive only"));
     return 1;
 }
 static void picture_entry(int op)

@@ -78,7 +78,7 @@ func TestStockSetup(t *testing.T) {
 	r.nextSetup = time.Time{}
 	r.readSettings()
 	if r.Setup != nil {
-		t.Fatal("used stock queries on P2.1")
+		t.Fatal("used stock queries on P2.2")
 	}
 	r.Profile = "stock"
 	r.Reading.TX = true

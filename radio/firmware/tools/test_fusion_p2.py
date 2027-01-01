@@ -136,7 +136,7 @@ def main(package, dest, tmp):
         run(*pic,'_picture',(237,123),'_manual-dstar',(381,136),'_manual-c4fm',
             (53,244),'_pic-cancel',lang=language,expected=('7072400 USB',))
         same(dest,prefix+'menu2',prefix+'pic-cancel',(0,0,480,272))
-        run((121,36),'_auto-dstar',(274,239),'_dstar-rx',(399,245),'_dstar-prep',
+        run((214,36),'_auto-dstar',(274,239),'_dstar-rx',(399,245),'_dstar-prep',
             (62,244),'_dstar-files',(115,73),'_dstar-view',(110,129),'_dstar-zoom','EXIT',
             (401,243),'_locked','wait 1900','p2air report','EXIT','_dstar-back',radio='435000000 DV',
             lang=language,expected=('PICTURE view 2 PH000005.JPG 320x240','435000000 D-STAR'))

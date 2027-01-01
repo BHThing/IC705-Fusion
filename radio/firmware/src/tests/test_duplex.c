@@ -80,7 +80,7 @@ static void offsets(void)
     CHECK_EQ(duplex_set_offset(DUP_BAND_2M, MHZ(1.0)), 0);
     CHECK_EQ(duplex_offset(DUP_BAND_2M), MHZ(1.0));
     CHECK_EQ(duplex_offset(DUP_BAND_70CM), MHZ(5.0));     /* each band its own */
-    CHECK_EQ(duplex_set_offset(DUP_BAND_2M, KHZ(600) + 1), -1);    /* not whole kHz */
+    CHECK_EQ(duplex_set_offset(DUP_BAND_2M, KHZ(600) + 1), -1);    /* not a 100 Hz step */
     CHECK_EQ(duplex_set_offset(DUP_BAND_2M, duplex_offset_max(DUP_BAND_2M) + 1000), -1);
     CHECK_EQ(duplex_set_offset(DUP_BAND_2M, 999), -1);
     CHECK_EQ(duplex_set_offset(-1, KHZ(600)), -1);
@@ -141,6 +141,53 @@ static void auto_table(void)
 }
 
 /* the Auto Repeater's setting: ON by default on the US plan only */
+static void japan_panel(void)
+{
+    struct settings s={0};
+    struct duplex_tx t;
+    int a=-1;
+    fresh();
+    tx_guard_set_radio_jp();
+    CHECK_EQ(tx_guard_region(), TXG_REGION_JP);
+    CHECK_EQ(duplex_auto_dir(438999999, TXG_REGION_JP), DUP_SIMPLEX);
+    CHECK_EQ(duplex_auto_dir(439000000, TXG_REGION_JP), DUP_MINUS);
+    CHECK_EQ(duplex_auto_dir(439999999, TXG_REGION_JP), DUP_MINUS);
+    CHECK_EQ(duplex_auto_dir(440000000, TXG_REGION_JP), DUP_SIMPLEX);
+    CHECK_EQ(duplex_auto_dir(439540000, TXG_REGION_US), DUP_SIMPLEX);
+    CHECK(!duplex_auto_on());
+    s.dup_auto=DUP_AUTO_SAVED_ON; /* legacy US-only option */
+    duplex_load(&s);
+    CHECK(!duplex_auto_on());
+    CHECK_EQ(duplex_dir_at(RADIO_FM,439540000,&a),DUP_SIMPLEX);
+    CHECK_EQ(a,0);
+    duplex_set_auto(DUP_AUTO_ON);
+    CHECK(duplex_auto_on());
+    CHECK_EQ(duplex_dir_at(RADIO_DV,439540000,&a),DUP_SIMPLEX);
+    CHECK_EQ(duplex_dir_at(RADIO_FM,439540000,&a),DUP_MINUS);
+    CHECK_EQ(a,1);
+    duplex_plan(TXG_SRC_MIC,RADIO_FM,439540000,439540000,&t);
+    CHECK_EQ(t.tx_hz,434540000);
+    duplex_plan(TXG_SRC_AUTO,RADIO_FM,439540000,439540000,&t);
+    CHECK_EQ(t.tx_hz,439540000);
+    CHECK_EQ(duplex_set_offset(DUP_BAND_70CM,4997100),0);
+    duplex_store(&s);
+    CHECK_EQ(s.dup_auto,0xa2);
+    duplex_init();
+    duplex_load(&s);
+    CHECK(duplex_auto_on());
+    duplex_plan(TXG_SRC_MIC,RADIO_FM,439540000,439540000,&t);
+    CHECK_EQ(t.tx_hz,434542900);
+    CHECK_EQ(t.from_auto,1);
+    duplex_set(DUP_SIMPLEX);
+    CHECK_EQ(duplex_dir_at(RADIO_FM,439540000,&a),DUP_SIMPLEX);
+    CHECK_EQ(a,0);
+    duplex_clear();
+    duplex_set_auto(DUP_AUTO_OFF);
+    CHECK_EQ(duplex_dir_at(RADIO_FM,439540000,&a),DUP_SIMPLEX);
+    CHECK(!tx_guard_enabled());
+    fresh();
+}
+
 static void auto_setting(void)
 {
     fresh();
@@ -183,6 +230,10 @@ static void dir_at(void)
     CHECK_EQ(duplex_dir_at(RADIO_FM, MHZ(14.2), &a), DUP_SIMPLEX);     /* not a repeater band */
     CHECK_EQ(duplex_dir_at(RADIO_FM, MHZ(222.0), &a), DUP_SIMPLEX);
     duplex_set(DUP_SIMPLEX);
+    CHECK_EQ(duplex_dir_at(RADIO_FM, MHZ(146.94), &a), DUP_SIMPLEX);
+    CHECK_EQ(a, 0);                     /* OFF beats automatic shift */
+    duplex_clear();
+    CHECK_EQ(duplex_dir_at(RADIO_FM, MHZ(146.94), &a), DUP_MINUS);
     duplex_set_auto(DUP_AUTO_OFF);
     CHECK_EQ(duplex_dir_at(RADIO_FM, MHZ(146.94), &a), DUP_SIMPLEX);
     CHECK_EQ(a, 0);
@@ -453,6 +504,21 @@ static void saved(void)
     duplex_store(&s);
     CHECK_EQ(s.dup_dir, 0);
     CHECK_EQ(s.dup_auto, 0);
+    /* Panel precision survives save and a cold reload for all bands. */
+    for (int j=0;j<10;j++) {
+        uint32_t off[4];
+        for (int b=0;b<DUP_BANDS;b++) {
+            off[b]=duplex_offset_default(b) + (unsigned)((j+b)%10)*100;
+            CHECK_EQ(duplex_set_offset(b,off[b]),0);
+        }
+        duplex_store(&s);
+        duplex_init();
+        duplex_load(&s);
+        for (int b=0;b<DUP_BANDS;b++) CHECK_EQ(duplex_offset(b),off[b]);
+    }
+    s.pad886[0]=s.pad886[1]=0xff;
+    duplex_load(&s);
+    for (int b=0;b<DUP_BANDS;b++) CHECK_EQ(duplex_offset(b),duplex_offset_default(b));
     /* the bytes where docs/SETTINGS_MAP.md says */
     CHECK_EQ((int)offsetof(struct settings, dup_dir), 876);
     CHECK_EQ((int)offsetof(struct settings, dup_auto), 877);
@@ -653,6 +719,7 @@ int main(void)
     offsets();
     auto_table();
     auto_setting();
+    japan_panel();
     dir_at();
     sources();
     plan();

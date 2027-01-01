@@ -24,7 +24,6 @@
 #include "battery_est.h"
 #include "charger.h"
 #include "p2_charge.h"
-#include "dc_watch.h"
 #include "dials.h"
 #include "dsp.h"
 #include "input.h"
@@ -116,6 +115,7 @@
 #include "lang.h"
 #include "dvmode_ui.h"
 #include "filpreset.h"
+#include "p2_filter.h"
 #include "passband.h"
 #include "settings.h"
 #include "sublink.h"
@@ -165,7 +165,7 @@
 #include "apps.h"
 #include "utc_clock.h"
 
-#define APP_NAME "Fusion P2.1 / ShackBox (FreeRTOS " tskKERNEL_VERSION_NUMBER ", LVGL 9.2.2)"
+#define APP_NAME "Fusion P2.2 / ShackBox (FreeRTOS " tskKERNEL_VERSION_NUMBER ", LVGL 9.2.2)"
 const char app_name[] = APP_NAME;      /* SET > Others (others_ui.h) */
 
 #define C_BG     0x10141C
@@ -366,6 +366,7 @@ static void gui_task(void *arg)
         show_input(key, dials);
         web_kbd_lv_poll(now_ms());      /* the web keyboard's keys into the focused field */
         lv_timer_handler();
+        radio_ui_flush();
         ms = (ticks() - t) / TICKS_PER_MS;
         if (ms > stats.worst_ms)
             stats.worst_ms = ms;
@@ -599,7 +600,7 @@ void app_switch_off(void)
     upd_run_off_wait(15000);            /* an online update's card write: its file whole (upd_run.h) */
     vTaskSuspendAll();                  /* nobody else draws or touches USB now */
     radio_tx_force_off(0);              /* and nobody watches the transmitter any more: before the card's work */
-    charger_switch_off();               /* the CHARGE LED off; the charger goes on as set */
+    charger_switch_off();               /* finish the run-time policy before standby */
     watchdog_stop();                    /* the remote task stops too; POWER may stay held */
     if (!remote_busy() && !upd_working()) {     /* not with the card mid-write */
         settings_save();
@@ -659,10 +660,6 @@ static void power_task(void *arg)
         else if (!held)
             held = xTaskGetTickCount();
         else if (xTaskGetTickCount() - held >= pdMS_TO_TICKS(1000)) {
-            /* Only a manual hold on the explicitly confirmed page.
-             * Not the low-battery, timer, remote or original-boot path. */
-            if (p2_charge_armed() && !batt_off && !apo_off && !p2_start_off() && !radio_tx.on)
-                dc_request_once();
             app_switch_off();
         }
         if (apo_off || p2_start_off())  /* Fusion confirmation or SET > Function > Auto Power OFF: as the key */
@@ -873,12 +870,7 @@ static void card_ready(void)
     radio_ssb_hpf = passband_hpf_hz(s.ssb_hpf);     /* SET > Tone Control/TBW (tone_ui.c) */
     radio_ssb_lpf = passband_lpf_hz(s.ssb_lpf);
     radio_rx_soft = s.rx_soft & (PASSBAND_SOFT_SSB | PASSBAND_SOFT_CW);    /* SET > Function */
-    for (int m = 0; m < FILP_MODES; m++)        /* the FILTER popup's presets: not valid, stock */
-        for (int f = 0; f < 3; f++)
-            radio_fil_preset[m][f] = filp_slot_ok(m, s.fil_preset[m][f]) ? s.fil_preset[m][f] : 0;
-    for (int m = 0; m < FILP_MODES; m++)        /* PBT, as left; not valid: none */
-        radio_pbt[m] = radio_pbt_ok(m) && passband_shift_ok(s.pbt[m] * PASSBAND_SHIFT_STEP)
-                           ? s.pbt[m] * PASSBAND_SHIFT_STEP : 0;
+    p2_filter_load(&s);
     radio_want_passband = 1;
     apo_load(s.apo_min);
     tx_guard_set_tot(tx_guard_tot_of(s.tx_tot_min));     /* SET > Function > Time-Out Timer (tx_guard.h) */                /* SET > Function > Auto Power OFF (apo.h) */

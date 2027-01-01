@@ -2,6 +2,7 @@
 #include "radio.h"
 #include "duplex.h"
 #include "mem_extra.h"
+#include "tx_guard.h"
 
 /* the shift goes to FM and the digital voice modes (duplex.h), the tone and
  * the width to FM; nothing to the others */
@@ -14,7 +15,10 @@ int mem_extra_apply(const struct mem_ch *c)
 
     if (mode_shift(c->mode)) {
         if (c->dup == MEM_DUP_SIMPLEX) {
-            duplex_clear();             /* a pick, not "simplex by hand": Auto Repeater goes on */
+            /* A saved JP simplex channel must stay simplex. Do not
+             * inherit the VFO automatic direction into that memory. */
+            if (tx_guard_region()==TXG_REGION_JP && duplex_auto_on()) duplex_set(DUP_SIMPLEX);
+            else duplex_clear();
         } else if (band < 0 || duplex_set_offset(band, c->offset)) {    /* 0: the band's default */
             duplex_clear();             /* never with the last channel's offset */
             r = -1;

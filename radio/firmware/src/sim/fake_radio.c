@@ -11,6 +11,7 @@
 #include "call_rx.h"
 #include "dsp.h"
 #include "filpreset.h"
+#include "panel_if.h"
 #include "gps.h"
 #include "passband.h"
 #include "power.h"
@@ -145,7 +146,7 @@ int radio_ptt_held(void)
 
 int radio_mode_ok(int mode, uint32_t hz)
 {
-    return mode >= 0 && mode < RADIO_MODES && mode != RADIO_CWR && radio_can_tune(hz);
+    return mode >= 0 && mode < RADIO_MODES && (mode != RADIO_CWR || dsp_from_sd) && radio_can_tune(hz);
 }
 
 static uint8_t mode_filter[RADIO_MODES], mode_agc[RADIO_MODES], hf_pre[HF_TOP_BAND + 1];
@@ -165,6 +166,8 @@ static int preamp_of(int band)
  * simulator has) */
 int radio_filter_count(int mode)
 {
+    if (mode==RADIO_DV) return 3;
+
     if (mode < 0 || mode >= RADIO_MODES || mode == RADIO_WFM)
         return 0;
     if (RADIO_MODE_DV(mode) || RADIO_MODE_FDV(mode))
@@ -192,6 +195,7 @@ static int filter_of(int mode)
 
     if (!n)
         return -1;
+    if (mode==RADIO_DV && n==3) return mode_filter[mode]>=1 && mode_filter[mode]<=3?mode_filter[mode]-1:0;
     if (RADIO_MODE_DV(mode) || RADIO_MODE_FDV(mode))
         return 0;
     f = mode_filter[mode] - 1;
@@ -226,6 +230,8 @@ static int agc_of(int mode)
 
 int radio_func_ok(int func, int mode)
 {
+    if (mode==RADIO_DV && func==RADIO_FUNC_FILTER && dsp_from_sd) return 1;
+
     if (func == RADIO_FUNC_PREAMP)
         return radio.band >= 0 && radio.band <= HF_TOP_BAND;
     if (RADIO_MODE_DV(mode))
@@ -243,6 +249,8 @@ int radio_func_ok(int func, int mode)
 
 int radio_pbt_ok(int mode)
 {
+    if (mode==RADIO_AM && dsp_from_sd) return 1;
+
     if (ssb_rx_active(mode, dsp_from_sd))
         return 0;                       /* DSB, ISB: fixed passbands */
     return mode == RADIO_LSB || mode == RADIO_USB || mode == RADIO_CW || mode == RADIO_CWR ||
@@ -544,6 +552,20 @@ int radio_rx_passband(int *lo, int *hi)
         return 0;
     f = radio.filter < 0 || radio.filter >= radio_filter_count(radio.mode) ? radio_filter_count(radio.mode) - 2
                                                                            : radio.filter;
+    if (dsp_from_sd && panel_if_stock(radio.mode,f) && !ssb_rx_active(radio.mode,dsp_from_sd)) {
+        int bank=panel_if_mode(radio.mode);
+        int slot=radio_filter_slot(radio.mode,f);
+        int code=slot>=0 && bank<FILP_MODES?radio_fil_preset[bank][slot]:0;
+        uint32_t word=panel_if_base(radio.mode,f,code);
+        word=panel_if_clip(radio.mode,word,radio_ssb_hpf,radio_ssb_lpf);
+        struct panel_edges e;
+        radio_passband=panel_if_twin(radio.mode,word,radio_pbt[bank],panel_pbt2[bank],&e);
+        int lower=radio.mode==RADIO_LSB || radio.mode==RADIO_CWR || radio.mode==RADIO_RTTY;
+        int bfo=radio.mode==RADIO_CW || radio.mode==RADIO_CWR?radio_key.pitch:
+                radio.mode==RADIO_RTTY || radio.mode==RADIO_RTTYR?2125:0;
+        passband_rf(e.lo,e.hi,lower,bfo,lo,hi);
+        return 1;
+    }
     sl = radio_filter_slot(radio.mode, f);
     if (sl >= 0 && radio.mode < FILP_MODES && filp_slot_ok(radio.mode, radio_fil_preset[radio.mode][sl]))
         p = filp_width(radio.mode, radio_fil_preset[radio.mode][sl] - 1);   /* the slot's preset */

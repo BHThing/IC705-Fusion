@@ -10,13 +10,14 @@ import (
 // USB is gone during the monitored shutdown. It must never pass M13.
 // The protocol carries NO callsign, Maidenhead grid or coordinates.
 type LiveSample struct {
+	DC, USB, Wake                    string
 	Ready, Enabled, Charging         bool
 	Source, Language, Page, Position string
 	InputMV, PackMV, ChargeMA        int64
 	Summary                          string
 }
 
-var liveLine = regexp.MustCompile(`^Fusion live: ready=([01]) src=(BAT|DC|USB|NA) input=([0-9]{1,5}) pack=([0-9]{1,5}) ichg=([0-9]{1,4}) on=([01]) charging=([01]) lang=(EN|ZH|NA) page=(WEATHER|SAT|MAP|CHARGE|OTHER) site=(GPS|FIXED|NONE|NA)$`)
+var liveLine = regexp.MustCompile(`^Fusion live: ready=([01]) src=(BAT|DC|USB|NA) input=([0-9]{1,5}) pack=([0-9]{1,5}) ichg=([0-9]{1,4}) on=([01]) charging=([01]) lang=(EN|ZH|NA) page=(WEATHER|SAT|MAP|CHARGE|OTHER) site=(GPS|FIXED|NONE|NA) dcin=(-1|0|1) usb=(-1|0|1) wake=([0-9a-fA-F]{4})$`)
 
 func parseLive(text string) *LiveSample {
 	var m []string
@@ -36,9 +37,9 @@ func parseLive(text string) *LiveSample {
 	if m == nil {
 		return nil
 	}
-	x := &LiveSample{Ready: m[1] == "1", Source: m[2], InputMV: count64(m[3]), PackMV: count64(m[4]), ChargeMA: count64(m[5]), Enabled: m[6] == "1", Charging: m[7] == "1", Language: m[8], Page: m[9], Position: m[10]}
+	x := &LiveSample{Ready: m[1] == "1", Source: m[2], InputMV: count64(m[3]), PackMV: count64(m[4]), ChargeMA: count64(m[5]), Enabled: m[6] == "1", Charging: m[7] == "1", Language: m[8], Page: m[9], Position: m[10], DC: m[11], USB: m[12], Wake: m[13]}
 	if x.Ready {
-		if x.Source == "NA" || x.Language == "NA" || x.Position == "NA" ||
+		if x.DC == "-1" || x.USB == "-1" || x.Source == "NA" || x.Language == "NA" || x.Position == "NA" ||
 			x.PackMV < 2880 || x.PackMV > 19200 || (x.PackMV-2880)%64 != 0 ||
 			x.ChargeMA < 0 || x.ChargeMA > 8128 || x.ChargeMA%64 != 0 ||
 			(x.Charging && (!x.Enabled || x.Source == "BAT")) {
@@ -79,7 +80,12 @@ func parseLive(text string) *LiveSample {
 		}
 		power = fmt.Sprintf("%s · %s · %s · %d mA", source, pack, status, x.ChargeMA)
 	}
-	x.Summary = fmt.Sprintf("%s · %s · %s · %s", power, lang, page, loc)
+	state := map[string]string{"0": "未连接", "1": "已接入", "-1": "未知"}
+	wake := "唤醒配置异常"
+	if x.Wake == "0408" {
+		wake = "已配置 POWER 和 DC 唤醒"
+	}
+	x.Summary = fmt.Sprintf("%s · %s · %s · %s · DC 检测%s · USB %s · %s", power, lang, page, loc, state[x.DC], state[x.USB], wake)
 	return x
 }
 
@@ -88,12 +94,25 @@ func (x *Run) observeLive(v, previous *LiveSample) {
 		x.test("P06", "warn", "开机诊断记录缺失或格式无效")
 		return
 	}
+	if v.Wake != "0408" {
+		x.test("P06", "warn", "DC 唤醒配置不匹配")
+		x.issue("warn", "POWER-WAKE", "开机监测", "DC 唤醒配置不匹配", v.Summary, "检查 SD 程序是否混装。请用原厂模式充电。", nil)
+		return
+	}
 	if !v.Ready {
 		// Allow two normal charger polls after startup. Do not retain
 		// readings from a previous successful query.
 		if previous != nil && !previous.Ready {
 			x.test("P06", "warn", "连续未取得有效的电源读数")
-			x.issue("warn", "POWER-READ", "开机监测", "电源读数无效", v.Summary, "检查电池和电源连接。请勿进行关机补电测试。", nil)
+			x.issue("warn", "POWER-READ", "开机监测", "电源读数无效", v.Summary, "检查电池和电源连接。请勿进行关机充电测试。", nil)
+		}
+		return
+	}
+	mismatch := func(p *LiveSample) bool { return p != nil && p.Ready && (p.DC == "1") != (p.Source == "DC") }
+	if mismatch(v) {
+		x.test("P06", "warn", "DC 检测与供电电压不符，请等待稳定读数")
+		if mismatch(previous) {
+			x.issue("warn", "POWER-DCIN", "开机监测", "连续两次 DC 检测与供电电压不符", v.Summary, "检查 DC 插头、供电和电台上的 DC 检测，先使用原厂模式。", nil)
 		}
 		return
 	}

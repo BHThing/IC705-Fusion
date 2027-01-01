@@ -3,6 +3,7 @@
 #include "multi_popup.h"
 #include "popup.h"
 #include "theme.h"
+#include "press.h"
 
 /* the card: the right of the screen, top to bottom */
 #define X 360
@@ -23,6 +24,7 @@ static struct {
     struct ui_multi_item *items;
     int sel;
     ui_multi_adjust_cb adjust;
+    void (*assign)(int k);
     lv_obj_t *card;
     lv_obj_t *tile[UI_MULTI_PLACES], *name[UI_MULTI_PLACES], *left[UI_MULTI_PLACES];
     lv_obj_t *value[UI_MULTI_PLACES], *bar[UI_MULTI_PLACES], *fill[UI_MULTI_PLACES];
@@ -72,15 +74,20 @@ static void select_place(int k)
 
 static void on_place(lv_event_t *e)
 {
-    select_place((int)(intptr_t)lv_event_get_user_data(e));
+    int action=ui_press(e);
+    int k=(int)(intptr_t)lv_event_get_user_data(e);
+    if (!mp.card || !action || mp.tile[k]!=lv_event_get_current_target(e)) return;
+    if (action==UI_PRESS_HOLD && mp.assign) mp.assign(k);
+    else select_place(k);
 }
 
-void ui_multi_popup_open(struct ui_multi_item *items, ui_multi_adjust_cb adjust)
+void ui_multi_popup_open(struct ui_multi_item *items, ui_multi_adjust_cb adjust, void (*assign)(int))
 {
     mp.card = ui_popup_open(X, Y, W, H, "", closed);
     /* stock leaves the screen behind as it is: the dimming layer clear */
     lv_obj_set_style_bg_opa(lv_obj_get_parent(mp.card), LV_OPA_TRANSP, 0);
     mp.items = items, mp.adjust = adjust;
+    mp.assign=assign;
     mp.sel = 0;
     for (int k = 0; k < UI_MULTI_PLACES; k++) {
         lv_obj_t *t;
@@ -90,7 +97,7 @@ void ui_multi_popup_open(struct ui_multi_item *items, ui_multi_adjust_cb adjust)
             continue;                   /* an empty place */
         t = ui_box(mp.card, PLACE_X, PLACE_Y + k * PITCH, PLACE_W, PLACE_H);
         lv_obj_add_flag(t, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_add_event_cb(t, on_place, LV_EVENT_CLICKED, (void *)(intptr_t)k);
+        ui_press_bind(t,on_place,k);
         mp.tile[k] = t;
         mp.name[k] = ui_text(t, &ui_font_semi_14, UI_FG, items[k].name);
         lv_obj_align(mp.name[k], LV_ALIGN_TOP_MID, 0, 2);

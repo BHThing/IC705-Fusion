@@ -495,7 +495,8 @@ static int cmd_dup(int argc, char **argv)
         duplex_auto_on() ? "ON" : "OFF", duplex_auto_setting() == DUP_AUTO_DEFAULT ? "default" : "set");
     say("  offsets:");
     for (int b = 0; b < DUP_BANDS; b++)
-        say(" %s %lu kHz", duplex_band_name(b), (unsigned long)(duplex_offset(b) / 1000));
+        say(" %s %lu.%lu kHz", duplex_band_name(b), (unsigned long)(duplex_offset(b) / 1000),
+            (unsigned long)(duplex_offset(b) / 100 % 10));
     say("\n");
     dir = duplex_dir_at(mode, hz, &from_auto);
     off = dir == DUP_SIMPLEX ? 0 : duplex_offset_at(hz);    /* a code plug channel's own there */

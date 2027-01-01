@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Compare DC and GPS screens drawn by the ARM APP image to LVGL host
-captures. Inject a POWER input and verify the actual power task's opt-in gate.
+captures. Inject a POWER input and verify the normal power task.
 The last pair of tests continues into the actual shutdown logic with
 simulated hardware and filesystem. No physical pack, radio or SD card."""
 from pathlib import Path
@@ -9,7 +9,7 @@ import struct
 from unicorn import UC_HOOK_CODE
 from unicorn.arm_const import UC_ARM_REG_LR as LR, UC_ARM_REG_PC as PC, UC_ARM_REG_SP as SP
 import test_target_language as target
-from test_fusion_p21_arm import exercise as shutdown
+from test_fusion_p22_arm import exercise as shutdown
 from test_fusion_start_arm import Screen, words, REGS
 
 
@@ -29,6 +29,8 @@ class Panel(Screen):
         self.prefix="en-" if self.en else "zh-"
         self.usb=0
         self.fix=1
+        self.dc=False
+        self.intercept("power_dc_present",lambda c:int(self.dc))
         self.intercept("settings_ready",lambda c:1)
         self.intercept("usb_state",lambda c:self.usb)
         self.intercept("gps_wanted",lambda c:self.fix)
@@ -37,18 +39,14 @@ class Panel(Screen):
         im.call('p2_charge_open',self.root,0)
 
     def battery(self,mv,volts=0):
+        self.dc=volts>9000
         self.im.put(self.im.addr['charger'],words(
             1,1,int(volts>0),0,0,500,0,0,0,0,mv,mv,volts,0,0,3,0,1))
-
-    def arm(self):
-        self.tap(315,244)
-        assert self.im.call('p2_charge_armed')==1
 
     def power(self,case,through=None):
         im=self.im
         cpu=im.cpu
-        # Default IDLE and flags left by this test's earlier cases.
-        assert not im.call("dc_requested")
+        assert "dc_requested" not in im.addr
         hits=[]
         start=self.now
         im.put(im.addr["apo_off"],words(int(case=='timer')))
@@ -74,11 +72,11 @@ class Panel(Screen):
             cpu.hook_del(hook)
         assert hits==([1] if case in ("timer","low-battery") else [1005]),(case,hits)
         if through is not None:
-            # Nothing may touch registers, the request, or the stack in
+            # Nothing may touch registers or the stack in
             # between the POWER decision and the actual shutdown code.
             shutdown(through,resume=im)
             return
-        assert im.call("dc_requested")==int(case=="authorized"),case
+        assert "p2_charge_armed" not in im.addr
         for flag in ('apo_off','batt_off','radio_tx'):
             im.put(im.addr[flag],words(0))
         print(self.prefix+'power',case,hits,flush=True)
@@ -97,44 +95,20 @@ class Panel(Screen):
         im=self.im
         self.capture("charge")
         self.power("ordinary")
-        self.arm()
-        self.capture("armed")
         self.power("timer")
         self.power("low-battery")
         self.power("on-air")
-        assert im.call('p2_charge_armed')
-        self.now+=31000
-        self.tick()
-        im.call("p2_charge_update")
-        self.capture("expired")
-        self.power("expired")
-        self.arm()
-        self.usb=4
-        self.battery(7510,13800)
-        im.call("p2_charge_update")
-        self.capture("both")
-        assert not im.call("p2_charge_armed")
-        self.power("usb")
-        self.usb=0
-        self.battery(8064)
-        im.call("p2_charge_update")
-        self.capture("high")
-        self.battery(6848)
-        im.call("p2_charge_update")
-        self.capture("low")
-        self.battery(7552)
-        im.call("p2_charge_update")
-        self.arm()
-        im.call("p2_charge_close")
-        im.call('lv_obj_clean',self.root)  # close and discard the old menu page
-        self.power('left-page')
-        im.call("p2_charge_open",self.root,0)
-        self.capture("charge")
-        self.arm()
-        self.power("authorized")
+        for label,mv,volts,usb in [("both",7510,13800,4),("supply",7510,13800,0),
+                                   ("high",8064,0,0),("low",6848,0,0),("charge",7552,0,0)]:
+            self.now+=120100
+            self.tick()
+            self.usb=usb
+            self.battery(mv,volts)
+            im.call("p2_charge_update")
+            self.capture(label)
         im.call('p2_charge_close')
         im.call('lv_obj_delete',self.root)
-
+        self.power('left-page')
         gps=im.addr['gps']
         im.put(gps,words(1,1))
         im.put(gps+48,words(1,1,7,40000000,116000000,250))
@@ -196,11 +170,9 @@ def main():
         Panel(args,en).exercise()
     ordinary=Panel(args,1)
     ordinary.power("ordinary",through="normal")
-    confirmed=Panel(args,0)
-    confirmed.capture("charge")
-    confirmed.arm()
-    confirmed.power("authorized",through="unplug")
-    print('PASS. Both ARM languages, power request and controls, ordinary shutdown and authorized DC-to-sleep path.')
+    failed=Panel(args,0)
+    failed.power("ordinary",through="i2c-failure")
+    print("PASS. ARM GPS and DC screens, POWER to WFI with and without charger ACK.")
 
 if __name__=='__main__':
     main()

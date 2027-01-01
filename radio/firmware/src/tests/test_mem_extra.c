@@ -73,6 +73,9 @@ static void test_apply(void)
 
     /* an offset the radio can not set: never the last one's instead */
     c = ch(146940000, RADIO_FM, MEM_DUP_MINUS, 600500);
+    CHECK_EQ(mem_extra_apply(&c), 0);
+    CHECK_EQ(tx_at(RADIO_FM, c.hz), 146339500u);  /* now a valid 100 Hz step */
+    c.offset=600501;                            /* still refuse sub-step offsets */
     CHECK_EQ(mem_extra_apply(&c), -1);
     CHECK_EQ(tx_at(RADIO_FM, c.hz), 146940000u);
 

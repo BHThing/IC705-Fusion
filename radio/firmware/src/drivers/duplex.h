@@ -50,11 +50,11 @@ const char *duplex_band_name(int band);       /* "10 m" ...; "?" */
  * 6 m 1 MHz (500 kHz in some areas: set it), 2 m 600 kHz, 70 cm 5 MHz;
  * 0 for no such band */
 uint32_t duplex_offset_default(int band);
-/* the most an offset may be on @band, Hz (1 kHz the least): 10 m 1.7 MHz,
+/* the most an offset may be on @band, Hz (100 Hz the least): 10 m 1.7 MHz,
  * 6 m 4 MHz, 2 m 4 MHz, 70 cm 10 MHz; 0 for no such band. A larger one is
  * refused when set (never clamped), and read from the card as the default */
 uint32_t duplex_offset_max(int band);
-#define DUP_OFFSET_STEP 1000u           /* offsets are whole kHz */
+#define DUP_OFFSET_STEP 100u            /* 0.0001 MHz. USB dup offset is still in kHz. */
 
 /* -- the operator's settings (any task; not saved here: the callers keep
  * them in the settings with duplex_store) */
@@ -65,8 +65,8 @@ void duplex_set(int dir);               /* DUP_*; anything else SIMPLEX, by hand
 void duplex_clear(void);                /* SIMPLEX, nothing chosen by hand (a code plug pick) */
 int duplex_by_hand(void);               /* 1: SIMPLEX by duplex_set */
 int duplex_get(void);                   /* the DUP setting (not the Auto Repeater's) */
-/* @band's offset, Hz: 0 done, -1 refused (no such band, under 1 kHz,
- * not whole kHz, over duplex_offset_max), nothing changed. 0 Hz: back to
+/* @band's offset, Hz: 0 done, -1 refused (no such band, under 100 Hz,
+ * not whole 100 Hz steps, over duplex_offset_max), nothing changed. 0 Hz: back to
  * the default. */
 int duplex_set_offset(int band, uint32_t hz);
 uint32_t duplex_offset(int band);       /* the band's, its default unless set; 0 no such band */
@@ -85,8 +85,8 @@ int duplex_auto_on(void);
  *   2 m   145.100-145.500 DUP-, 146.000-146.400 DUP+, 146.600-147.000 DUP-,
  *         147.000-147.400 DUP+
  *   70 cm 442.000-445.000 DUP+, 447.000-450.000 DUP-
- * Only on the US plan (tx_guard_region TXG_REGION_US): for every other
- * region it has no ranges yet (DUP_SIMPLEX everywhere). */
+ * JP: 439.000 <= f < 440.000 MHz, DUP-, explicit ON required.
+ * Other regions have no automatic direction. Manual tones are separate. */
 struct duplex_range {
     uint32_t lo, hi;                    /* Hz, [lo, hi) */
     int8_t dir;                         /* DUP_MINUS or DUP_PLUS */
@@ -146,7 +146,7 @@ int duplex_reverse(int mode, uint32_t hz, uint32_t *to, int *dir);
  * restart or an app started on the input shifts the same way */
 void duplex_set_reverse(int mode, uint32_t to, int dir);
 
-/* -- the settings (rtos/settings.h bytes 876..885; docs/SETTINGS_MAP.md):
+/* -- the settings (rtos/settings.h bytes 876..887; docs/SETTINGS_MAP.md):
  * a byte that is not exactly one of these reads as SIMPLEX / the Auto
  * Repeater's default, so an older file (0) or another branch's byte
  * there never turns duplex on; an offset outside its band's range (0
@@ -154,7 +154,8 @@ void duplex_set_reverse(int mode, uint32_t to, int dir);
 #define DUP_SAVED_MINUS    0xD1
 #define DUP_SAVED_PLUS     0xD2
 #define DUP_AUTO_SAVED_OFF 0xA0
-#define DUP_AUTO_SAVED_ON  0xA1
+#define DUP_AUTO_SAVED_ON  0xA1         /* legacy option, never enables JP */
+#define DUP_AUTO_SAVED_JP  0xA2         /* explicit JP FM 439 MHz direction */
 void duplex_load(const struct settings *s);
 void duplex_store(struct settings *s);
 /* the direction alone: its byte now, and into @s */

@@ -224,6 +224,10 @@ ui_popup_close: =ui_popup_push:6 =ui_popup_open:6 closed
 entry.c:show: =ui_entry_watch:1
 entry.c:press: =ui_entry_open:5
 ui_multi_popup_turn: multi_adjust
+on_place: multi_assign
+tile_clicked: func_tapped func_held
+offset_clicked: func_held
+offset_closed: func_refresh
 ui_span_popup_turn: %cbs
 on_full: %cbs
 on_kp: %cbs
@@ -234,7 +238,7 @@ scope.c:on_auto: scope_auto_tapped
 scope.c:on_grid: scope_grid_tapped
 scope.c:on_spot: aid_spot_tapped
 scope.c:on_view: scope_view_tapped
-on_tile: ts_chosen preset_chosen shape_touched filter_chosen func_tapped scope_set_view
+on_tile: ts_chosen scope_set_view
 level_box.c:on_tap: knob_tapped
 softkeys.c:on_click: =ui_softkeys_create:3 =ui_softkeys_create_right:4
 softkeys.c:on_long: =ui_softkeys_hold:3

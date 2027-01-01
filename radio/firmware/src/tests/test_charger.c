@@ -8,6 +8,7 @@
 
 struct i2c_bus i2c_riic1;
 static uint16_t reg[64];
+static int stopped, stop_writes, fail_writes, unexpected;
 static int dead[64], bus_dead;          /* a register, or all, that does not answer */
 
 int i2c_read(struct i2c_bus *bus, uint8_t dev, const uint8_t *wr, int nw, uint8_t *buf, int n)
@@ -25,6 +26,13 @@ int i2c_read(struct i2c_bus *bus, uint8_t dev, const uint8_t *wr, int nw, uint8_
 
 int i2c_write(struct i2c_bus *bus, uint8_t dev, const uint8_t *wr, int nw)
 {
+    if (stopped) {
+        ++stop_writes;
+        if (dev!=CHARGER || nw!=3 || !((wr[0]==0 && wr[1]==15 && wr[2]==0x86) ||
+            (wr[0]==2 && !wr[1] && !wr[2]))) ++unexpected;
+        if (bus_dead || stop_writes<=fail_writes) return -1;
+        reg[wr[0]]=wr[1] | (wr[2]<<8);
+    }
     return bus_dead ? -1 : 0;
 }
 
@@ -117,7 +125,7 @@ int main(void)
     reg[0x26] = 0;
     CHECK_EQ(second(), 50);
     /* One missing register must invalidate the diagnostic sample and
-     * shutdown opt-in, without changing the existing TX supply guard. */
+     * UI power readout, without changing the existing TX supply guard. */
     CHECK(!charger.sample_valid);
     for (int j=0;j<3;j++) {
         int addr=j==0?0x28:j==1?0x2C:0x26;
@@ -138,5 +146,22 @@ int main(void)
         second();
         CHECK(charger.sample_valid);
     }
+    stopped=1;
+    for (int fail=0;fail<=5;fail++) {
+        stop_writes=0;
+        reg[0]=0x060e;
+        reg[2]=192;
+        fail_writes=fail;
+        charger_switch_off();
+        CHECK_EQ(stop_writes,fail>2 ? 6 : fail ? 4 : 2);
+        CHECK_EQ(reg[2],0);
+        if (fail<=4) CHECK_EQ(reg[0],0x860f);
+        CHECK_EQ(unexpected,0);
+    }
+    stop_writes=0;
+    bus_dead=1;
+    charger_switch_off();
+    CHECK_EQ(stop_writes,6);
+    CHECK_EQ(unexpected,0);
     return check_done("test_charger");
 }

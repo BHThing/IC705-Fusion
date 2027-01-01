@@ -466,6 +466,8 @@ int charger_power(void)
     return charger.vbus_mv > CHARGER_DC_MV ? CHARGER_ON_DC : CHARGER_ON_USB;
 }
 
+int power_dc_present(void) { return charger_power()==CHARGER_ON_DC; }
+
 int charger_no_battery(void)
 {
     return charger.ok && charger.source && charger.polls > 1 && charger.vbat_mv < 5500;

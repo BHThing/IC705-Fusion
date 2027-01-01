@@ -71,7 +71,7 @@ func (s *Storage) execute(p *Plan, c Confirmation, pkg *Package, progress Progre
 		if e = s.provision(d, p, pkg, progress); e != nil {
 			return nil, e
 		}
-		msg = "已制备并复读 P2.1 的 48 个文件。仅适用于已能 SD 冷启动的电台，未修改机内固件。"
+		msg = "已制备并复读 P2.2 的 48 个文件。仅适用于已能 SD 冷启动的电台，未修改机内固件。"
 	case "stock", "resume":
 		src, dst := bootFile, offFile
 		msg = "已停用 SD 启动，冷启动后请核对实际系统。"
@@ -129,7 +129,7 @@ func (s *Storage) execute(p *Plan, c Confirmation, pkg *Package, progress Progre
 		if e = s.updateFusion(d, p, func(k string) ([]byte, error) { return pkg.data[k], nil }, progress); e != nil {
 			return nil, e
 		}
-		msg = "Fusion P2.1 程序文件已更新并核对。安全弹出后，仅在已有 ShackBox 启动环境的电台上冷启动。"
+		msg = "Fusion P2.2 程序文件已更新并核对。安全弹出后，仅在已有 ShackBox 启动环境的电台上冷启动。"
 	default:
 		return nil, errors.New("不能执行此操作")
 	}

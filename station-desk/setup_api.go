@@ -113,13 +113,13 @@ func (a *station) planPackage(req *PlanRequest) (*Package, error) {
 	if req.Action != "provision" && req.Action != "install" {
 		return nil, errors.New("此操作无法使用随附 SD 程序")
 	}
-	a.note("复核随附 P2.1 发行包", 0, 1)
+	a.note("复核随附 P2.2 发行包", 0, 1)
 	p, e := openBundledP2()
 	if e != nil {
 		return nil, e
 	}
 	if req.PackageID != "" && req.PackageID != p.View.ID {
-		return nil, errors.New("随附 P2.1 包已变化")
+		return nil, errors.New("随附 P2.2 包已变化")
 	}
 	req.PackageID = p.View.ID
 	return p, nil

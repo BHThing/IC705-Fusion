@@ -268,7 +268,7 @@ func (b *Bench) periodic() {
 func (b *Bench) consoleFault(e error) {
 	b.each(func(x *Run) {
 		x.test("P01", "fail", e.Error())
-		x.issue("error", "CONSOLE", "P2.1 诊断口", "P2.1 诊断应答不可用", e.Error(), "核对配对端口、应用版本和是否其他软件占用，再重新连接", nil)
+		x.issue("error", "CONSOLE", "P2.2 诊断口", "P2.2 诊断应答不可用", e.Error(), "核对配对端口、应用版本和是否其他软件占用，再重新连接", nil)
 	})
 }
 func (b *Bench) control(c ControlRequest, x Check) {

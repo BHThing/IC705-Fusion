@@ -1,12 +1,7 @@
 #!/usr/bin/env python3
-"""The FILTER popup in the screen simulator: runs sim/scripts/filters.txt
-(touches on the popup's tiles, the PBT dial) and checks what the console's
-"filter" command says after each step: the FIL widths a preset gives, the
-SHAPE tile's setting, PBT and what the settings keep.
-
-Needs the simulator built first (python3 build.py --sim, or make -C src
-sim). Usage: python3 tools/test_sim_filters.py; prints "test_sim_filters
-N checks, M failed" as the host tests do; exit status 1 on a failure.
+"""Exercise the actual P2.2 touch panel, MAIN and twin PBT encoders.
+The filter console reports IF width, shift and persisted per-slot data.
+Run in a checkout with the screen simulator built.
 """
 import pathlib
 import subprocess
@@ -16,25 +11,20 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 SIM = REPO / "src" / "build" / "sim" / "shackbox-sim"
 SCRIPT = REPO / "sim" / "scripts" / "filters.txt"
 
-# the "filter" lines, in the script's order
+# Main dial +3 clicks changes the third USB slot by +300 Hz. A soft
+# filter survives DEF. PBT1/2 narrow by their difference, shift by their
+# average. AM uses 200-Hz steps and FM never enters width-edit mode.
 EXPECT = [
-    # USB at the start: FIL4 of five (5.0k and 4.0k for eSSB, issue #31, then
-    # the stock widths, so FIL4 and FIL5 are stock's FIL2 and FIL3), SHARP, no shift, nothing kept
-    "USB FIL4: 5.0k 4.0k 3.0k 2.4k 1.8k | SHARP | PBT 0 | kept 0 0 0 0",
-    # FIL5 touched, then the 4.5k preset: preset 7 (index 6 + 1) kept
-    "USB FIL5: 5.0k 4.0k 3.0k 2.4k 4.5k* | SHARP | PBT 0 | kept 0 0 7 0",
-    # SHAPE touched: SOFT
-    "USB FIL5: 5.0k 4.0k 3.0k 2.4k 4.5k* | SOFT | PBT 0 | kept 0 0 7 0",
-    # 1.8k, FIL5's stock width: kept as 0
-    "USB FIL5: 5.0k 4.0k 3.0k 2.4k 1.8k | SOFT | PBT 0 | kept 0 0 0 0",
-    # SHAPE back to SHARP, popup closed, PBT three clicks: +150 Hz, 3 steps kept
-    "USB FIL5: 5.0k 4.0k 3.0k 2.4k 1.8k | SHARP | PBT +150 | kept 0 0 0 +3",
-    # PBT pushed: back to 0, kept
-    "USB FIL5: 5.0k 4.0k 3.0k 2.4k 1.8k | SHARP | PBT 0 | kept 0 0 0 0",
-    # AM: SHAPE dim (no change), +-6 kHz on FIL2 (preset 5)
-    "AM FIL2: 9.0k 12.0k* 3.0k | - | PBT 0 | kept 0 5 0 0",
-    # FM: no presets
-    "FM FIL1: 15.0k 10.0k 7.0k | - | PBT 0",
+    "USB FIL2: 3.0k 2.4k 1.8k | SHARP | BW 2400 SFT 0 | PBT1 0 PBT2 0 | kept 0 0 0 0 0",
+    "USB FIL3: 3.0k 2.4k 2.1k* | SHARP | BW 2100 SFT 0 | PBT1 0 PBT2 0 | kept 0 0 2 0 0",
+    "USB FIL3: 3.0k 2.4k 2.1k* | SOFT | BW 2100 SFT 0 | PBT1 0 PBT2 0 | kept 0 0 2 0 0",
+    "USB FIL3: 3.0k 2.4k 1.8k | SOFT | BW 1800 SFT 0 | PBT1 0 PBT2 0 | kept 0 0 0 0 0",
+    "USB FIL3: 3.0k 2.4k 1.8k | SHARP | BW 1650 SFT 75 | PBT1 150 PBT2 0 | kept 0 0 0 3 0",
+    "USB FIL3: 3.0k 2.4k 1.8k | SHARP | BW 1550 SFT 25 | PBT1 150 PBT2 -100 | kept 0 0 0 3 -2",
+    "USB FIL3: 3.0k 2.4k 1.8k | SHARP | BW 1800 SFT 0 | PBT1 0 PBT2 0 | kept 0 0 0 0 0",
+    "AM FIL2: 9.0k 6.4k* 3.0k | - | BW 6400 SFT 0 | PBT1 0 PBT2 0 | kept 0 159 0 0 0",
+    "FM FIL1: 15.0k 10.0k 7.0k | - | BW 15000 SFT 0 | PBT1 0 PBT2 0",
+    "FM FIL2: 15.0k 10.0k 7.0k | - | BW 10000 SFT 0 | PBT1 0 PBT2 0",
 ]
 
 

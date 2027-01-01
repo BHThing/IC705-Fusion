@@ -4,6 +4,9 @@
 
 #include <stdint.h>
 
+#define POWER_WAKE_DC (1u << 3)        /* DCIN, P7_8, falling */
+#define POWER_WAKE_NORMAL ((1u << 10) | POWER_WAKE_DC)
+int power_dc_present(void);            /* read-only, Fusion APP and SD apps */
 void power_init(void);                  /* the key's input buffer */
 int power_key(void);                    /* 1 while POWER is held */
 void power_led(int on);                 /* steady on while a program runs */
@@ -30,9 +33,9 @@ uint32_t power_rails_on_ms(void);
 /* 1 if this program found them off and switched them on (a cold start) */
 int power_rails_were_off(void);
 /* Off as the stock firmware does it: waits for POWER to be let go, then the
- * LCD, the SD slot and the rails off, the CPU into deep standby. Only POWER
- * wakes it again, through the hook. Anything else (USB) the caller stops
- * first. */
+ * LCD, the SD slot and the rails off, the CPU into deep standby.
+ * Fusion: wake on POWER or a newly powered DC jack. The caller stops
+ * USB and the on-state charge policy first. BOOT remains POWER only. */
 void __attribute__((noreturn)) power_off(void);
 
 #endif

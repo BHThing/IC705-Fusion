@@ -1,6 +1,6 @@
 # 构建和验证 Station Desk
 
-程序采用 Go 标准库，界面文件和 P2.1 文件指纹编译进 EXE。本源代码不含原厂 DAT、P2.1 启动文件、开发卡镜像和用户的实机数据。随附 Go 许可见 Go-LICENSE.txt。
+程序采用 Go 标准库，界面文件和 P2.2 文件指纹编译进 EXE。本源代码不含原厂 DAT、P2.2 启动文件、开发卡镜像和用户的实机数据。随附 Go 许可见 Go-LICENSE.txt。
 
 ## Windows x64
 
@@ -10,10 +10,10 @@
 .\build.ps1
 ```
 
-脚本运行 vet 和单元测试，输出 `dist\IC705-Station-Desk.exe`。缺少原始 P2.1 文件时，相关集成测试会显示 SKIP。需要完整测试时，给脚本传入随附 SD 包和本次 Windows 完整包的路径。始终用未编辑的原始包作为测试输入。指定 SourceSD 时，脚本核验包的指纹，并将它复制至 dist 下的 Fusion 子目录，单独 EXE 也可手动载入 P2.1 工作副本。
+脚本运行 vet 和单元测试，输出 `dist\IC705-Station-Desk.exe`。缺少原始 P2.2 文件时，相关集成测试会显示 SKIP。需要完整测试时，给脚本传入随附 SD 包和本次 Windows 完整包的路径。始终用未编辑的原始包作为测试输入。指定 SourceSD 时，脚本核验包的指纹，并将它复制至 dist 下的 Fusion 子目录，单独 EXE 也可手动载入 P2.2 工作副本。
 
 ```powershell
-.\build.ps1 -SourceSD 'D:\P2.1\IC705-Fusion-P2.1-SD.zip' -FullP2 'D:\P2.1\IC705-Station-Desk-Win64-v1.2.1.zip'
+.\build.ps1 -SourceSD 'D:\P2.2\IC705-Fusion-P2.2-SD.zip' -FullP2 'D:\P2.2\IC705-Station-Desk-Win64-v1.2.2.zip'
 ```
 
 也可直接用下列命令构建。无需联网下载 Go 模块。PE 图标和版本资源已包含在 `desktop_windows_amd64.syso`，对应素材和清单在 winres，重制脚本 `scripts/resources.sh` 使用 Inkscape、ImageMagick、cpp 和 MinGW windres。
@@ -29,11 +29,11 @@ Get-FileHash -Algorithm SHA256 -LiteralPath .\IC705-Station-Desk.exe
 
 ## Linux 开发机
 
-非 Windows 构建只提供模拟环境，不会枚举真实串口或读卡器。浏览器测试脚本使用 Python 3、Playwright 和本机 Chromium。针对实际 P2.1 的集成测试需要另外提供 `SDZIP` / `FULLZIP`，二者只读。本次使用的 SD ZIP SHA-256 为 `a575964cdf156d5b574aa8726246aa0044ece141f374e58a5c5ace1d96590240`。
+非 Windows 构建只提供模拟环境，不会枚举真实串口或读卡器。浏览器测试脚本使用 Python 3、Playwright 和本机 Chromium。针对实际 P2.2 的集成测试需要另外提供 `SDZIP` / `FULLZIP`，二者只读。本次使用的 SD ZIP SHA-256 为 `cbe31ec80b3eecf017d260dcca9d70d7c7bf807baa8aeaf5c5b41612deea94bd`。
 
 ```bash
-export SDZIP=/absolute/path/IC705-Fusion-P2.1-SD.zip
-export FULLZIP=/absolute/path/IC705-Station-Desk-Win64-v1.2.1.zip
+export SDZIP=/absolute/path/IC705-Fusion-P2.2-SD.zip
+export FULLZIP=/absolute/path/IC705-Station-Desk-Win64-v1.2.2.zip
 go vet ./...
 GOOS=windows GOARCH=amd64 go vet ./...
 go test -v -count=1 ./...
@@ -58,16 +58,16 @@ WINEPREFIX=/absolute/path/to/isolated-wine python3 tests/wine_pty.py /tmp/desk.t
 | main.go、server.go、web/ | 一次性本地会话、操作串行化、窗口和交互 |
 | platform_windows.go、civ.go、radio.go、meters.go、settings.go | SetupAPI、Win32 COM、CI-V 帧和设置白名单、模拟设备 |
 | bench*.go、validation.go、panel.go、timeline.go、report.go | 轮次、触发证据、回读、分钟统计和离线报告 |
-| diagnostics.go、live.go、transfer.go、logs.go、visual.go、versions.go | 独立 P2.1 诊断、固定只读数据传输、日志和画面、原厂版本表 |
+| diagnostics.go、live.go、transfer.go、logs.go、visual.go、versions.go | 独立 P2.2 诊断、固定只读数据传输、日志和画面、原厂版本表 |
 | package.go、reference/ | 识别原始数据、包内元数据编辑、基线指纹和再校验 |
 | storage.go、plans.go、apply.go | 限定卡路径、检查卷身份、写前备份、复读和恢复 |
 | tests/、*_test.go | 浏览器、虚拟双串口、模拟故障、包/卡和接口回归 |
 
-后续迭代需要保留版本信息来源的区分。测试新的运行固件时可直接使用 CI-V 和人工版本标签。当前编辑、写卡验收只覆盖本次列出的原厂文件以及已核对的 Fusion P2.1 发布基线。新固件含有程序代码或文件布局变化时，应针对新版本单独核对清单、应用格式、兼容性及恢复测试，不能把更改版本字段当作固件移植。
+后续迭代需要保留版本信息来源的区分。测试新的运行固件时可直接使用 CI-V 和人工版本标签。当前编辑、写卡验收只覆盖本次列出的原厂文件以及已核对的 Fusion P2.2 发布基线。新固件含有程序代码或文件布局变化时，应针对新版本单独核对清单、应用格式、兼容性及恢复测试，不能把更改版本字段当作固件移植。
 
 ## 演练流程和指南
 
-`tests/timed_session.py` 先确认普通启动时未连接串口，随后切换至演练，计时 30 秒并模拟掉线和窗口关闭。`tests/ui_flow.py` 从演练模式启动，覆盖两轮对比、版本表、控制、故障注入、屏幕比对、文件编辑、写卡及恢复。`tests/setup_flow.py` 验证首次检查、随包 P2.1、地区选择、备份、准备恢复卡、独立撤销和界面布局。三个脚本只对软件内的模拟设备进行控制和写入。建议使用临时测试环境。
+`tests/timed_session.py` 先确认普通启动时未连接串口，随后切换至演练，计时 30 秒并模拟掉线和窗口关闭。`tests/ui_flow.py` 从演练模式启动，覆盖两轮对比、版本表、控制、故障注入、屏幕比对、文件编辑、写卡及恢复。`tests/setup_flow.py` 验证首次检查、随包 P2.2、地区选择、备份、准备恢复卡、独立撤销和界面布局。三个脚本只对软件内的模拟设备进行控制和写入。建议使用临时测试环境。
 
 在 Linux 开发机上将三个脚本的 UI_ARTIFACTS 指向同一目录。浏览器测试脚本使用 -no-open 读取随机本机入口，请勿对外记录令牌。输出目录中的 test-fusion.zip 是专门用于回归测试的编辑结果，请勿部署。用 Pandoc 和 Python 打包离线图文指南。
 
@@ -75,13 +75,13 @@ WINEPREFIX=/absolute/path/to/isolated-wine python3 tests/wine_pty.py /tmp/desk.t
 export UI_ARTIFACTS=/tmp/desk-ui
 export DESK_EXE=/tmp/stationdesk
 mkdir -p /tmp/Fusion
-cp "$SDZIP" /tmp/Fusion/IC705-Fusion-P2.1-SD.zip
+cp "$SDZIP" /tmp/Fusion/IC705-Fusion-P2.2-SD.zip
 python3 tests/setup_flow.py
 python3 tests/timed_session.py
 python3 tests/ui_flow.py
 python3 scripts/guide.py "$UI_ARTIFACTS" Guide.zh-CN.html
 ```
 
-### 从 P2 回归
+### 从 P2 和 P2.1 回归
 
-可设置 `OLD_SDZIP` 指向原始 P2 SD ZIP，额外运行 `go test -run TestP2ToP21AndBack -count=1 -v`。测试仅使用临时目录，核对升级、暂停、恢复和回退后的程序与个人文件。`TestP21Sample` 验证诊断记录、读数丢失和关机项目必须人工确认。
+可设置 `OLD_SDZIP` 指向原始 P2 SD ZIP，设置 `P21_SDZIP` 指向原始 P2.1 SD ZIP。额外运行 `go test -run TestP2ToP22AndBack -count=1 -v`。测试仅使用临时目录，核对升级、暂停、恢复和回退后的程序与个人文件。`TestP21Sample` 验证诊断记录、读数丢失和关机项目必须人工确认。

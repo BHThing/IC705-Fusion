@@ -2,8 +2,8 @@
 """Exercise the actual GPIO software I2C driver in the card's ARM APP.BIN.
 
 The slave decodes the edges on the RZ port, not calls to i2c_read/write.
-This checks addresses, repeated starts, endianness, ACK/NACK, power loss
-and the actual LED pin. It cannot test analog levels or battery behavior.
+This checks addresses, repeated starts, endianness, ACK/NACK, retries
+and the real LED clear. It cannot test analog levels or battery behavior.
 """
 import argparse
 from pathlib import Path
@@ -73,26 +73,10 @@ class Wire:
         self.busy_adc = False
 
     def latch(self, key, value):
-        # The only writable addresses admitted in this mode.
-        assert key in (0x00, 0x02, 0x04, 0x0e, 0x3a), hex(key)
+        # Shutdown may only request inhibit/low power and zero current.
+        assert (key,value) in ((0,0x860f),(2,0)),(key,value)
         self.log.append(('write',key,value))
-        if key == 0:
-            assert value in (0x260f, 0x260e)
-            if not value & 1:
-                assert self.reg[2] == 64 and self.reg[4] == 8128
-                assert self.reg[14] == 0x0a00 and self.reg[0x20] == 0x8000
-        if key == 2:
-            assert value in (0, 64) and self.reg[0] & 0x6000 == 0x2000
-        if key == 4:
-            assert value == 8128 and self.reg[0] & 1
-        if key == 14:
-            assert value == 0x0a00 and self.reg[0] & 1
-        if key == 0x3a:
-            assert value == 0x60ff
-            if not self.busy_adc:
-                self.reg.update(self.adc)
-                value = 0x20ff
-        self.reg[key] = value
+        self.reg[key]=value
 
     def start(self):
         # One partially clocked bit can precede a repeated START.
@@ -132,7 +116,7 @@ class Wire:
             return high
         assert high
         self.acks += 1
-        if self.acks == self.fail_ack:
+        if self.fail_ack==-1 or self.acks == self.fail_ack:
             self.nack = True
             self.crises += 1
             return 1
@@ -150,9 +134,7 @@ class Wire:
         elif addr == LED:
             assert value in (0x00200000, 0x00200020)
             self.led = bool(value & 32)
-            if self.led:
-                assert self.reg[0] == 0x260e and self.reg[2] == 64
-                assert self.reg[0x20] & 0x8400 == 0x8400
+            assert not self.led
         else:
             assert addr == PM1 and size == 2 and self.drive
             assert (self.mode ^ value) & ~(SCL|SDA) == 0
@@ -170,74 +152,30 @@ class Wire:
                 high = self.rising(high)
             self.put(PPR1, (value & SCL) | (SDA if high else 0))
 
-    def begin(self):
-        result = self.img.call("dc_watch_begin", self.state, 0)
+    def trial(self,low,fail):
+        self.reset(low=low)
+        self.fail_ack=fail
+        self.reg.update({0:0x060e,2:192,4:8384,14:0x0a00})
+        self.led=True
+        old=self.crises
+        self.img.call("charger_switch_off",budget=1500000)
         assert not self.led and not self.active
-        # Nine releases and a STOP. If SCL was high the first release
-        # makes no rising edge. A bus interrupted with SCL low has ten.
-        assert self.idle_clocks == 9 + int(self.low), self.idle_clocks
         assert self.mode & (SCL|SDA) == SCL|SDA
-        assert struct.unpack("<H", self.img.get(PIBC1, 2))[0] & 12 == 12
-        return result
-
-    def step(self, t):
-        result = self.img.call("dc_watch_step", self.state, t, 0)
-        assert not self.active
-        return result
-
-    def running(self, chip):
-        self.reset(low=chip == 0x8a40)
-        self.reg[0x2e] = chip
-        assert self.begin() == 0
-        assert self.log[:2] == [('read',0x2e,chip),('read',0,0x060f)]
-        assert self.reg[0] == 0x260f and self.reg[2] == 0
-        assert self.step(500) == 0 and not self.led
-        self.reg[0x20] = 0x8000
-        self.adc.update({0x26:0xa500,0x28:0})
-        for ms in (1000,1500,2000):
-            assert self.step(ms) == 0 and not self.led and self.reg[2] == 0
-        assert self.step(2500) == 0 and not self.led and self.reg[0] == 0x260e
-        self.adc[0x28] = 0x100
-        self.reg[0x20] = 0x8400
-        assert self.step(3000) == 0 and not self.led
-        assert self.step(3500) == 0 and self.led
-
-    def trial(self, chip):
-        self.running(chip)
-        self.reg[0x20] = 0
-        assert self.step(4000) != 0 and not self.led
-        assert self.reg[0] == 0x260f and self.reg[2] == 0
-        assert self.log[-2:] == [('write',2,0),('read',2,0)]
-        print(hex(chip), len(self.log), "complete bus transactions, LED and unplug confirmed")
-
-    def faults(self):
-        self.reset()
-        self.reg[0x2e] = 0x8740
-        assert self.begin() != 0 and len(self.log) == 1
-        for n in range(1,25):
-            self.reset()
-            self.fail_ack = n
-            assert self.begin() != 0, (n,self.acks,self.log)
-            assert not self.led and self.reg[0] & 1
-            if n>6:
-                assert self.reg[2] == 0
-        # Inject each possible NACK into an active monitoring pass,
-        # including the watchdog refresh and the next ADC trigger.
-        self.running(0x8840)
-        before = self.acks
-        assert self.step(4000) == 0 and self.led
-        span = self.acks - before
-        assert span == 38
-        for n in range(1,span+1):
-            self.running(0x8840)
-            self.fail_ack = self.acks + n
-            assert self.step(4000) != 0, n
-            assert not self.led and self.reg[2] == 0 and self.reg[0] & 1
-        self.reset()
-        self.busy_adc = True
-        assert self.begin() == 0 and self.step(500) != 0
-        assert not self.led and self.reg[2] == 0 and self.reg[0] & 1
-
+        assert struct.unpack("<H",self.img.get(PIBC1,2))[0]&12==12
+        assert self.reg[4]==8384 and self.reg[14]==0x0a00
+        assert self.idle_clocks >= 9+int(low)
+        if fail==-1:
+            assert self.crises-old==6 and not self.log and self.acks==6
+            return
+        assert self.crises-old==int(bool(fail)),(fail,self.crises-old)
+        assert self.reg[0]==0x860f and self.reg[2]==0
+        assert self.log[-4:]==[('write',0,0x860f),('write',2,0),
+                               ('read',0,0x860f),('read',2,0)],self.log
+        if not fail:
+            assert self.acks==14 and self.idle_clocks==9+int(low)
+        else:
+            assert self.acks<=28
+        assert len(self.log)<=8
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -246,10 +184,11 @@ def main():
     if not __debug__:
         raise SystemExit("Use Python assertions")
     line = Wire()
-    for chip in (0x8840, 0x8a40):
-        line.trial(chip)
-    line.faults()
-    assert line.crises == 24 + 38
+    for interrupted in (False,True):
+        for fail in range(15):
+            line.trial(interrupted,fail)
+        line.trial(interrupted,-1)
+    assert line.crises==40
     print("PASS", line.total, "successful I2C messages and", line.crises, "NACK injections")
 
 if __name__ == "__main__":

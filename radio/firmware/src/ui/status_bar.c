@@ -23,7 +23,7 @@ static const struct { int x, w; } boxes[I_COUNT] = {
 struct bar {
     lv_obj_t *icon[I_COUNT], *clock, *tx, *tx_text, *fpga, *vox;
     struct ui_status shown;             /* what the icons draw from */
-    bool first;
+    bool first, multi;
 };
 
 /* ---------------------------------------------------------- the icons */
@@ -312,6 +312,13 @@ lv_obj_t *ui_status_bar_create(lv_obj_t *parent)
     return o;
 }
 
+void ui_status_bar_make_room(lv_obj_t *o)
+{
+    struct bar *b=lv_obj_get_user_data(o);
+    b->multi=true;
+    lv_obj_align(b->clock,LV_ALIGN_TOP_RIGHT,-107,1);
+}
+
 void ui_status_bar_set(lv_obj_t *o, const struct ui_status *s)
 {
     struct bar *b = lv_obj_get_user_data(o);
@@ -326,6 +333,11 @@ void ui_status_bar_set(lv_obj_t *o, const struct ui_status *s)
     }
     if (b->first || s->fpga_test != was->fpga_test || s->fpga_tx_refused != was->fpga_tx_refused) {
         lv_obj_set_style_text_color(b->fpga, ui_c(s->fpga_tx_refused ? UI_AMBER : UI_FG), 0);
+        if (b->multi) {
+            /* The safety notice takes precedence over the clock. */
+            if (s->fpga_test) lv_obj_add_flag(b->clock,LV_OBJ_FLAG_HIDDEN);
+            else lv_obj_remove_flag(b->clock,LV_OBJ_FLAG_HIDDEN);
+        }
         if (s->fpga_test)
             lv_obj_remove_flag(b->fpga, LV_OBJ_FLAG_HIDDEN);
         else

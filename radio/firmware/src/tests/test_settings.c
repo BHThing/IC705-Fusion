@@ -562,7 +562,10 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, dstar_tx_msg), 952);      /* D-STAR TX message, 20 characters */
     CHECK_EQ((int)offsetof(struct settings,place), 1036);
     CHECK_EQ((int)sizeof(struct saved_place), 16);
-    CHECK_EQ((int)sizeof(struct settings), 1052);       /* ... dstar_tx_msg 952..971, the jobs' block 972..1035 */
+    CHECK_EQ((int)offsetof(struct settings,if_version),1052);
+    CHECK_EQ((int)offsetof(struct settings,pbt2),1054);
+    CHECK_EQ((int)offsetof(struct settings,if_select),1060);
+    CHECK_EQ((int)sizeof(struct settings), 1068);       /* ... dstar_tx_msg 952..971, the jobs' block 972..1035 */
     CHECK_EQ((int)sizeof(struct settings) % 4, 0);
     CHECK(HEADER + sizeof(struct settings) <= sizeof buf);     /* a file still fits settings.c's buffer */
     {

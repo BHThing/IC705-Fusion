@@ -20,7 +20,8 @@ REQUIRED = {
         p2_start_open p2_start_input p2_start_off p2_bank_init p2_bank_flush p2_bands_open
         p2_show p2_sheet_input p2_meters_update p2_meters_set ft8_ui_build pic_ui_build
         pic_ysf_enable air_feed p2_font p2_button p2_icon
-        p2_charge_open p2_charge_armed dc_request_once dc_watch_begin dc_watch_step dc_watch_run
+        p2_charge_open power_dc_present p2_charge_update p2_filter_open p2_filter_input
+        panel_if_twin p2_offset_open p2_offset_input cp_tune_offset p2_pbt_turn p2_pbt_push
         p2_place_open p2_place_input p2_place_card p2_coord_parse p2_coord_grid p2_place_effective
         p2_return_begin p2_return_ready p2_return_poll p2_tools_open p2_tools_rx_only p2_tools_card
         p2_map_open map_render_visible wx_ui_build wx_panel_make sat_ui_build sat_trk_open""",
@@ -61,6 +62,12 @@ def check(path, rel):
             by_name[bits[2]] = bits[1]
     name = path.stem
     sd.require(not any(k.startswith("sim_ft_") for k in by_name), f"{name}: simulator-only symbols")
+    for ident in by_name:
+        sd.require(not ident.startswith(("dc_watch_", "dc_request", "p2_charge_armed")),
+                   f"{name}: retired DC controller {ident}")
+    if name != "BOOT":
+        for ident in ("power_off","charger_switch_off","app_switch_off"):
+            sd.require(by_name.get(ident) == "T", f"{name}: shutdown routine missing: {ident}")
     if name != "APP":
         sd.require("air_feed" not in by_name and "p2_start_open" not in by_name, f"{name}: selector or image RX outside main program")
     for target in REQUIRED.get(name, "").split():

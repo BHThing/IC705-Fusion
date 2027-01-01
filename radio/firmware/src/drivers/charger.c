@@ -9,13 +9,11 @@
  *   four bits, mapped to a kind 0..5 (DETECT[]). Stock only reads it.
  * - Per kind, a limit on the input current and, with the radio on, the
  *   charge current (INPUT_MA[], CHARGE_MA[]: stock's table, the column it
- *   uses while on). Stock charges with more while off; we keep the
- *   small current then too (the radio's power_off leaves the charger as
- *   it is, nothing watches it).
+ *   uses while on). Fusion has no separate charge profile while off.
  * - Charging on: ChargeOption0 0x060E (inhibit off, low-power mode off so
  *   the ADC works, watchdog off), MaxChargeVoltage 8.384 V (2 cells).
  *   Off: 0x060F. The host must terminate charging (TI SLUSD83C 9.4.1.2).
- *   Fusion's separately confirmed DC test runs after this task stops.
+ *   On DC insertion after standby the normal stock start owns charging.
  *
  * BQ25713 registers (TI SLUSD83C): 0x00 ChargeOption0, 0x02 ChargeCurrent
  * (bits 12:6, 64 mA), 0x04 MaxChargeVoltage (bits 14:3, 8 mV), 0x0E
@@ -104,7 +102,20 @@ static void dump(void)
 
 void charger_switch_off(void)
 {
+    /* The scheduler has stopped. A poll could have been interrupted
+     * mid-byte. Release the bus, end the ON profile at the chip and
+     * never enable it from here. No new voltage/input-current limits.
+     * A failed I2C bus must not keep the radio running indefinitely. */
     led(0);
+    for (int attempt = 0; attempt < 3; ++attempt) {
+        uint16_t opt, ma;
+        i2c_riic1.ready = 0;
+        int off = charger_write(0x00, 0x860F);   /* inhibit + low power */
+        int zero = charger_write(0x02, 0);       /* even if inhibit failed */
+        if (!off && !zero && !charger_reg(0x00, &opt) && (opt & 1u) &&
+            !charger_reg(0x02, &ma) && !(ma & 0x1FC0))
+            break;
+    }
 }
 
 void charger_poll(void)

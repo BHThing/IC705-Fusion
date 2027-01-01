@@ -1,70 +1,77 @@
-# The FILTER popup's presets and SHAPE, the filter chip's PBT readout
-# (tools/test_sim_filters.py checks the "filter" lines; the shots go to
-# sim/out/). Run: src/build/sim/shackbox-sim -v sim/scripts/filters.txt
-#
-# The popup's card is at x 8, y 106 (162 high): FIL1..3 tiles at card x
-# 14 + 118 i (110 wide), SHAPE at 368 (82 wide), y 30..110; the presets
-# at card y 118..154, 46 wide (SSB's seven) or 64 (fewer), 4 apart.
-
+# P2.2 RX filter, real screen and physical encoder script. No transmissions.
+# Run from firmware/ via python3 tools/test_sim_filters.py.
 utc 2026-12-16 16:49:00
 radio 14074000 USB
 scope 50 CENTER
-wait 1000
+wait 2300
 filter
 
-# the popup on USB: FIL2 (2.4k) current, its preset marked
+# Short touch cycles slots, long touch opens the editor on that slot.
 ui touch 128 38
-wait 300
+wait 330
+ui touch 128 38 1100
+wait 1450
 shot filters_01_usb.png
-# FIL3, then 4.5k for it: kept as preset 7
-ui touch 313 176
+ui touch 281 167
 wait 300
-ui touch 345 242
-wait 300
-filter
-# SHAPE: SOFT, the same setting as SET > Function's SSB Filter Shape
-ui touch 417 176
+ui dial MAIN 12
 wait 300
 filter
-shot filters_02_usb_45_soft.png
-# 1.8k back on FIL3: stock's width, kept as 0
-ui touch 45 242
+ui touch 436 201
 wait 300
 filter
-ui touch 417 176
-wait 300
+shot filters_02_usb_21_soft.png
+ui touch 282 235 1100
+wait 1460
+filter
+ui touch 436 159
+wait 320
 ui key EXIT
-wait 300
+wait 320
+ui key EXIT
+wait 360
 
-# PBT three clicks up: the chip reads "2.4k +150", kept as 3 steps
+# Adjust each side. Push to change sides, hold to clear both.
 ui dial PBT 6
 wait 500
 filter
-shot filters_03_chip_shift.png
 ui key TWIN_PBT_push
-wait 500
+wait 320
+ui dial PBT -4
+wait 450
+filter
+shot filters_03_chip_shift.png
+p22key TWIN_PBT_push 1
+wait 1180
+p22key TWIN_PBT_push 0
+wait 350
 filter
 
-# AM: five presets, SHAPE dim (SHARP only, a touch does nothing)
+# AM in 200 Hz increments, then fixed FM choices.
 radio 1000000 AM
-wait 500
-ui touch 128 38
-wait 300
-ui touch 417 176
-wait 300
-ui touch 326 242
-wait 300
+wait 650
+ui touch 128 38 1100
+wait 1470
+ui touch 281 167
+wait 320
+ui dial MAIN 8
+wait 380
 filter
 shot filters_04_am.png
 ui key EXIT
-wait 300
-
-# FM: no presets, the popup as before
-radio 145500000 FM
-wait 500
-ui touch 128 38
-wait 300
-shot filters_05_fm.png
+wait 310
 ui key EXIT
+wait 350
+radio 145500000 FM
+wait 550
+ui touch 128 38 1100
+wait 1430
+ui touch 281 167
+wait 350
+shot filters_05_fm.png
+filter
+ui touch 350 195
 wait 300
 filter
+ui key EXIT
+wait 300

@@ -6,10 +6,6 @@
 #include "power.h"
 #include "radio.h"
 #include "wdt.h"
-#ifdef FUSION_DC_MONITOR
-#include "dc_watch.h"
-#include "dma_stop.h"
-#endif
 
 #define STBCR1   REG8(0xFCFE0020)       /* bits 7:6 = STBY, DEEP */
 #define DSCTR    REG8(0xFCFF1802)       /* deep-standby control: EBUSKEEPE, RAMBOOT */
@@ -72,9 +68,24 @@ uint32_t power_rails_on_ms(void)
     return ms;
 }
 
+#ifdef FUSION_DC_WAKE
+/* IC-705 DCIN (P7_8) goes LOW when a live DC supply is inserted.
+ * This is a sense input. Never drive this pin. P3_9 is USB, not DC.
+ * See docs/FUSION-P22-POWER.md and R01UH0403EJ0700 section 55.2.27-29. */
+#define DCIN (1u << 8)
+int power_dc_present(void)
+{
+    return !(PPR(7) & DCIN);
+}
+#endif
+
 void power_init(void)
 {
     PIBC8 |= PWRK;
+#ifdef FUSION_DC_WAKE
+    pins_input(7, DCIN);
+    pins_gpio(7, DCIN);
+#endif
 }
 
 uint16_t power_wake_factor(void)
@@ -110,18 +121,32 @@ void power_off(void)
     lcd_off();
     P11 &= ~SDPWS;
     P7 &= ~PWRS;
-#ifdef FUSION_DC_MONITOR
-    if (dc_requested()) {
-        /* No more tasks or DMA, including the RF, display and USB paths.
-         * The RZ and RIIC1 devices are on the always-on supply. If the
-         * charger does not answer, dc_watch_run leaves at once. */
-        __asm__ volatile("cpsid if" ::: "memory");
-        dma_stop_all();
-        dc_watch_run();
-        while (power_key())             /* a cancel is not a new boot */
-            ;
-    }
-#endif
+#ifdef FUSION_DC_WAKE
+    /* The CPU does not poll the charger while off. No grant, timer,
+     * RAM resume, forced reset, or jump into another image. Configure
+     * only the two falling edges used for a normal cold wake. DC alone
+     * has no PWRK flag and is left to the installed stock start path. */
+    __asm__ volatile("cpsid if" ::: "memory");
+    power_init();
+    wdt_stop();
+    L2_POWER_CTRL = 1;
+    (void)L2_POWER_CTRL;
+    DSCTR = 0;
+    (void)DSCTR;
+    DSSSR = POWER_WAKE_NORMAL;
+    (void)DSSSR;
+    DSESR &= (uint16_t)~POWER_WAKE_NORMAL;
+    (void)DSESR;
+    /* Deep standby, section 55.3.4 (a), dummy reads per section 55.4.1.
+     * From the DSFR clear onward, do not lose an arriving edge. */
+    STBCR1 = 0xC0;
+    (void)STBCR1;
+    (void)DSFR;
+    DSFR = 0;
+    (void)DSFR;
+    ICCICR = 0;
+    (void)ICCICR;
+#else
     L2_POWER_CTRL = 1;                  /* L2 cache controller: standby mode */
     (void)L2_POWER_CTRL;
     DSCTR = 0;                          /* wake up through the normal boot */
@@ -134,6 +159,7 @@ void power_off(void)
     STBCR1 = 0xC0;                      /* STBY | DEEP */
     (void)STBCR1;                       /* written before the WFI */
     __asm__ volatile("cpsid if");
+#endif
     for (;;)
         __asm__ volatile("dsb\n\twfi");
 }

@@ -235,6 +235,7 @@ void app_switch_off(void)
         app_def.switching_off();
     vTaskSuspendAll();                  /* nobody else draws or touches USB now */
     radio_tx_force_off(0);              /* and nobody watches the transmitter any more: before the card's work */
+    charger_switch_off();               /* as in the main image */
     watchdog_stop();
     if (!remote_busy()) {
         log_write(LOG_INFO, "power", "switching off");

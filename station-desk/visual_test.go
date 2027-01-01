@@ -164,7 +164,7 @@ func TestChangedPixels(t *testing.T) {
 	}
 }
 func TestP2LabelResult(t *testing.T) {
-	p := P2Status{Label: "P2.1", LabelAt: nowUTC(), LabelSHA: base.Files[langFile]}
+	p := P2Status{Label: "P2.2", LabelAt: nowUTC(), LabelSHA: base.Files[langFile]}
 	x := Run{Cases: templates(), ExpectedLabelSHA: p.LabelSHA}
 	x.checkLabel(p)
 	if x.item("P05").Status != "pass" || len(x.Issues) != 0 {
@@ -179,7 +179,7 @@ func TestP2LabelResult(t *testing.T) {
 	must(t, r.connect(Connection{Safe: true, Address: "A4", Baud: 19200}))
 	defer r.stop()
 	must(t, r.startConsole(OpenP2{Confirm: true, Session: r.Session, ReadLabel: true}, true))
-	if r.P2.Label != "P2.1" {
+	if r.P2.Label != "P2.2" {
 		t.Fatal("missing simulated label")
 	}
 	if r.readyForProduct("stale") == nil {

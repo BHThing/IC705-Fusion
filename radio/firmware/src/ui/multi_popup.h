@@ -41,7 +41,7 @@ struct ui_multi_item {
 typedef void (*ui_multi_adjust_cb)(int item, int steps);
 
 /* @items: UI_MULTI_PLACES of them, top to bottom */
-void ui_multi_popup_open(struct ui_multi_item *items, ui_multi_adjust_cb adjust);
+void ui_multi_popup_open(struct ui_multi_item *items, ui_multi_adjust_cb adjust, void (*assign)(int));
 bool ui_multi_popup_is_open(void);
 void ui_multi_popup_turn(int steps);    /* the MULTI knob */
 void ui_multi_popup_push(void);         /* the MULTI knob pressed: closes it */

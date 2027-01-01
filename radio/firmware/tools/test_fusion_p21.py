@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise Fusion P2.1 using the card-backed panel simulator, with real
+"""Exercise Fusion P2.2 using the card-backed panel simulator, with real
 LVGL, settings code, Rust weather/propagation, satellite and O7M readers.
 No radio, remote connection, plug or battery is needed.
 """
@@ -24,11 +24,10 @@ CANCEL=(110,242)
 LIVE=(92,62)
 FIXED=(349,63)
 CLEAR=(412,21)
-ARM=(319,242)
 NAV={'WEATHER':(52,166),'SAT':(333,78),'MAP':(145,168),'DC CHARGE':(430,77)}
 STATE='p21state'
 POSITION='p21site'
-POWER='p21power'
+POWER='p22power'
 
 def digits(text):
     return [(278+78*(k%3),72+56*(k//3)) for k in ('123456789.0<'.index(c) for c in text)]
@@ -98,8 +97,8 @@ def check(output,package,tmp,loops):
         for match,s in zip(strings,records):
             for token in match.split():
                 assert token in s.split(),(token,s)
-    def armed(log,*values):
-        observed=[int(s) for s in re.findall(r'DC armed=(\d+)',log)]
+    def power(log,*values):
+        observed=[int(s) for s in re.findall(r'DC sense=(\d+) wake=0408 auto=1',log)]
         assert observed==list(values),(values,observed)
     for lang in ('zh','en'):
         prefix=lang+'-'
@@ -198,23 +197,23 @@ def check(output,package,tmp,loops):
         assert a['guard']==b['guard']=='1' and a['hz']!=b['hz'] and b['hz']==c['hz']==d['hz'],(a,b,c,d)
         assert c['page']==d['page']=='MENU 3' and c['guard']==d['guard']=='0',(c,d)
         log=run('power','p21dc 0 7552',*EXT,NAV['DC CHARGE'],STATE,POWER,'p21live','_charge',
-                ARM,POWER,'_armed',ARM,POWER,ARM,POWER,'EXIT',POWER,STATE,NAV['DC CHARGE'],
-                POWER,ARM,POWER,'wait 30500',POWER,'_expired',ARM,POWER,(100,240),POWER)
-        assert 'Fusion live: ready=1 src=BAT input=0 pack=7552' in log and ' page=CHARGE site=GPS' in log
-        armed(log,0,1,0,1,0,0,1,0,1,0)
+                'wait 31000',POWER,'EXIT',POWER,STATE,NAV['DC CHARGE'],POWER,(100,240),POWER)
+        assert 'Fusion live: ready=1 src=BAT input=0 pack=7552' in log
+        assert ' page=CHARGE site=GPS dcin=0 usb=0 wake=0408' in log, log[-1200:]
+        power(log,0,0,0,0,0)
         a,b=states(log)
         assert a['page']=='DC CHARGE' and a['guard']=='1' and b['guard']=='0',(a,b)
-        # Wait beyond menu_ui_note's 1500 ms source-change notification.
-        # Compare the full unobscured page on the ARM target as well.
-        log=run('unsafe','p21dc 0 7552',*EXT,NAV['DC CHARGE'],ARM,POWER,
-                'p21dc 5000 7510','wait 450',POWER,ARM,POWER,'wait 1750','_usb',
-                'p21dc 13800 7510 1','wait 450',ARM,POWER,'wait 1750','_both',
-                'p21dc 11000 7510','wait 450',ARM,POWER,'wait 1750','_supply',
-                'p21dc 0 8064','wait 450',ARM,POWER,'wait 1750','_high',
-                'p21dc 0 6848','wait 450',ARM,POWER,'wait 1750','_low',
-                'p21dc 0 -1','wait 450',ARM,POWER,'wait 1750','_lost',
+        log=run('source','p21dc 0 7552',*EXT,NAV['DC CHARGE'],POWER,
+                'p21dc 5000 7510','wait 2050',POWER,'_usb','p21live',
+                'p21dc 13800 7510 1','wait 2050',POWER,'_both','p21live',
+                'p21dc 13800 7510','wait 2050',POWER,'_supply','p21live',
+                'p21dc 0 8064','wait 2050',POWER,'_high',
+                'p21dc 0 6848','wait 2050',POWER,'_low',
+                'p21dc 0 -1','wait 2050',POWER,'_lost',
                 'p21dc 0 7552','wait 450',POWER)
-        armed(log,1,0,0,0,0,0,0,0,0)
+        power(log,0,0,1,1,0,0,0,0)
+        for dc,usb in [(0,1),(1,1),(1,0)]:
+            assert f"dcin={dc} usb={usb} wake=0408" in log
     print('PASS. %d scenarios, %d fitted screens and %d UI samples. No app handover.'%tuple(counts))
     print('%d entries into each of four guarded pages per language, with matching exit frames and heap.'%loops)
 
